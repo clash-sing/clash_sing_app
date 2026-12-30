@@ -138,6 +138,7 @@ void main() {
     await tester.tap(view);
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byKey(const ValueKey('skipped-close')), findsNothing, reason: '底部面板往下划就关，不放「关闭」');
     expect(find.text(zh.skippedNodesTitle), findsOneWidget);
     expect(find.text(zh.skippedNodesNote), findsOneWidget);
     expect(find.text('node-a'), findsOneWidget);
@@ -371,6 +372,42 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(last.hitTestable(), findsOneWidget);
+      // 「关闭」留在面板下面，不跟着清单滚；拿着焦点，点了关掉
+      final close = find.byKey(const ValueKey('skipped-close'));
+      expect(find.descendant(of: close, matching: find.text('关闭')).hitTestable(), findsOneWidget);
+      expect(tester.getRect(close).top, greaterThanOrEqualTo(tester.getRect(last).bottom));
+      expect(tester.getRect(panel).bottom - tester.getRect(close).bottom, greaterThanOrEqualTo(16));
+      expect(Focus.of(tester.element(find.descendant(of: close, matching: find.text('关闭')))).hasPrimaryFocus, isTrue);
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('鼠标操作的平台、窗口最矮、英文、字号放大一倍：面板不溢出，「关闭」在面板里', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(640, 560);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      final (:cubit, :id) = await pumpSubscriptionRow(
+        tester,
+        locale: const Locale('en'),
+        fetcher: (profile) async => ok(profile.url, List.filled(8, skippedA)),
+      );
+      await tester.runAsync(() => cubit.sync(id, toast: false));
+      await tester.pumpAndSettle();
+      await tester.tap(view);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final panel = tester.getRect(find.byKey(const ValueKey('panel-dialog')));
+      final close = tester.getRect(find.byKey(const ValueKey('skipped-close')));
+      expect(close.bottom, lessThan(panel.bottom));
+      expect(panel.height, lessThanOrEqualTo(560 * 0.75 + 0.5));
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

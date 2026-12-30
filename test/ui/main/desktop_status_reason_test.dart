@@ -22,10 +22,12 @@ void main() {
       final hant = lookupS(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'));
       for (final l10n in [zh, lookupS(const Locale('en')), hant]) {
         final r = DesktopStatus.reasonText(l10n, VpnErrorKind.other, portRaw)!;
-        expect(r.split('\n').first, l10n.connectFailPortInUseCloseApp);
+        expect(r.split('\n').first, l10n.connectFailPortInUseAt('7890'));
         expect(r.split('\n').last, portRaw);
       }
-      expect(zh.connectFailPortInUseCloseApp, '本机的端口被别的程序占用了：关掉占用它的程序再连接。');
+      expect(zh.connectFailPortInUseAt('7890'), '本机的端口 7890 被别的程序占用了：关掉占用它的程序再连接。');
+      expect(hant.connectFailPortInUseAt('7890'), '本機的連接埠 7890 被別的程式佔用了：關掉佔用它的程式再連線。');
+      expect(lookupS(const Locale('en')).connectFailPortInUseAt('7890'), 'Port 7890 is taken by another program. Close it, then connect again.');
     });
   }
 
@@ -34,7 +36,17 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     const raw =
         'start inbound: start inbound/mixed[mixed]: listen tcp 127.0.0.1:7890: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.';
-    expect(reason(raw)!.split('\n').first, zh.connectFailPortInUseCloseApp);
+    expect(reason(raw)!.split('\n').first, zh.connectFailPortInUseAt('7890'));
+  });
+
+  test('端口被占用：监听在 IPv6 地址、所有地址上时也写出端口号；原文里没有端口号时写不带号的一句', () {
+    for (final (address, line) in [
+      ('[::1]:1080', zh.connectFailPortInUseAt('1080')),
+      (':8443', zh.connectFailPortInUseAt('8443')),
+      ('unix', zh.connectFailPortInUseCloseApp),
+    ]) {
+      expect(reason('listen tcp $address: bind: address already in use')!.split('\n').first, line, reason: address);
+    }
   });
 
   test('订阅的配置内核读不了（整份读不了、某个节点设置有误）：说是订阅配置的问题', () {

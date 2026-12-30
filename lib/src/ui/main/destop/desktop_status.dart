@@ -47,7 +47,7 @@ class DesktopStatus extends StatelessWidget {
       detail == null || detail.isEmpty
           ? null
           : switch (VpnErrorText.hintOf(detail)) {
-              VpnErrorHint.portInUse => '${l10n.connectFailPortInUseCloseApp}\n$detail',
+              VpnErrorHint.portInUse => '${VpnErrorText.portInUse(l10n, detail)}\n$detail',
               VpnErrorHint.badConfig => '${l10n.connectFailBadConfig}\n$detail',
               VpnErrorHint.kernelNotStarted => '${l10n.connectFailKernel}\n$detail',
               null => detail,

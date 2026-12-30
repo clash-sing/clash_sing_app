@@ -152,4 +152,18 @@ void main() {
       expectWhole(tester, locale);
     });
   }
+
+  test('选着的节点配置有错、更新没有保存：说原来的内容还在，再说怎么办', () {
+    const hantLocale = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
+    final zh = lookupS(const Locale('zh')), hant = lookupS(hantLocale), en = lookupS(const Locale('en'));
+    expect(zh.syncFailureSelectedNodeRejected, '选中的节点配置有错，原来的内容还在。换一个节点后再更新');
+    expect(zh.syncFailureSelectedNodeRejectedIn('proxy'), '代理组「proxy」选中的节点配置有错，原来的内容还在。换一个节点后再更新');
+    expect(hant.syncFailureSelectedNodeRejected, '選取的節點設定有錯，原來的內容還在。換一個節點後再更新');
+    expect(hant.syncFailureSelectedNodeRejectedIn('proxy'), '代理群組「proxy」選取的節點設定有錯，原來的內容還在。換一個節點後再更新');
+    expect(en.syncFailureSelectedNodeRejected, 'the selected proxy is misconfigured, so the previous version was kept. Switch to another, then update');
+    expect(
+      en.syncFailureSelectedNodeRejectedIn('proxy'),
+      'the proxy selected in “proxy” is misconfigured, so the previous version was kept. Switch to another, then update',
+    );
+  });
 }

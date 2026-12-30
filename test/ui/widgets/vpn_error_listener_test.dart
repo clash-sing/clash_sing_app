@@ -2,6 +2,7 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/tray_binding.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_page_mobile.dart' show desktopHomeShowsFailure;
 import 'package:clash_sing_app/src/ui/home/tv/home_page_tv.dart' show tvHomeShowsFailure;
 import 'package:clash_sing_app/src/ui/main/mobile/power_hint.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
@@ -118,6 +119,38 @@ void main() {
     }
   });
 
+  testWidgets('桌面端主页露在外面时连接失败：不弹，主页已经写着原因；别的命令出错照弹', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      trayWindowVisible = () => true;
+      desktopHomeShowsFailure.value = true;
+      addTearDown(() {
+        trayWindowVisible = windowOnScreen;
+        desktopHomeShowsFailure.value = false;
+      });
+      await initBloc(tester);
+      await pumpListener(tester);
+      fake.proxyStateController.add(const ProxyStarted());
+      await tester.runAsync(() => pumpEventQueue());
+      fake.proxyStateController.add(const ProxyStopped(errMessage: '内核启动失败'));
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(SnackBar), findsNothing);
+
+      fake.proxyStateController.add(const ProxyStarted());
+      await tester.runAsync(() => pumpEventQueue());
+      fake.throwOnStop = true;
+      bloc.add(const VpnStopRequested());
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('stopVpn failed'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('连接失败的提示条不写英文原文：连不上系统服务、启动内核时出错、端口被占用', (tester) async {
     await initBloc(tester);
     await pumpListener(tester);
@@ -126,7 +159,7 @@ void main() {
       ('DioException [connection error]: The connection errored: refused', '连不上系统服务。请重试，有提示时按提示安装或启动。'),
       ('${exited}start service: Access is denied.', '启动内核时出错，全部原因在日志里。'),
       ('${exited}decode config: EOF', '连接失败：订阅的配置有问题，先更新订阅，还不行就联系服务商'),
-      ('${exited}listen tcp 127.0.0.1:7890: bind: address already in use', '本机的端口被别的程序占用了：关掉占用它的程序再连接。'),
+      ('${exited}listen tcp 127.0.0.1:7890: bind: address already in use', '本机的端口 7890 被别的程序占用了：关掉占用它的程序再连接。'),
     ]) {
       fake.proxyStateController.add(const ProxyStarting());
       await tester.runAsync(() => pumpEventQueue());

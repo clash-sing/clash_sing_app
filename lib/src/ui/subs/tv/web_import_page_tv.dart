@@ -394,7 +394,11 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     }
     if (failure == SyncFailure.timeout) return (text: l10n.errSubscriptionTimeout, fixed: true);
     if (failure != SyncFailure.other && failure != SyncFailure.fileUnreadable) {
-      return (text: syncFailureLabel(l10n, failure, nodes: rejectedNodesOf(error)), fixed: false);
+      final label = syncFailureLabel(l10n, failure, nodes: rejectedNodesOf(error));
+      return (
+        text: syncFailureNeedsProvider(failure) ? l10n.tvImportReasonAskProvider(label) : label,
+        fixed: false,
+      );
     }
     if (error is DioException) return (text: translateSubscriptionError(error), fixed: false);
     final line = firstLineOf(error.toString());

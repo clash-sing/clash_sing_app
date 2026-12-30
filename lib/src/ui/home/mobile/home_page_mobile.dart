@@ -88,6 +88,12 @@ HomeShellLayout homeShellLayoutOf(Size size, {double textScale = 1}) {
   return HomeShellLayout.page;
 }
 
+/// 鼠标操作的平台：主页现在露在外面，连接失败的原因就写在上面。
+///
+/// `VpnErrorListener` 靠它决定连接失败时弹不弹提示条：看得见就不弹（同一件事说两遍，还盖住主页的内容）；
+/// 在别的页、被顶层页面盖住、没有订阅时照弹。
+final ValueNotifier<bool> desktopHomeShowsFailure = ValueNotifier<bool>(false);
+
 /// 主页：一屏就是整个控制台。
 ///
 /// 从上到下是一条配置链：订阅 → 节点 → 代理组 → 出站模式。开关是每一页都有的电源键
@@ -374,6 +380,7 @@ class _HomePageMobileState extends State<HomePageMobile>
 
   @override
   void dispose() {
+    desktopHomeShowsFailure.value = false;
     _lifecycle.dispose();
     latencyVerdicts.tick.removeListener(_onLatencyVerdict);
     connectPreparing.removeListener(_onLatencyVerdict);
@@ -443,6 +450,12 @@ class _HomePageMobileState extends State<HomePageMobile>
         ? withPreparing(connectionPhaseOf(proxyState, hasError: hasError))
         : ConnectionPhase.idle;
     final connected = phase == ConnectionPhase.connected;
+    // 和电视主屏同一种看法（见 tvHomeShowsFailure）：读这两下，被盖住、重新露出来时会重建
+    desktopHomeShowsFailure.value =
+        isDesktopPlatform &&
+        hasSub &&
+        (ModalRoute.isCurrentOf(context) ?? true) &&
+        TickerMode.valuesOf(context).enabled;
 
     return MultiBlocListener(
       listeners: [
@@ -2771,11 +2784,15 @@ class _SubSyncFailed extends StatelessWidget {
             child: Padding(
               // 和「重试」上下留的一样
               padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Text(
-                text,
-                maxLines: wraps ? null : 1,
-                overflow: wraps ? null : TextOverflow.ellipsis,
-                style: style,
+              // 窗口窄时原因写不全：鼠标停上去看整句
+              child: FullTextTip(
+                message: text,
+                child: Text(
+                  text,
+                  maxLines: wraps ? null : 1,
+                  overflow: wraps ? null : TextOverflow.ellipsis,
+                  style: style,
+                ),
               ),
             ),
           ),

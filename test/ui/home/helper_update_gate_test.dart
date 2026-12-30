@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/main.dart' show navigatorKey;
+import 'package:clash_sing_app/main.dart' show navigatorKey, scaffoldMessengerKey;
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/injection.dart';
@@ -91,6 +91,7 @@ void main() {
         // 走 fork 类型，官方 material 的宿主测不出真机的类型分裂问题）
         child: MaterialApp(
           navigatorKey: navigatorKey,
+          scaffoldMessengerKey: scaffoldMessengerKey,
           localizationsDelegates: [
             S.delegate,
             ...GlobalMaterialLocalizations.delegates,
@@ -196,6 +197,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(fakeSingBox.restartCalls, 1);
     expect(spyCubit.refreshCalls, 1);
+    // 说一声没有更新成，接下来用的是原来的版本
+    expect(
+      find.descendant(of: find.byType(SnackBar), matching: find.text(lookupS(const Locale('en')).helperUpdateNotDone)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('更新成功、点「本次跳过」：都不出提示条', (tester) async {
+    fakeSingBox.pending = true;
+    await pumpHost(tester);
+    for (final key in [ok, cancel]) {
+      await tester.tap(find.text('trigger'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(key));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+    }
+  });
+
+  test('没有更新成时的那一句：说清这次用的是哪个版本', () {
+    const hant = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
+    expect(lookupS(const Locale('zh')).helperUpdateNotDone, '系统服务没有更新，这次先用原来的版本连接');
+    expect(lookupS(hant).helperUpdateNotDone, '系統服務沒有更新，這次先用原來的版本連線');
+    expect(lookupS(const Locale('en')).helperUpdateNotDone, 'The system service wasn’t updated. Using the previous version this time');
   });
 
   testWidgets('检测期间调用点被移除：对话框仍经 root navigator 弹出（真机回归）', (tester) async {

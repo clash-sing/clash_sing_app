@@ -244,6 +244,12 @@ String _nodesRejectedLabel(S l10n, List<String> names) => switch (names.length) 
   _ => l10n.syncFailureNodesRejectedMore(names.take(2).join(l10n.nodeNameSeparator), names.length),
 };
 
+/// 订阅自己有错的几类：用户改不了，要找服务商。
+bool syncFailureNeedsProvider(SyncFailure? failure) =>
+    failure == SyncFailure.noUsableNodes ||
+    failure == SyncFailure.nodesRejected ||
+    failure == SyncFailure.configRejected;
+
 /// 这一类的提示要写全，放不下时换行，不截断：要紧的在后半句（节点名后面的原因，或下一步怎么做）。
 bool syncFailureWraps(SyncFailure? failure) =>
     failure == SyncFailure.nodesRejected || failure == SyncFailure.selectedNodeRejected;
@@ -301,12 +307,7 @@ String saveFailedText(
   if (code != null && code >= 500 && code < 600) return l10n.saveFailedServerError(code);
   if (failure != null && failure != SyncFailure.other) {
     final label = syncFailureLabel(l10n, failure, nodes: nodes);
-    final askProvider = const {
-      SyncFailure.noUsableNodes,
-      SyncFailure.nodesRejected,
-      SyncFailure.configRejected,
-    }.contains(failure);
-    return askProvider && !localFile ? l10n.saveFailedBecauseAskProvider(label) : l10n.saveFailedBecause(label);
+    return syncFailureNeedsProvider(failure) && !localFile ? l10n.saveFailedBecauseAskProvider(label) : l10n.saveFailedBecause(label);
   }
   final line = firstLineOf(detail);
   return line.isEmpty ? l10n.saveFailed : l10n.saveFailedBecause(line);

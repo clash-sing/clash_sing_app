@@ -513,9 +513,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('proxies-sort')), findsOneWidget, reason: '宽 $width');
       expect(find.byKey(const ValueKey('proxies-view')), findsOneWidget, reason: '宽 $width');
+      expect(find.bySemanticsLabel('排序，视图'), findsOneWidget, reason: '读屏打开面板时读出名字');
       await tester.pumpWidget(const SizedBox());
     }
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('嵌在主页里的那一份不接「打开哪个代理组」：那是给完整的节点页的', (tester) async {
     tester.view.devicePixelRatio = 1;

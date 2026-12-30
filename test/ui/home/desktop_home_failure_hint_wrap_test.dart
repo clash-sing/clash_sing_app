@@ -38,7 +38,7 @@ void main() {
 
   final cases = <(String, TargetPlatform, VpnErrorKind, String, String Function(S))>[
     ('配置读不了', TargetPlatform.windows, VpnErrorKind.other, configRaw, (s) => s.connectFailBadConfig),
-    ('端口被占用', TargetPlatform.windows, VpnErrorKind.other, portRaw, (s) => s.connectFailPortInUseCloseApp),
+    ('端口被占用', TargetPlatform.windows, VpnErrorKind.other, portRaw, (s) => s.connectFailPortInUseAt('7890')),
     ('启动内核时出错', TargetPlatform.windows, VpnErrorKind.other, kernelRaw, (s) => s.connectFailKernel),
     ('规则集下载失败', TargetPlatform.windows, VpnErrorKind.ruleSetDownload, ruleSetRaw, (s) => s.connectFailRuleSetHint),
   ];

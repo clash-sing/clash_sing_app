@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_page_mobile.dart' show desktopHomeShowsFailure;
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -111,4 +112,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('desktop-status-logs')), findsOneWidget);
   }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('主页露在外面时记着「原因看得见」：切到别的页、主页拆掉、还没有订阅时不算', (tester) async {
+    final rig = await open(tester);
+    await tester.pumpWidget(TickerMode(enabled: true, child: rig.page()));
+    await tester.pump();
+    await tester.pumpWidget(TickerMode(enabled: true, child: rig.page()));
+    expect(desktopHomeShowsFailure.value, isTrue);
+    // 别的页在前面时，主页所在的那一支动画停掉（和主框架的做法一样）
+    await tester.pumpWidget(TickerMode(enabled: false, child: rig.page()));
+    await tester.pump();
+    expect(desktopHomeShowsFailure.value, isFalse);
+    await tester.pumpWidget(TickerMode(enabled: true, child: rig.page()));
+    await tester.pump();
+    expect(desktopHomeShowsFailure.value, isTrue);
+    await tester.pumpWidget(const SizedBox());
+    expect(desktopHomeShowsFailure.value, isFalse);
+
+    final empty = DesktopHomeRig(profileId: 0);
+    addTearDown(empty.dispose);
+    await tester.pumpWidget(empty.page());
+    await tester.pumpAndSettle();
+    expect(desktopHomeShowsFailure.value, isFalse);
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('触控的平台上不算：那里的原因写在别处', (tester) async {
+    await open(tester);
+    expect(desktopHomeShowsFailure.value, isFalse);
+  });
 }

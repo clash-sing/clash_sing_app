@@ -10,6 +10,7 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_scroll_text.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart' show ConfigRejectedException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -100,6 +101,21 @@ void main() {
         tester,
         DioException(requestOptions: RequestOptions(path: 'https://example.com/sub'), type: type),
       );
+      await tester.pump();
+      expect(find.text(reason), findsOneWidget);
+    });
+  }
+
+  for (final (error, reason) in [
+    (Exception('Invalid nodes cannot be skipped: no usable proxy outbound left (skipped: node-a (ss): example)'), '订阅里没有能用的节点，请联系服务商'),
+    (Exception('Invalid nodes cannot be skipped: example (skipped: node-a (ss): example)'), '节点 node-a 配置有错或不支持，请联系服务商'),
+    (const ConfigRejectedException(), '订阅的配置有错，请联系服务商'),
+    (const FormatException('example'), '内容不是订阅'),
+  ]) {
+    testWidgets('订阅自己有错的几种说要联系服务商，别的不说：$reason', (tester) async {
+      final page = await pumpWebImportTv(tester, locale: const Locale('zh'));
+      await page.submit(tester);
+      await page.fail(tester, error);
       await tester.pump();
       expect(find.text(reason), findsOneWidget);
     });

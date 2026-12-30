@@ -828,6 +828,10 @@ class SEn extends S {
   String get helperUpdateSkip => 'Skip for now';
 
   @override
+  String get helperUpdateNotDone =>
+      'The system service wasn’t updated. Using the previous version this time';
+
+  @override
   String get helperUpdateRestarting => 'Updating system service';
 
   @override
@@ -988,6 +992,11 @@ class SEn extends S {
   @override
   String get connectFailPortInUseCloseApp =>
       'A local port is taken by another program. Close it, then connect again.';
+
+  @override
+  String connectFailPortInUseAt(String port) {
+    return 'Port $port is taken by another program. Close it, then connect again.';
+  }
 
   @override
   String get connectFailBadConfig =>
@@ -1309,11 +1318,11 @@ class SEn extends S {
 
   @override
   String get syncFailureSelectedNodeRejected =>
-      'the selected proxy is misconfigured. Switch to another, then update';
+      'the selected proxy is misconfigured, so the previous version was kept. Switch to another, then update';
 
   @override
   String syncFailureSelectedNodeRejectedIn(String group) {
-    return 'the proxy selected in “$group” is misconfigured. Switch to another, then update';
+    return 'the proxy selected in “$group” is misconfigured, so the previous version was kept. Switch to another, then update';
   }
 
   @override
@@ -2056,6 +2065,11 @@ class SEn extends S {
   @override
   String tvImportFailedBecause(String reason) {
     return 'Import failed: $reason';
+  }
+
+  @override
+  String tvImportReasonAskProvider(String reason) {
+    return '$reason. Contact your provider';
   }
 
   @override

@@ -104,10 +104,18 @@ abstract final class VpnErrorText {
     return null;
   }
 
+  static final _boundPort = RegExp(r':(\d+): bind:');
+
+  /// 本机端口被占用的那一句：[reason] 里认得出是哪个端口时写出来。
+  static String portInUse(S l10n, String reason) => switch (_boundPort.firstMatch(reason)?.group(1)) {
+    final port? => l10n.connectFailPortInUseAt(port),
+    null => l10n.connectFailPortInUseCloseApp,
+  };
+
   /// 归到「其它」的连接失败，在只写一句话的地方（提示条、托盘提示）怎么写：端口被占用、
   /// Windows 上启动内核时出错各有一句；认不出时是 null，由调用的地方写原文。
   static String? sentenceOf(S l10n, String reason) => switch (hintOf(reason)) {
-    VpnErrorHint.portInUse => l10n.connectFailPortInUseCloseApp,
+    VpnErrorHint.portInUse => portInUse(l10n, reason),
     // 鼠标操作的平台主页上写得更细，还带着原文；路由规则里有人自己加的，不说成订阅的问题
     VpnErrorHint.badConfig when !isDesktopPlatform && !reason.contains('route.rules') => l10n.connectFailBadConfigTouch,
     _ when reason.contains('start failed:') => l10n.connectFailKernel,

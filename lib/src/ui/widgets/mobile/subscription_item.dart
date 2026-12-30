@@ -1,4 +1,5 @@
 import 'package:flutter/semantics.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/new_day.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/utils/protocol_name.dart';
@@ -652,6 +653,48 @@ Future<void> showSkippedNodes(BuildContext context, List<SkippedOutbound> skippe
           : (Theme.of(sheetContext).bottomSheetTheme.showDragHandle ?? false)
           ? kMinInteractiveDimension
           : 0.0;
+      final list = SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                l10n.skippedNodesTitle,
+                style: isDesktopPlatform
+                    ? DesktopLook.dialogTitle(tone)
+                    : TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(l10n.skippedNodesNote, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
+            const SizedBox(height: 12),
+            for (final node in skipped)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 显示出来是空的名字（只有不画的旗、只有空白）：不留一行空白的标题
+                    if (displayNodeName(node.tag).trim().isNotEmpty) ...[
+                      Text(
+                        displayNodeName(node.tag),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.ink),
+                      ),
+                      const SizedBox(height: 2),
+                    ],
+                    Text(
+                      // 原因里可能带着别的节点名（例如被跳过的前置节点），同样按界面上节点名的样子写
+                      '${protocolName(node.type)} · ${displayNodeName(node.reason)}',
+                      style: TextStyle(fontSize: 12, height: 1.4, color: tone.mut),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
       return ConstrainedBox(
         // 节点很多时面板不盖满整屏，在里面滚动：上限按整块面板算，把手（或上边距）和底部安全区都在 0.75 以内。
         // 标题和说明跟清单一起滚：只滚清单时，矮的屏上字号调大，固定的那一截能把清单挤得没有高度
@@ -663,48 +706,25 @@ Future<void> showSkippedNodes(BuildContext context, List<SkippedOutbound> skippe
             padding: isDesktopPlatform
                 ? const EdgeInsets.fromLTRB(DesktopLook.dialogInset, 0, DesktopLook.dialogInset, DesktopLook.dialogInset)
                 : const EdgeInsets.fromLTRB(20, 0, 20, 16),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.skippedNodesTitle,
-                      style: isDesktopPlatform
-                          ? DesktopLook.dialogTitle(tone)
-                          : TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: tone.ink),
-                    ),
+            child: !isDesktopPlatform
+                ? list
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Flexible(child: list),
+                      const SizedBox(height: 18),
+                      // 留在下面，不跟着清单滚
+                      DesktopPanelActions([
+                        DesktopPanelButton(
+                          key: const ValueKey('skipped-close'),
+                          label: MaterialLocalizations.of(sheetContext).closeButtonLabel,
+                          autofocus: true,
+                          onTap: () => Navigator.pop(sheetContext),
+                        ),
+                      ]),
+                    ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(l10n.skippedNodesNote, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
-                  const SizedBox(height: 12),
-                  for (final node in skipped)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // 显示出来是空的名字（只有不画的旗、只有空白）：不留一行空白的标题
-                          if (displayNodeName(node.tag).trim().isNotEmpty) ...[
-                            Text(
-                              displayNodeName(node.tag),
-                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.ink),
-                            ),
-                            const SizedBox(height: 2),
-                          ],
-                          Text(
-                            // 原因里可能带着别的节点名（例如被跳过的前置节点），同样按界面上节点名的样子写
-                            '${protocolName(node.type)} · ${displayNodeName(node.reason)}',
-                            style: TextStyle(fontSize: 12, height: 1.4, color: tone.mut),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
           ),
         ),
       );

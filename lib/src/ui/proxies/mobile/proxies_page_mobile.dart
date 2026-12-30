@@ -617,8 +617,10 @@ class _ProxiesPageMobileState extends State<ProxiesPageMobile>
       return box is RenderBox && box.hasSize ? box.size.width : MediaQuery.sizeOf(context).width;
     }
 
+    final l10n = S.of(context);
     await showPanelSheet<void>(
       context,
+      label: '${l10n.sortBy}${l10n.a11ySeparator}${l10n.viewMode}',
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setSheet) {
           final modes = ProxiesSortMode.values;

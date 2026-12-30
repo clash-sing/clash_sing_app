@@ -1992,6 +1992,31 @@ void main() {
       await expectCancelled(tester, profiles, pending);
     });
 
+    testWidgets('鼠标操作的平台：保存进行中只看得到转圈下面的那一颗「取消」，右下角的「添加」不挪位置', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await bootstrapDb(tester);
+        final pending = (await tester.runAsync(() async => Completer<SubscriptionFetchResult>()))!;
+        await pumpPage(tester, pushed: true, fetch: ({required link, name, userAgent}) => pending.future);
+        const below = ValueKey('cancel-subscription'), save = ValueKey('save-subscription');
+        await tester.enterText(link, 'https://example.com/new');
+        await tester.pump();
+        expect(find.byKey(below), isNot(paintsNothing));
+        final place = tester.getRect(find.byKey(save));
+        await tester.tap(find.byKey(save));
+        await tester.pump();
+        expect(find.byKey(const ValueKey('cancel-save')), findsOneWidget);
+        expect(find.byKey(below), paintsNothing);
+        expect(tester.getRect(find.byKey(save)), place);
+        await tester.tap(find.byKey(const ValueKey('cancel-save')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byKey(below), isNot(paintsNothing));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('添加时下载已经回来、正在写库：按返回取消不了，照旧说「正在保存」，转圈留着', (tester) async {
       await bootstrapDb(tester);
       final done = (await tester.runAsync(() async => Completer<SaveResult>()))!;

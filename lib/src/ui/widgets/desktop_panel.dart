@@ -252,9 +252,13 @@ class DesktopPanelButton extends StatelessWidget {
     this.primary = false,
     this.destructive = false,
     this.autofocus = false,
+    this.hidden = false,
   });
 
   final String label;
+
+  /// 不画、不能点、键盘也到不了，位置留着：别的键不挪动。
+  final bool hidden;
 
   /// 为空就是现在不能点（正在保存、必填的还空着）：底比次要的键淡一档，字是次要色。
   final VoidCallback? onTap;
@@ -292,7 +296,7 @@ class DesktopPanelButton extends StatelessWidget {
         : destructive
         ? (tone.bad, tone.page)
         : (tone.sel, tone.onSel);
-    return Capsule(
+    final button = Capsule(
       size: _size,
       // 这一排换行排、高度不写死：键跟着系统字号长高，字不贴到上下边
       ghost: false,
@@ -302,5 +306,6 @@ class DesktopPanelButton extends StatelessWidget {
       onTap: onTap,
       child: CapsuleLabel(label, size: _size, color: ink),
     );
+    return Visibility.maintain(visible: !hidden, child: button);
   }
 }

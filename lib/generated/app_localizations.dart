@@ -1595,6 +1595,12 @@ abstract class S {
   /// **'本次跳过'**
   String get helperUpdateSkip;
 
+  /// 点了「立即更新」但没有更新成（在 Windows 的提示里点了「否」、或者更新出错）：接着照常连接，提示条说一声
+  ///
+  /// In zh, this message translates to:
+  /// **'系统服务没有更新，这次先用原来的版本连接'**
+  String get helperUpdateNotDone;
+
   /// No description provided for @helperUpdateRestarting.
   ///
   /// In zh, this message translates to:
@@ -1888,6 +1894,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'本机的端口被别的程序占用了：关掉占用它的程序再连接。'**
   String get connectFailPortInUseCloseApp;
+
+  /// 同上一句，原因里认得出是哪个端口时用
+  ///
+  /// In zh, this message translates to:
+  /// **'本机的端口 {port} 被别的程序占用了：关掉占用它的程序再连接。'**
+  String connectFailPortInUseAt(String port);
 
   /// 桌面端：连接失败的原因认出是这一类时写的一句，下面接内核的原文
   ///
@@ -2384,13 +2396,13 @@ abstract class S {
   /// 更新时用户选着的节点配置有错：跳过它，流量会改走直连，所以不保存。前面接「更新失败：」
   ///
   /// In zh, this message translates to:
-  /// **'选中的节点配置有错，换一个节点后再更新'**
+  /// **'选中的节点配置有错，原来的内容还在。换一个节点后再更新'**
   String get syncFailureSelectedNodeRejected;
 
   /// No description provided for @syncFailureSelectedNodeRejectedIn.
   ///
   /// In zh, this message translates to:
-  /// **'代理组「{group}」选中的节点配置有错，换一个节点后再更新'**
+  /// **'代理组「{group}」选中的节点配置有错，原来的内容还在。换一个节点后再更新'**
   String syncFailureSelectedNodeRejectedIn(String group);
 
   /// No description provided for @nodeNameSeparator.
@@ -3604,6 +3616,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'导入失败：{reason}'**
   String tvImportFailedBecause(String reason);
+
+  /// 电视的导入失败页、提示条：订阅自己有错时在原因后面说怎么办
+  ///
+  /// In zh, this message translates to:
+  /// **'{reason}，请联系服务商'**
+  String tvImportReasonAskProvider(String reason);
 
   /// 电视：通知权限被拒时的提示条（电视上的提示条不带按钮）
   ///

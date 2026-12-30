@@ -895,6 +895,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                   DesktopPanelButton(
                     key: const ValueKey('cancel-subscription'),
                     label: l10n.cancel,
+                    // 正在保存：转圈下面有一颗「取消」，不同时放两颗
+                    hidden: state.isLoading,
                     onTap: () => Navigator.of(context).maybePop(),
                   ),
                   DesktopPanelButton(

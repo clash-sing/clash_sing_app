@@ -794,6 +794,9 @@ class SZh extends S {
   String get helperUpdateSkip => '本次跳过';
 
   @override
+  String get helperUpdateNotDone => '系统服务没有更新，这次先用原来的版本连接';
+
+  @override
   String get helperUpdateRestarting => '正在更新系统服务';
 
   @override
@@ -944,6 +947,11 @@ class SZh extends S {
 
   @override
   String get connectFailPortInUseCloseApp => '本机的端口被别的程序占用了：关掉占用它的程序再连接。';
+
+  @override
+  String connectFailPortInUseAt(String port) {
+    return '本机的端口 $port 被别的程序占用了：关掉占用它的程序再连接。';
+  }
 
   @override
   String get connectFailBadConfig => '订阅有内核读不了的配置。先更新订阅，不行再把下面这行发给服务商。';
@@ -1240,11 +1248,11 @@ class SZh extends S {
   String get syncFailureConfigRejected => '订阅的配置有错';
 
   @override
-  String get syncFailureSelectedNodeRejected => '选中的节点配置有错，换一个节点后再更新';
+  String get syncFailureSelectedNodeRejected => '选中的节点配置有错，原来的内容还在。换一个节点后再更新';
 
   @override
   String syncFailureSelectedNodeRejectedIn(String group) {
-    return '代理组「$group」选中的节点配置有错，换一个节点后再更新';
+    return '代理组「$group」选中的节点配置有错，原来的内容还在。换一个节点后再更新';
   }
 
   @override
@@ -1951,6 +1959,11 @@ class SZh extends S {
   @override
   String tvImportFailedBecause(String reason) {
     return '导入失败：$reason';
+  }
+
+  @override
+  String tvImportReasonAskProvider(String reason) {
+    return '$reason，请联系服务商';
   }
 
   @override
@@ -2831,6 +2844,9 @@ class SZhHant extends SZh {
   String get helperUpdateSkip => '本次略過';
 
   @override
+  String get helperUpdateNotDone => '系統服務沒有更新，這次先用原來的版本連線';
+
+  @override
   String get helperUpdateRestarting => '正在更新系統服務';
 
   @override
@@ -2981,6 +2997,11 @@ class SZhHant extends SZh {
 
   @override
   String get connectFailPortInUseCloseApp => '本機的連接埠被別的程式佔用了：關掉佔用它的程式再連線。';
+
+  @override
+  String connectFailPortInUseAt(String port) {
+    return '本機的連接埠 $port 被別的程式佔用了：關掉佔用它的程式再連線。';
+  }
 
   @override
   String get connectFailBadConfig => '訂閱有核心讀不了的設定。先更新訂閱，不行再把下面這行發給服務商。';
@@ -3277,11 +3298,11 @@ class SZhHant extends SZh {
   String get syncFailureConfigRejected => '訂閱的設定有錯';
 
   @override
-  String get syncFailureSelectedNodeRejected => '選取的節點設定有錯，換一個節點後再更新';
+  String get syncFailureSelectedNodeRejected => '選取的節點設定有錯，原來的內容還在。換一個節點後再更新';
 
   @override
   String syncFailureSelectedNodeRejectedIn(String group) {
-    return '代理群組「$group」選取的節點設定有錯，換一個節點後再更新';
+    return '代理群組「$group」選取的節點設定有錯，原來的內容還在。換一個節點後再更新';
   }
 
   @override
@@ -3988,6 +4009,11 @@ class SZhHant extends SZh {
   @override
   String tvImportFailedBecause(String reason) {
     return '匯入失敗：$reason';
+  }
+
+  @override
+  String tvImportReasonAskProvider(String reason) {
+    return '$reason，請聯絡服務商';
   }
 
   @override
