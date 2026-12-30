@@ -59,6 +59,19 @@ class _KilledAfterSave extends ProfileRepository {
   }
 }
 
+/// 合并配置读到附加规则时调用 [onMerging]：这时合并还没有写完。
+class _MergeHook extends AppendRuleRepository {
+  _MergeHook({super.db});
+
+  void Function()? onMerging;
+
+  @override
+  List<AppendRuleEntry> effectiveRules(int profileId) {
+    onMerging?.call();
+    return super.effectiveRules(profileId);
+  }
+}
+
 /// [updateProfile] 等 [go] 完成才写。
 class _SlowSave extends ProfileRepository {
   _SlowSave({super.db, super.pathOf});
@@ -201,6 +214,32 @@ void main() {
     binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await catchUpWithBackground();
     expect(kernel.configAtReload, [contains('node-b')]);
+  });
+
+  test('合并配置期间退到后台：不重载，回到前台再重载', () async {
+    final binding = TestWidgetsFlutterBinding.instance;
+    addTearDown(binding.resetInternalState);
+    final rules = _MergeHook(db: db);
+    await rules.ready;
+    sl.registerSingleton<AppendRuleRepository>(rules);
+    await add();
+    await updateDueInBackground(updater());
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    var merging = 0;
+    rules.onMerging = () {
+      merging++;
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    };
+    await catchUpWithBackground();
+    expect(merging, 1, reason: '前提：开始合并时还在前台');
+    expect(kernel.configAtReload, isEmpty, reason: '合并完时界面已经不在前台，不能断开连接');
+    expect(SettingsStorage().backgroundUpdateUnapplied, isTrue, reason: '还没有用上');
+
+    rules.onMerging = null;
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await catchUpWithBackground();
+    expect(kernel.configAtReload, [contains('node-b')]);
+    expect(SettingsStorage().backgroundUpdateUnapplied, isFalse);
   });
 
   test('打开 App 时内核已经停了：不抛出，之后也不再重载', () async {

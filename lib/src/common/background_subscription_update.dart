@@ -66,7 +66,8 @@ Future<DateTime?> updateDueInBackground(SubscriptionAutoUpdater updater, {Comple
   return updater.nextUpdateAt();
 }
 
-/// 后台写进的新内容内核还没有用上时，让它用上。界面不在前台时先不做，留到回来以后。
+/// 后台写进的新内容内核还没有用上时，让它用上。界面不在前台时先不做，留到回来以后；
+/// 合并配置要等一会儿，这期间退到后台的也一样。
 ///
 /// 只看订阅内容变没变不够：后台更新时新内容已经写进订阅文件，再下载一次也是「没变」，不会再合并、重载。
 /// 后台更新可能在合并配置之前被打断，所以这里总是再合并一次。
@@ -75,6 +76,7 @@ Future<void> _applyToKernel() async {
   if (!settings.backgroundUpdateUnapplied) return;
   if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) return;
   await MergeSingboxConfig.merge();
+  if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) return;
   // 直接调插件：App 刚启动时还没收到内核的状态，VpnBloc 是「未连接」，不会自己要求重载。
   // 内核停着时会报错，不用管：下次连接读的就是新配置
   try {
