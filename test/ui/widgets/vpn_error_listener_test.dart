@@ -381,6 +381,62 @@ void main() {
     expect(find.textContaining('没有 VPN 权限'), findsOneWidget);
   });
 
+  List<String> captureAnnouncements(WidgetTester tester) {
+    final said = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, (
+      message,
+    ) async {
+      final data = (message as Map)['data'] as Map?;
+      if (data?['message'] case final String text) said.add(text);
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, null),
+    );
+    return said;
+  }
+
+  // 手机主页电源键上方那一行写得出原因的连接失败，提示条正好盖住它、写的又是同一句，不再弹
+  group('连接失败、认得出原因，手机形态', () {
+    const badConfig = 'start failed: create service: decode config: EOF';
+
+    Future<List<String>> failWith(WidgetTester tester, String error, {required bool hintShows}) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 800);
+      addTearDown(tester.view.reset);
+      powerHintCanShowFailure.value = hintShows;
+      addTearDown(() => powerHintCanShowFailure.value = false);
+      final said = captureAnnouncements(tester);
+      await initBloc(tester);
+      await pumpListener(tester);
+      fake.startError = Exception(error);
+      bloc.add(const VpnStartRequested());
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(bloc.state.failure, isNotNull, reason: '前提：记成了一次连接失败');
+      return said;
+    }
+
+    testWidgets('电源键上方写得出来：不弹提示条，读屏播报一次原因', (tester) async {
+      final said = await failWith(tester, badConfig, hintShows: true);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(said, hasLength(1));
+      expect(said.single, contains('订阅的配置有问题'));
+    });
+
+    testWidgets('那一行显示不出来（不在主页、被内容盖住）：照弹', (tester) async {
+      final said = await failWith(tester, badConfig, hintShows: false);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(said, isEmpty);
+    });
+
+    testWidgets('认不出原因（那一行只写「连接失败」）：照弹，写原文', (tester) async {
+      await failWith(tester, 'something odd happened', hintShows: true);
+      expect(find.textContaining('something odd happened'), findsOneWidget);
+    });
+  });
+
   // 电视上主屏露在外面时，电源键下面写得出原因的连接失败（没给 VPN 权限、规则集下载失败）不再弹
   // 一条一样的提示条，读屏播报一次；写不出原因的（别的连接失败）、不在主屏上时（在订阅页、设置页
   // 换订阅或改设置引起的重载失败）和别的命令出错照弹
@@ -393,21 +449,6 @@ void main() {
       tvHomeShowsFailure.value = false;
       await resetTvMode();
     });
-
-    List<String> captureAnnouncements(WidgetTester tester) {
-      final said = <String>[];
-      tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, (
-        message,
-      ) async {
-        final data = (message as Map)['data'] as Map?;
-        if (data?['message'] case final String text) said.add(text);
-        return null;
-      });
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, null),
-      );
-      return said;
-    }
 
     testWidgets('连接时没给 VPN 权限：不弹提示条，读屏播报一次原因和怎么办', (tester) async {
       tester.view.devicePixelRatio = 1;

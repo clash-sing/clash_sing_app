@@ -39,8 +39,8 @@ final ValueNotifier<double> homeContentBottom = ValueNotifier<double>(0);
 
 /// 连接失败的原因现在能不能写在电源键上方：在主页、有订阅、没被内容盖住。
 ///
-/// [VpnErrorListener] 靠它决定「没有 VPN 权限」时弹不弹提示条：这一行写得出来就不弹
-/// （提示条正好盖住它，同一件事说两遍）；写不出来（在别的页、被盖住、不是手机形态）就照旧弹，
+/// [VpnErrorListener] 靠它决定没有 VPN 权限、或者认得出原因的连接失败时弹不弹提示条：
+/// 这一行写得出来就不弹（提示条正好盖住它，同一件事说两遍）；写不出来（在别的页、被盖住、不是手机形态）就照旧弹，
 /// 不能什么都不说。
 final ValueNotifier<bool> powerHintCanShowFailure = ValueNotifier<bool>(false);
 

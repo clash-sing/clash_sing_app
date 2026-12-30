@@ -16,8 +16,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// 全局内核错误监听：VPN 异常停止或命令失败时弹 SnackBar。
 ///
-/// 例外：手机形态下没有 VPN 权限、并且电源键上方那一行写得出来时不弹，只给读屏播报一次
-/// （见 `powerHintCanShowFailure`）。电视上连接失败、主屏露在外面、电源键下面写得出原因时
+/// 例外：手机形态下没有 VPN 权限、或者连接失败认得出原因，并且电源键上方那一行写得出来时不弹，
+/// 只给读屏播报一次（见 `powerHintCanShowFailure`）。电视上连接失败、主屏露在外面、电源键下面写得出原因时
 /// （没给 VPN 权限、规则集下载失败）也不弹，只播报一次（见 `tvHomeShowsFailure`）。
 /// 桌面端窗口收着（在托盘里或最小化）时连接失败也不弹，原因首页和托盘的提示文字里都写着；
 /// 主页露在外面时同样不弹（见 `desktopHomeShowsFailure`）。
@@ -47,21 +47,27 @@ class VpnErrorListener extends StatelessWidget {
         // 本地化 context 取自 MaterialApp 之下的 scaffoldMessengerKey。
         final BuildContext? localizationsContext = SnackBarUtil.messengerContext;
         final VpnErrorKind kind = VpnErrorText.kindOf(raw);
-        // 手机形态下没给 VPN 权限、电源键上方那一行写得出来（在主页、没被盖住）：原因和怎么办
+        // 手机形态下电源键上方那一行写得出原因（在主页、没被盖住，没给 VPN 权限或认得出的连接失败）：
         // 已经写在那里，而且一直留着。提示条出现的位置正好盖住它，同一件事说两遍，所以不弹；
-        // 读屏用播报说一次。那一行写不出来时（在别的页点的电源键）照旧弹。
-        if (kind == VpnErrorKind.permissionDenied &&
-            powerHintCanShowFailure.value &&
+        // 读屏用播报说一次。那一行写不出来时（在别的页点的电源键、认不出原因）照旧弹。
+        if (powerHintCanShowFailure.value &&
             localizationsContext != null &&
             ResponsiveLayout.isMobile(localizationsContext) &&
             !TvDetectService.instance.isTv) {
           final l10n = S.of(localizationsContext);
-          SemanticsService.sendAnnouncement(
-            View.of(localizationsContext),
-            l10n.connectFailThen(l10n.connectFailNoPermission, l10n.retryHintAllowVpn),
-            Directionality.of(localizationsContext),
-          );
-          return;
+          final String? said = switch (kind) {
+            VpnErrorKind.permissionDenied => l10n.connectFailThen(l10n.connectFailNoPermission, l10n.retryHintAllowVpn),
+            VpnErrorKind.other when state.errorIsFailure => VpnErrorText.sentenceOf(l10n, raw),
+            _ => null,
+          };
+          if (said != null) {
+            SemanticsService.sendAnnouncement(
+              View.of(localizationsContext),
+              said,
+              Directionality.of(localizationsContext),
+            );
+            return;
+          }
         }
         // 电视：连接失败的原因主屏电源键下面已经写了、一直留着，主屏露在外面时右上角再弹一条是
         // 同一件事说两遍。主屏写不出原因的（别的连接失败只写「连接失败」）、人不在主屏上的（在订阅页、
