@@ -72,6 +72,8 @@ class MainPageMobile extends StatelessWidget {
         context.push(AppRouter.editSub);
       } else if (phase == ConnectionPhase.connected) {
         requestDisconnect(context);
+      } else if (phase == ConnectionPhase.connecting) {
+        requestCancelConnect(context);
       } else {
         requestConnect(context);
       }

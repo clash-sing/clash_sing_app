@@ -23,7 +23,7 @@ class PowerButton extends StatefulWidget {
 
   final ConnectionPhase phase;
 
-  /// 点按。连接中 / 断开中不会回调。
+  /// 点按。断开中不会回调。
   final VoidCallback onTap;
 
   /// 没有订阅时为 false：看起来是灰的，但仍然可以点（点了去添加订阅）。
@@ -93,6 +93,9 @@ class _PowerButtonState extends State<PowerButton> with TickerProviderStateMixin
   bool get _busy =>
       widget.phase == ConnectionPhase.connecting || widget.phase == ConnectionPhase.disconnecting;
 
+  /// 连接中能点（取消这一次连接），断开中不能。
+  bool get _blocked => widget.phase == ConnectionPhase.disconnecting;
+
   @override
   void dispose() {
     powerNudge.removeListener(_onNudge);
@@ -108,7 +111,8 @@ class _PowerButtonState extends State<PowerButton> with TickerProviderStateMixin
     final connected = widget.phase == ConnectionPhase.connected;
     final label = switch (widget.phase) {
       ConnectionPhase.idle => widget.enabled ? l10n.notConnected : l10n.addSubscription,
-      ConnectionPhase.connecting => l10n.connecting,
+      // 点了是取消，读动作；「连接中」由 PhaseAnnouncer 播报
+      ConnectionPhase.connecting => l10n.actionCancelConnect,
       ConnectionPhase.connected => widget.direct ? l10n.connectedDirect : l10n.connected,
       // 读屏名称：「断开连接」听起来像一颗停用的按钮，读状态
       ConnectionPhase.disconnecting => l10n.a11yDisconnecting,
@@ -121,11 +125,11 @@ class _PowerButtonState extends State<PowerButton> with TickerProviderStateMixin
       container: true,
       button: true,
       focusable: true,
-      enabled: !_busy,
+      enabled: !_blocked,
       // 没有订阅时它是「添加订阅」按钮，不是开关
       toggled: widget.enabled ? (connected || widget.phase == ConnectionPhase.connecting) : null,
       label: label,
-      onTap: _busy ? null : widget.onTap,
+      onTap: _blocked ? null : widget.onTap,
       excludeSemantics: true,
       child: AnimatedOpacity(
         opacity: widget.enabled ? 1 : PowerButton.disabledOpacity,
@@ -174,7 +178,7 @@ class _PowerButtonState extends State<PowerButton> with TickerProviderStateMixin
                 Pressable(
                   focusRadius: const BorderRadius.all(Radius.circular(999)),
                   scale: 0.94,
-                  onTap: _busy ? null : widget.onTap,
+                  onTap: _blocked ? null : widget.onTap,
                   // 填充、描边、图标直接取当时主题里的颜色。连接 / 断开时整套配色由根部的
                   // AnimatedTheme 自己在渐变；这里再套一层隐式动画去追一个每一帧都在变的
                   // 目标，会拖到一秒以后才到位，四周都蓝了它还是白的。

@@ -620,6 +620,8 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 context.push(AppRouter.editSub);
                               } else if (connected) {
                                 requestDisconnect(context);
+                              } else if (phase == ConnectionPhase.connecting) {
+                                requestCancelConnect(context);
                               } else {
                                 requestConnect(context);
                               }

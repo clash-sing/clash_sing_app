@@ -832,7 +832,7 @@ class _Hint extends StatelessWidget {
 
 /// 大开关：直径 [_PowerButton.size] 的圆形按钮。
 ///
-/// stopped → `startVpn()`、started → `stopVpn()`。正在启停（starting/stopping）时
+/// stopped → `startVpn()`、started → `stopVpn()`、starting → 取消这一次连接。正在断开时
 /// 按确认键不做任何事，但焦点留在电源键上——变成不能聚焦的话，焦点会掉出页面，
 /// 连接好之后遥控器要先按方向键才找得回来。还没有订阅时主屏不放电源键（见 [_Empty]）。
 ///
@@ -856,8 +856,8 @@ class _PowerButton extends StatefulWidget {
 class _PowerButtonState extends State<_PowerButton> {
   FocusNode get _node => widget.focusNode;
 
-  /// 正在启动/停止（含连接前的检查还在走）：按确认键不响应（焦点仍留在这里）
-  bool get _busy => widget.phase == ConnectionPhase.connecting || widget.phase == ConnectionPhase.disconnecting;
+  /// 正在断开：按确认键不响应（焦点仍留在这里）
+  bool get _busy => widget.phase == ConnectionPhase.disconnecting;
 
   Future<void> _activate() async {
     switch (widget.phase) {
@@ -866,7 +866,9 @@ class _PowerButtonState extends State<_PowerButton> {
         await requestConnect(context);
       case ConnectionPhase.connected:
         requestDisconnect(context);
-      case ConnectionPhase.connecting || ConnectionPhase.disconnecting:
+      case ConnectionPhase.connecting:
+        requestCancelConnect(context);
+      case ConnectionPhase.disconnecting:
         break;
     }
   }
@@ -939,7 +941,7 @@ class _PowerButtonState extends State<_PowerButton> {
       toggled: widget.phase == ConnectionPhase.connected || widget.phase == ConnectionPhase.connecting,
       label: switch (widget.phase) {
         ConnectionPhase.idle => l10n.notConnected,
-        ConnectionPhase.connecting => l10n.connecting,
+        ConnectionPhase.connecting => l10n.actionCancelConnect,
         ConnectionPhase.connected => direct ? l10n.connectedDirect : l10n.connected,
         ConnectionPhase.disconnecting => l10n.a11yDisconnecting,
         ConnectionPhase.failed => l10n.connectFailed,

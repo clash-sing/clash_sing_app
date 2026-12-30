@@ -61,14 +61,26 @@ void main() {
       expect(taps, 1);
     });
 
-    testWidgets('连接中、断开中：不可操作，外圈在转', (tester) async {
+    testWidgets('断开中：不可操作，外圈在转', (tester) async {
       var taps = 0;
-      for (final phase in [ConnectionPhase.connecting, ConnectionPhase.disconnecting]) {
-        await pump(tester, PowerButton(phase: phase, onTap: () => taps++));
-        await tester.tap(find.byKey(power), warnIfMissed: false);
-        expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      }
+      await pump(tester, PowerButton(phase: ConnectionPhase.disconnecting, onTap: () => taps++));
+      await tester.tap(find.byKey(power), warnIfMissed: false);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(taps, 0);
+    });
+
+    testWidgets('连接中：外圈在转，点一下触发 onTap，读屏名称是「取消连接」', (tester) async {
+      final handle = tester.ensureSemantics();
+      var taps = 0;
+      await pump(tester, PowerButton(phase: ConnectionPhase.connecting, onTap: () => taps++));
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byKey(power)),
+        isSemantics(label: '取消连接', isButton: true, isEnabled: true, hasTapAction: true, isToggled: true),
+      );
+      await tester.tap(find.byKey(power));
+      expect(taps, 1);
+      handle.dispose();
     });
 
     testWidgets('连接失败：可以再点一次重试', (tester) async {

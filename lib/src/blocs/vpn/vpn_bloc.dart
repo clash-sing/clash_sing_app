@@ -140,7 +140,8 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   }
 
   Future<void> _onStop(VpnStopRequested event, Emitter<VpnState> emit) {
-    if (state.proxyState is ProxyStarting) {
+    // 安卓的服务被打断时不报错，也不会再连上：没有回音要等
+    if (state.proxyState is ProxyStarting && defaultTargetPlatform != TargetPlatform.android) {
       _cancelledAt = _clock();
       _restartedAfterCancel = false;
     }

@@ -32,7 +32,7 @@ bool _connecting = false;
 /// 的话，这一段仍然写「未连接」，看不出已经在连。界面用 [withPreparing] 把这一段也算成连接中。
 final ValueNotifier<bool> connectPreparing = ValueNotifier(false);
 
-/// 这一次请求在前置检查里被取消了：检查走完也不发启动请求。
+/// 这一次请求在内核有反应之前被取消了：没有发出启动请求的不再发，已经发出的等服务有反应就停。
 bool _abandoned = false;
 
 /// 这一次的启动请求是否已经发出去。
@@ -73,7 +73,7 @@ DateTime Function() connectClock = DateTime.now;
 /// 「连接后立刻取消」。只挡这一小段；一直按住回车不放的重复键挡不住。
 const _cancelGuard = Duration(milliseconds: 600);
 
-/// 取消正在进行的这一次连接（只给鼠标操作的平台：别的平台内核在连接中不接停止的请求）。
+/// 取消正在进行的这一次连接。
 void requestCancelConnect(BuildContext context) {
   bool guarded(DateTime? from) {
     if (from == null) return false;
@@ -89,12 +89,18 @@ void requestCancelConnect(BuildContext context) {
     return;
   }
   if (guarded(_startSentAt)) return;
+  // 启动请求发出去了、服务的进程还没有起来（安卓）：这时发停止没有人收。记下来，服务一有反应就停
+  if (!isDesktopPlatform && connectPreparing.value && context.read<VpnBloc>().state.proxyState is ProxyStopped) {
+    _abandoned = true;
+    connectPreparing.value = false;
+    return;
+  }
   requestDisconnect(context);
 }
 
 Future<void> requestConnect(BuildContext context, {Future<void> Function()? beforePrompt}) async {
   if (_connecting) {
-    // 前置检查里取消过、检查还没有走完时又来一次：接着原来那一次走，不再走第二遍检查
+    // 取消过、原来那一次还没有走完时又来一次：接着原来那一次走，不再走第二遍检查
     if (_abandoned) {
       _abandoned = false;
       _requestedAt = connectClock();
@@ -114,7 +120,10 @@ Future<void> requestConnect(BuildContext context, {Future<void> Function()? befo
     final sent = await _runConnect(context, beforePrompt: beforePrompt);
     // 请求发出去到状态有反应（变成「连接中」，或者报了错）之间还有一小段：这一段里也不接第二次。
     // 没有发出请求就不等；一直没有反应也有个上限
-    if (sent) await _awaitReaction(bloc);
+    if (sent) {
+      await _awaitReaction(bloc);
+      if (_abandoned && bloc.state.proxyState is! ProxyStopped) bloc.add(const VpnStopRequested());
+    }
   } finally {
     _connecting = false;
     _abandoned = false;

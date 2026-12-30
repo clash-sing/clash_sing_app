@@ -3,6 +3,8 @@ import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fake_flutter_sing_box.dart';
@@ -56,7 +58,35 @@ void main() {
     expect(bloc.state.clientStatus?.downlink, 200);
   });
 
-  group('连接中取消', () {
+  test('安卓连接中取消：没有回音要等，马上再连又失败时照常记连接失败', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final bloc = await createInitializedBloc();
+    fake.proxyStateController.add(const ProxyStarting());
+    await pumpEventQueue();
+    bloc.add(const VpnStopRequested());
+    await pumpEventQueue();
+    expect(fake.calls, contains('stopVpn'));
+    fake.proxyStateController
+      ..add(const ProxyStopping())
+      ..add(const ProxyStopped());
+    await pumpEventQueue();
+    expect(bloc.state.failure, isNull);
+    bloc.add(const VpnStartRequested());
+    await pumpEventQueue();
+    fake.proxyStateController
+      ..add(const ProxyStarting())
+      ..add(const ProxyStopping())
+      ..add(const ProxyStopped(errMessage: 'boom'));
+    await pumpEventQueue();
+    expect(bloc.state.proxyState, isA<ProxyStopped>());
+    expect(bloc.state.failure, VpnErrorKind.other);
+  });
+
+  group('桌面连接中取消', () {
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.windows);
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
     Future<(VpnBloc, List<Object?>)> cancelled() async {
       final bloc = await createInitializedBloc();
       fake.proxyStateController.add(const ProxyStarting());

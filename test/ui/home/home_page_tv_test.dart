@@ -605,7 +605,7 @@ void main() {
     expect(find.text('Connected'), findsOneWidget);
   });
 
-  testWidgets('按下电源键、连接前的检查还在走：马上写连接中；再按不重走', (tester) async {
+  testWidgets('按下电源键、连接前的检查还在走：马上写连接中；紧接着再按不重走，也不算取消', (tester) async {
     final gate = Completer<void>();
     var checks = 0;
     freshGate = () {
@@ -624,6 +624,41 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 16));
     expect(calls, ['startVpn']);
+  });
+
+  testWidgets('连接前的检查还在走，过一会儿再按：取消，回到未连接，检查走完也不启动；焦点留在电源键上', (tester) async {
+    var now = DateTime(2000);
+    connectClock = () => now;
+    addTearDown(() => connectClock = DateTime.now);
+    final gate = Completer<void>();
+    freshGate = () => gate.future;
+    addTearDown(() => freshGate = ensureSubscriptionFresh);
+    final calls = <String>[];
+    await pumpHome(tester, proxyState: const ProxyStopped(), singBox: _RecordingSingBox(calls));
+    await pressOk(tester);
+    expect(find.text('Connecting'), findsOneWidget);
+    now = now.add(const Duration(seconds: 1));
+    await pressOk(tester);
+    expect(find.text('Connecting'), findsNothing);
+    expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue);
+    gate.complete();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(calls, isEmpty);
+  });
+
+  testWidgets('内核在启动时按确认键：发出停止请求；读屏名称是「取消连接」，能按', (tester) async {
+    // 离前面几条发出的启动请求够远，不当成双击的第二下
+    connectClock = () => DateTime(2100);
+    addTearDown(() => connectClock = DateTime.now);
+    final calls = <String>[];
+    await pumpHome(tester, proxyState: const ProxyStarting(), singBox: _RecordingSingBox(calls));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Cancel connection')),
+      isSemantics(label: 'Cancel connection', isEnabled: true, isToggled: true),
+    );
+    await pressOk(tester);
+    expect(calls, ['stopVpn']);
   });
 
   testWidgets('停止态激活开关：先请求通知权限，再启动内核', (tester) async {
@@ -852,12 +887,12 @@ void main() {
 
   for (final (state, failure, label, on, enabled) in const [
     (ProxyStopped(), null, 'Not connected', Tristate.isFalse, Tristate.isTrue),
-    (ProxyStarting(), null, 'Connecting', Tristate.isTrue, Tristate.isFalse),
+    (ProxyStarting(), null, 'Cancel connection', Tristate.isTrue, Tristate.isTrue),
     (ProxyStarted(), null, 'Connected', Tristate.isTrue, Tristate.isTrue),
     (ProxyStopping(), null, 'Disconnecting', Tristate.isFalse, Tristate.isFalse),
     (ProxyStopped(), VpnErrorKind.configMissing, 'Connection failed', Tristate.isFalse, Tristate.isTrue),
   ]) {
-    testWidgets('读屏：电源键是一颗开关，名称是现在的状态（$label），和手机一样', (tester) async {
+    testWidgets('读屏：电源键是一颗开关，名称是现在的状态（连接中是点了做什么）（$label），和手机一样', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpHome(tester, proxyState: state, failure: failure);
       final data = tester.getSemantics(find.byKey(const ValueKey('tv-power-button'))).getSemanticsData();
