@@ -37,11 +37,11 @@ bool powerHintShown({
 /// 露半截比不露更糟，电源键鼓一下和读屏播报都还在；连接失败时提示条照旧弹（见下一个变量）。
 final ValueNotifier<double> homeContentBottom = ValueNotifier<double>(0);
 
-/// 连接失败的原因现在能不能写在电源键上方：在主页、有订阅、没被内容盖住。
+/// 连接失败的原因现在能不能写在电源键上方：在主页、有订阅、没被内容盖住，上面也没有压着整页或对话框。
 ///
 /// [VpnErrorListener] 靠它决定没有 VPN 权限、或者认得出原因的连接失败时弹不弹提示条：
 /// 这一行写得出来就不弹（提示条正好盖住它，同一件事说两遍）；写不出来（在别的页、被盖住、不是手机形态）就照旧弹，
-/// 不能什么都不说。
+/// 不能什么都不说。规则集下载失败、读不到配置文件时照旧弹。
 final ValueNotifier<bool> powerHintCanShowFailure = ValueNotifier<bool>(false);
 
 /// 管 [PowerHint] 什么时候出现：记下「连上过没有」，听电源键被提示的信号，
@@ -144,7 +144,9 @@ class _PowerHintHostState extends State<PowerHintHost> {
   Widget build(BuildContext context) {
     // 自己的位置变了（转屏、字号变了）也要重新看一次；重建很少，不是每帧
     WidgetsBinding.instance.addPostFrameCallback((_) => _recheck());
-    powerHintCanShowFailure.value = _fits && widget.onHome && widget.hasSubscription;
+    // 上面压着整页或对话框时看不到这一行。读一下当前路由，被盖住、重新露出来时会重建
+    final bool uncovered = ModalRoute.isCurrentOf(context) ?? true;
+    powerHintCanShowFailure.value = _fits && widget.onHome && widget.hasSubscription && uncovered;
     final visible =
         _fits &&
         powerHintShown(

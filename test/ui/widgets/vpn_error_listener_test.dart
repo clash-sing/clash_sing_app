@@ -463,7 +463,7 @@ void main() {
       expect(said, isEmpty);
     });
 
-    testWidgets('认不出原因（那一行只写「连接失败」）：照弹，写原文', (tester) async {
+    testWidgets('认不出原因（那一行只写「再点一次重试」）：照弹，写原文', (tester) async {
       await failWith(tester, 'something odd happened', hintShows: true);
       expect(find.textContaining('something odd happened'), findsOneWidget);
     });

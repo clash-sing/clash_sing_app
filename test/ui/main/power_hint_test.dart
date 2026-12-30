@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/rendering.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
@@ -371,6 +373,27 @@ void powerHintOnceTests() {
       await tester.pumpWidget(host(ConnectionPhase.idle, onHome: false));
       await tester.pumpAndSettle();
       expect(powerHintCanShowFailure.value, isFalse);
+    });
+
+    testWidgets('主页上面压着整页或对话框时不报（那里看不到这一行，提示条照弹）；关掉以后再报', (tester) async {
+      await tester.pumpWidget(host(ConnectionPhase.failed, failure: VpnErrorKind.other));
+      await tester.pumpAndSettle();
+      expect(powerHintCanShowFailure.value, isTrue);
+      final NavigatorState navigator = tester.state(find.byType(Navigator));
+
+      unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold())));
+      await tester.pumpAndSettle();
+      expect(powerHintCanShowFailure.value, isFalse, reason: '整页');
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(powerHintCanShowFailure.value, isTrue);
+
+      unawaited(showDialog<void>(context: navigator.context, builder: (_) => const SizedBox()));
+      await tester.pumpAndSettle();
+      expect(powerHintCanShowFailure.value, isFalse, reason: '对话框');
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(powerHintCanShowFailure.value, isTrue);
     });
 
     testWidgets('一行放不下：两行、靠右，上面原因、下面「再点一次重试」，都不截断', (tester) async {
