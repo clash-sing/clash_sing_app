@@ -20,6 +20,9 @@ void syncNotificationLabels(S s) {
       // 要去掉的旗和 displayNodeName 相同，那边加一面时这里也要加
       hiddenInNodeName: const ['🇹🇼'],
       notNodeWords: notNodeWords,
+      lostTitle: s.lostNoticeTitle,
+      lostText: s.lostNoticeText,
+      lostChannel: s.lostNoticeChannel,
     ),
   );
 }

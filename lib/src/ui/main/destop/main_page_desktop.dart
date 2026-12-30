@@ -50,6 +50,9 @@ final ValueNotifier<int> desktopAddSubscriptionRequest = ValueNotifier<int>(0);
 /// 托盘菜单和安卓通知的「选节点」触发切到节点页的信号（值递增即触发）。
 final ValueNotifier<int> desktopProxiesRequest = ValueNotifier<int>(0);
 
+/// 点了「已断开」的系统通知，切到主页的信号（值递增即触发）：没连上的原因写在主页。
+final ValueNotifier<int> desktopHomeRequest = ValueNotifier<int>(0);
+
 class MainPageDesktop extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
   const MainPageDesktop({required this.navigationShell, super.key});
@@ -91,6 +94,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
     desktopSettingsRequest.addListener(_onOpenSettingsRequest);
     desktopAddSubscriptionRequest.addListener(_onAddSubscriptionRequest);
     desktopProxiesRequest.addListener(_onOpenProxiesRequest);
+    desktopHomeRequest.addListener(_onOpenHomeRequest);
   }
 
   @override
@@ -99,6 +103,7 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
     desktopSettingsRequest.removeListener(_onOpenSettingsRequest);
     desktopAddSubscriptionRequest.removeListener(_onAddSubscriptionRequest);
     desktopProxiesRequest.removeListener(_onOpenProxiesRequest);
+    desktopHomeRequest.removeListener(_onOpenHomeRequest);
     unawaited(_logCubit?.close());
     super.dispose();
   }
@@ -106,6 +111,8 @@ class _MainPageDesktopState extends State<MainPageDesktop> {
   Future<void> _onOpenSettingsRequest() => _openFromOutside(DesktopCommand.settings);
 
   Future<void> _onOpenProxiesRequest() => _openFromOutside(DesktopCommand.proxies);
+
+  Future<void> _onOpenHomeRequest() => _openFromOutside(DesktopCommand.home);
 
   Future<void> _onAddSubscriptionRequest() async {
     // 已经在添加订阅：留着，填了一半的不丢

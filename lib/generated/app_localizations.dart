@@ -1067,6 +1067,24 @@ abstract class S {
   /// **'连接状态'**
   String get notificationChannelName;
 
+  /// 安卓的通知：连着时后台重新连接（例如订阅更新了内容）没有成功，界面又不在前台。不写「连接已断开」，会以为是断网
+  ///
+  /// In zh, this message translates to:
+  /// **'VPN 已断开'**
+  String get lostNoticeTitle;
+
+  /// No description provided for @lostNoticeText.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新连接时出错，现在没有走代理。点这里打开 App。'**
+  String get lostNoticeText;
+
+  /// 系统通知设置里这一类通知的名字
+  ///
+  /// In zh, this message translates to:
+  /// **'意外断开提醒'**
+  String get lostNoticeChannel;
+
   /// No description provided for @trayShowWindow.
   ///
   /// In zh, this message translates to:

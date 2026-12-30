@@ -29,7 +29,7 @@ class MainActivity : FlutterActivity() {
         private const val METHOD_CHANNEL = "com.cs.clash_sing_app_channel"
         // 一键导入链接的通道，Dart 侧是 lib/src/common/import_link_service.dart
         private const val IMPORT_LINK_CHANNEL = "com.cs.clash_sing_app/import_link"
-        // 点了通知上的「选节点」、App 已经在运行时用的通道，Dart 侧是 lib/src/common/open_proxies_request.dart
+        // 点了通知上的「选节点」或「VPN 已断开」、App 已经在运行时用的通道，Dart 侧是 lib/src/common/open_proxies_request.dart
         private const val OPEN_PROXIES_CHANNEL = "com.cs.clash_sing_app/open_proxies"
         private const val STATE_PENDING_IMPORT_LINKS = "pendingImportLinks"
 
@@ -83,6 +83,10 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (isChooseNode(intent)) openProxiesChannel?.invokeMethod("openProxies", null)
+        // 没连上的原因写在主页
+        if (intent.getBooleanExtra(ServiceNotification.EXTRA_SHOW_HOME, false)) {
+            openProxiesChannel?.invokeMethod("openHome", null)
+        }
         val link = importLinkOf(intent) ?: return
         if (importLinksTaken) {
             importLinkChannel?.invokeMethod("importLink", link)

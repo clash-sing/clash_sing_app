@@ -31,10 +31,14 @@ void main() {
       'direct': '直连，不经过节点',
       'hiddenInNodeName': ['🇹🇼'],
       'notNodeWords': contains('剩余流量'),
+      'lostTitle': 'VPN 已断开',
+      'lostText': '重新连接时出错，现在没有走代理。点这里打开 App。',
+      'lostChannel': '意外断开提醒',
     });
     syncNotificationLabels(SEn());
     expect(written(), containsPair('stop', 'Disconnect'));
     expect(written(), containsPair('switchedTo', 'Switched to {node}'));
+    expect(written(), containsPair('lostTitle', 'VPN disconnected'));
   });
 
   test('别的平台不写', () {

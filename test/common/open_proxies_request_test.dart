@@ -43,10 +43,10 @@ void main() {
     return router;
   }
 
-  Future<void> request(WidgetTester tester) async {
+  Future<void> request(WidgetTester tester, [String method = 'openProxies']) async {
     await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
       channel.name,
-      channel.codec.encodeMethodCall(const MethodCall('openProxies')),
+      channel.codec.encodeMethodCall(MethodCall(method)),
       (_) {},
     );
     await tester.pumpAndSettle();
@@ -56,6 +56,16 @@ void main() {
     await pumpApp(tester, pageCanLeave: true);
     await request(tester);
     expect(find.text('节点页'), findsOneWidget);
+  });
+
+  testWidgets('点「VPN 已断开」的通知：从别的页回到主页', (tester) async {
+    final router = await pumpApp(tester, pageCanLeave: true);
+    router.go(AppRouter.proxies);
+    router.push(AppRouter.log);
+    await tester.pumpAndSettle();
+    await request(tester, 'openHome');
+    expect(find.text('主页'), findsOneWidget);
+    expect(find.text('盖着的页'), findsNothing);
   });
 
   testWidgets('盖着能离开的页：关掉它，切到节点页', (tester) async {
@@ -139,6 +149,13 @@ void main() {
         expectProxiesShown(tester);
       }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
     }
+
+    testWidgets('宽屏开着日志，点「VPN 已断开」的通知：收起日志，看到主页', (tester) async {
+      await pumpWide(tester, path: AppRouter.proxies, openLogs: true);
+      await request(tester, 'openHome');
+      expect(find.byType(LogPage), findsNothing, reason: '日志页还盖着主页');
+      expect(branch(tester), MainPageDesktop.homeBranch);
+    });
 
     testWidgets('宽屏盖着没保存的表单：表单收到一次返回请求，日志和分支都不动', (tester) async {
       await pumpWide(tester, path: AppRouter.home, openLogs: true);

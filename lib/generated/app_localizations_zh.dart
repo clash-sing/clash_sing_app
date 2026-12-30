@@ -516,6 +516,15 @@ class SZh extends S {
   String get notificationChannelName => '连接状态';
 
   @override
+  String get lostNoticeTitle => 'VPN 已断开';
+
+  @override
+  String get lostNoticeText => '重新连接时出错，现在没有走代理。点这里打开 App。';
+
+  @override
+  String get lostNoticeChannel => '意外断开提醒';
+
+  @override
   String get trayShowWindow => '显示主窗口';
 
   @override
@@ -2533,6 +2542,15 @@ class SZhHant extends SZh {
 
   @override
   String get notificationChannelName => '連線狀態';
+
+  @override
+  String get lostNoticeTitle => 'VPN 已中斷連線';
+
+  @override
+  String get lostNoticeText => '重新連線時出錯，現在沒有走代理。點這裡開啟 App。';
+
+  @override
+  String get lostNoticeChannel => '意外中斷提醒';
 
   @override
   String get trayShowWindow => '顯示主視窗';

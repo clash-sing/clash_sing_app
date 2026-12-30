@@ -540,6 +540,16 @@ class SEn extends S {
   String get notificationChannelName => 'Connection status';
 
   @override
+  String get lostNoticeTitle => 'VPN disconnected';
+
+  @override
+  String get lostNoticeText =>
+      'Couldn’t reconnect. Your traffic isn’t going through the proxy now. Tap to open the app.';
+
+  @override
+  String get lostNoticeChannel => 'Unexpected disconnects';
+
+  @override
   String get trayShowWindow => 'Show main window';
 
   @override
