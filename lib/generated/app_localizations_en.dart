@@ -967,6 +967,10 @@ class SEn extends S {
       'Can’t reach the system service. Try again, and follow any prompt to install or start it.';
 
   @override
+  String get connectFailKernelFiles =>
+      'Can’t write the core files, so you can’t connect now. Check your disk space and security software, then retry.';
+
+  @override
   String get connectFailKernel =>
       'An error occurred while starting the core. The full reason is in the logs.';
 

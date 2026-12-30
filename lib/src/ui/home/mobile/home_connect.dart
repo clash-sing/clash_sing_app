@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/home/helper_update_gate.dart';
+import 'package:clash_sing_app/src/ui/home/kernel_files_gate.dart';
 import 'package:clash_sing_app/src/ui/home/service_running_gate.dart';
 import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
@@ -162,24 +163,29 @@ Future<bool> _runConnect(BuildContext context, {Future<void> Function()? beforeP
   // 会被系统拦下（握手超时）。返回值不接，拒绝也照常连接
   await localNetworkPermissionChecker(entryContext);
   if (gone() || _abandoned) return false;
-  // helper 更新前置门：命中待生效更新则引导 UAC 重启服务，
-  // 成败都放行继续连接（详见 helper_update_gate.dart）
-  await ensureHelperUpdated(beforePrompt: beforePrompt);
+  final kernelReady = await ensureKernelFiles();
   if (gone() || _abandoned) return false;
-  // 服务运行前置门：服务被手动停止（如经 services.msc）则
-  // 引导 UAC 重新启动，没有检测到服务则问装不装，成败都放行继续连接
-  // （详见 service_running_gate.dart）
-  await ensureServiceRunning(beforePrompt: beforePrompt);
-  if (gone() || _abandoned) return false;
-  // 订阅新鲜度门：选中订阅已过期则先更新，最多等 8 秒，成败都继续连接
-  await freshGate();
-  if (gone() || _abandoned) return false;
-  try {
-    await writeSelected();
-  } catch (error) {
-    AppLogger.w('写入选着的节点失败，用原来的配置连接', tag: 'HomeConnect', error: error);
+  // 内核文件写不成时照样发出请求：VpnBloc 会拒绝，并把原因写成连接失败
+  if (kernelReady) {
+    // helper 更新前置门：命中待生效更新则引导 UAC 重启服务，
+    // 成败都放行继续连接（详见 helper_update_gate.dart）
+    await ensureHelperUpdated(beforePrompt: beforePrompt);
+    if (gone() || _abandoned) return false;
+    // 服务运行前置门：服务被手动停止（如经 services.msc）则
+    // 引导 UAC 重新启动，没有检测到服务则问装不装，成败都放行继续连接
+    // （详见 service_running_gate.dart）
+    await ensureServiceRunning(beforePrompt: beforePrompt);
+    if (gone() || _abandoned) return false;
+    // 订阅新鲜度门：选中订阅已过期则先更新，最多等 8 秒，成败都继续连接
+    await freshGate();
+    if (gone() || _abandoned) return false;
+    try {
+      await writeSelected();
+    } catch (error) {
+      AppLogger.w('写入选着的节点失败，用原来的配置连接', tag: 'HomeConnect', error: error);
+    }
+    if (gone() || _abandoned) return false;
   }
-  if (gone() || _abandoned) return false;
   _sent = true;
   _startSentAt = connectClock();
   entry()!.read<VpnBloc>().add(const VpnStartRequested());

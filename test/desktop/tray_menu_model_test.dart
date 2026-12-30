@@ -138,6 +138,10 @@ void main() {
       failure: kind,
       failureReason: reason,
     ).tooltip;
+    expect(
+      tip(VpnErrorKind.kernelFiles, 'kernel files not written: sing-box.exe'),
+      'Clash Sing · 内核文件写不进去，现在不能连接。请检查磁盘空间和安全软件，然后重试。',
+    );
     expect(tip(VpnErrorKind.serviceNotRunning, 'Helper config not found'), 'Clash Sing · 连不上系统服务。请重试，有提示时按提示安装或启动。');
     expect(
       tip(VpnErrorKind.other, 'start failed: sing-box exited: exit status 1; recent output: FATAL[0000] x'),

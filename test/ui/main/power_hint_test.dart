@@ -281,6 +281,12 @@ void powerHintOnceTests() {
       expect(tester.widget<Text>(line).data, '连不上系统服务。请重试，有提示时按提示安装或启动。');
     });
 
+    testWidgets('内核文件写不进去：只写原因和怎么办', (tester) async {
+      await tester.pumpWidget(host(ConnectionPhase.failed, failure: VpnErrorKind.kernelFiles));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(line).data, '内核文件写不进去，现在不能连接。请检查磁盘空间和安全软件，然后重试。');
+    });
+
     testWidgets('读不到当前订阅的配置文件：只写原因和怎么办，不写「再点一次重试」（重试没有用）', (tester) async {
       await tester.pumpWidget(host(ConnectionPhase.failed, failure: VpnErrorKind.configMissing));
       await tester.pumpAndSettle();

@@ -16,6 +16,9 @@ enum VpnErrorKind {
   /// Windows：连不上系统服务。它没有安装、停着没有启动，或者刚启动还没准备好。
   serviceNotRunning,
 
+  /// Windows：启动 App 时内核或服务程序的文件写不进磁盘（磁盘满、文件被占用、目录不可写）。
+  kernelFiles,
+
   /// 其它。
   other,
 }
@@ -60,6 +63,8 @@ abstract final class VpnErrorText {
         message.contains('DioException [connection timeout]')) {
       return VpnErrorKind.serviceNotRunning;
     }
+    // 插件的 `kernelFilesError`，后面是文件名
+    if (message.contains('kernel files not written')) return VpnErrorKind.kernelFiles;
     return VpnErrorKind.other;
   }
 

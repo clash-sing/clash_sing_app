@@ -60,6 +60,12 @@ void main() {
     });
   });
 
+  test('VpnErrorText.kindOf：Windows 上内核文件没有写成，单独一类', () {
+    for (final raw in ['kernel files not written: sing-box.exe', 'Exception: kernel files not written: libcronet.dll']) {
+      expect(VpnErrorText.kindOf(raw), VpnErrorKind.kernelFiles, reason: raw);
+    }
+  });
+
   group('VpnErrorText.kindOf：Windows 连不上系统服务', () {
     test('连不上服务、没有装过服务：归为连不上系统服务', () {
       for (final raw in [

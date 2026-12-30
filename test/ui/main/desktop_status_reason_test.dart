@@ -78,6 +78,24 @@ void main() {
     );
   });
 
+  test('内核文件写不进去：写哪一步不行、怎么办，下面是哪个文件；不让人关掉安全软件', () {
+    final en = lookupS(const Locale('en'));
+    final hant = lookupS(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'));
+    const raw = 'kernel files not written: sing-box.exe';
+    expect(
+      DesktopStatus.reasonText(zh, VpnErrorKind.kernelFiles, raw),
+      '内核文件写不进去，现在不能连接。请检查磁盘空间和安全软件，然后重试。\n$raw',
+    );
+    expect(
+      DesktopStatus.reasonText(en, VpnErrorKind.kernelFiles, null),
+      'Can’t write the core files, so you can’t connect now. Check your disk space and security software, then retry.',
+    );
+    expect(
+      DesktopStatus.reasonText(hant, VpnErrorKind.kernelFiles, null),
+      '核心檔案寫不進去，現在不能連線。請檢查磁碟空間和安全軟體，然後重試。',
+    );
+  });
+
   test('认不出的：照旧只写原文', () {
     expect(reason('dial tcp: i/o timeout'), 'dial tcp: i/o timeout');
     expect(reason(''), isNull);

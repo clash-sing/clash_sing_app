@@ -39,6 +39,9 @@ class DesktopStatus extends StatelessWidget {
       detail == null || detail.isEmpty ? l10n.connectFailRuleSetHint : '${l10n.connectFailRuleSetHint}\n$detail',
     VpnErrorKind.configMissing => l10n.connectFailNoConfig,
     VpnErrorKind.serviceNotRunning => l10n.connectFailNoService,
+    // 下面接原文：是哪个文件
+    VpnErrorKind.kernelFiles =>
+      detail == null || detail.isEmpty ? l10n.connectFailKernelFiles : '${l10n.connectFailKernelFiles}\n$detail',
     // 常见的几种先写一句看得懂的话，下面照旧写内核的原文（排查要用它，日志里也有这一行）
     VpnErrorKind.other =>
       detail == null || detail.isEmpty

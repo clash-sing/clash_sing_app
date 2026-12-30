@@ -1853,6 +1853,12 @@ abstract class S {
   /// **'连不上系统服务。请重试，有提示时按提示安装或启动。'**
   String get connectFailNoService;
 
+  /// Windows：启动 App 时内核或系统服务的程序文件写不进磁盘（磁盘满、文件被占用、目录不可写）时的原因和怎么办（主页、侧栏、托盘提示、提示条、窄窗口的电源键上方）。点「重试」会再写一次。不要写成让人关掉安全软件
+  ///
+  /// In zh, this message translates to:
+  /// **'内核文件写不进去，现在不能连接。请检查磁盘空间和安全软件，然后重试。'**
+  String get connectFailKernelFiles;
+
   /// 桌面端：Windows 的系统服务启动内核时出错、又认不出是哪一类时写的一句。主页和侧栏在下面接内核的原文，提示条和托盘提示只写这一句（订阅配置有误时也写它）
   ///
   /// In zh, this message translates to:

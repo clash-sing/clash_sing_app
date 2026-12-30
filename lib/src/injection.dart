@@ -50,7 +50,11 @@ void initDependencies() {
 
   // 内核状态中枢：app 根单例，订阅内核流并集中暴露命令入口。
   sl.registerLazySingleton<VpnBloc>(
-    () => VpnBloc(singBox: sl<FlutterSingBox>(), whyNotStart: MergeSingboxConfig.missingInbound),
+    () => VpnBloc(
+      singBox: sl<FlutterSingBox>(),
+      whyNotStart: () async =>
+          sl<FlutterSingBox>().kernelFilesError ?? await MergeSingboxConfig.missingInbound(),
+    ),
   );
 
   // 应用设置中枢：主题与语言（原 ThemeNotifier / LocaleNotifier 合并）。

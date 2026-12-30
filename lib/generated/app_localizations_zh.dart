@@ -928,6 +928,9 @@ class SZh extends S {
   String get connectFailNoService => '连不上系统服务。请重试，有提示时按提示安装或启动。';
 
   @override
+  String get connectFailKernelFiles => '内核文件写不进去，现在不能连接。请检查磁盘空间和安全软件，然后重试。';
+
+  @override
   String get connectFailKernel => '启动内核时出错，全部原因在日志里。';
 
   @override
@@ -2954,6 +2957,9 @@ class SZhHant extends SZh {
 
   @override
   String get connectFailNoService => '連不上系統服務。請重試，有提示時按提示安裝或啟動。';
+
+  @override
+  String get connectFailKernelFiles => '核心檔案寫不進去，現在不能連線。請檢查磁碟空間和安全軟體，然後重試。';
 
   @override
   String get connectFailKernel => '啟動核心時出錯，全部原因在日誌裡。';

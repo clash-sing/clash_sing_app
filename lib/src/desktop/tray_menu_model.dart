@@ -141,6 +141,7 @@ TrayMenuModel trayMenuModelOf({
       VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
       VpnErrorKind.configMissing => l10n.connectFailNoConfig,
       VpnErrorKind.serviceNotRunning => l10n.connectFailNoService,
+      VpnErrorKind.kernelFiles => l10n.connectFailKernelFiles,
       // 系统对提示文字有长度上限（Windows 是 127 个字符）：原因只取开头一段
       _ => failureReason == null || failureReason.isEmpty
           ? l10n.connectFailed

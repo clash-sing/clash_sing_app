@@ -86,6 +86,7 @@ class VpnErrorListener extends StatelessWidget {
                 VpnErrorKind.ruleSetDownload =>
                   S.of(localizationsContext).vpnRuleSetDownloadFailed,
                 VpnErrorKind.configMissing => S.of(localizationsContext).connectFailNoConfig,
+                VpnErrorKind.kernelFiles => S.of(localizationsContext).connectFailKernelFiles,
                 // 别的命令（切节点、切模式）直接找内核，连不上说明不了系统服务的事
                 VpnErrorKind.serviceNotRunning when state.errorIsFailure => S.of(localizationsContext).connectFailNoService,
                 // 这一条错误就是连接失败本身才写「连接失败：」。别的命令出错（切节点、切模式、

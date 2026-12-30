@@ -413,6 +413,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     // 服务未安装时问一次装不装（见 showServiceInstallDialog）。启动时只弹一次；
     // 这里点了「以后再说」的，连接前还会再问（见 ensureServiceRunning）。
     // 状态来自 WindowsServiceCubit；加载完成后按状态触发一次弹窗副作用。
+    final windowsServiceCubit = context.read<WindowsServiceCubit>();
     final windowsServiceState = context
         .select<WindowsServiceCubit, WindowsServiceState>(
           (cubit) => cubit.state,
@@ -422,9 +423,12 @@ class _HomePageMobileState extends State<HomePageMobile>
         (windowsServiceState.status == WindowsServiceStatus.notInstalled ||
             windowsServiceState.status == WindowsServiceStatus.unknown)) {
       _windowsServicePromptShown = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _showNotInstalledDialog();
-      });
+      // 内核文件没有写成时装不上：不问，主页写着原因；写成以后连接前会问
+      if (windowsServiceCubit.canInstall) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showNotInstalledDialog();
+        });
+      }
     }
 
     // 失败的类别留到下一次开始连接或连上为止（error 是一次性字段，下一次状态变化就清掉）：

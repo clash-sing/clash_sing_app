@@ -366,6 +366,7 @@
   "connectFailRuleSet": "規則集下載失敗",
   "connectFailNoConfig": "讀不到目前訂閱的設定檔，請更新這個訂閱或換一個訂閱",
   "connectFailNoService": "連不上系統服務。請重試，有提示時按提示安裝或啟動。",
+  "connectFailKernelFiles": "核心檔案寫不進去，現在不能連線。請檢查磁碟空間和安全軟體，然後重試。",
   "connectFailKernel": "啟動核心時出錯，全部原因在日誌裡。",
   "connectFailRuleSetHint": "首次連線要下載分流規則，沒有下載下來：檢查網路後重試。",
   "connectFailPortInUseCloseApp": "本機的連接埠被別的程式佔用了：關掉佔用它的程式再連線。",
