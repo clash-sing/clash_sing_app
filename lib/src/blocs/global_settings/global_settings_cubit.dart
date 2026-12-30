@@ -82,8 +82,8 @@ class GlobalSettingsCubit extends Cubit<GlobalSettingsState> {
   }
 
   void _maybeReload() {
-    // 仅在当前已连接时重载，让新配置（inbounds）立即生效
-    if (_vpnBloc.state.proxyState is ProxyStarted) {
+    // 内核在跑时才重载，让新配置（inbounds）立即生效
+    if (_vpnBloc.state.kernelActive) {
       _vpnBloc.add(const VpnReloadRequested());
     }
   }

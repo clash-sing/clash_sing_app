@@ -111,8 +111,12 @@ void main() {
     expect(vpn.events, [isA<VpnReloadRequested>()]);
   });
 
-  test('运行中改测试 URL：重载内核，测速马上按新的网址走；没连着时不动内核', () async {
-    for (final (state, reloads) in const [(VpnState(proxyState: ProxyStarted()), 1), (VpnState(), 0)]) {
+  test('运行中、连接中改测试 URL：重载内核，测速马上按新的网址走；没连着时不动内核', () async {
+    for (final (state, reloads) in const [
+      (VpnState(proxyState: ProxyStarted()), 1),
+      (VpnState(proxyState: ProxyStarting()), 1),
+      (VpnState(), 0),
+    ]) {
       final vpn = _FakeVpnBloc(state);
       final cubit = GlobalSettingsCubit(vpnBloc: vpn, defaultUserAgentLoader: () async => '');
       addTearDown(cubit.close);

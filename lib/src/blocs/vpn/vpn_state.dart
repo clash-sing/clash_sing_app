@@ -21,6 +21,12 @@ final class VpnState extends Equatable {
   /// 写不写「连接失败：」：[failure] 会一直留着，之后别的命令出错不该带这个前缀。
   final bool errorIsFailure;
 
+  /// 换了订阅、改了设置以后要不要通知内核。连接中也要：Windows 上内核等着下载规则集时
+  /// 写的是连接中，不通知的话它会接着用旧的配置。macOS 的隧道没连上时不接重载。
+  bool get kernelActive =>
+      proxyState is ProxyStarted ||
+      (proxyState is ProxyStarting && defaultTargetPlatform != TargetPlatform.macOS);
+
   const VpnState({
     this.proxyState = const ProxyStopped(),
     this.clashMode,
