@@ -953,8 +953,9 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/singbox-libbox/libbox-apple.git";
 			requirement = {
-				kind = exactVersion;
-				version = 1.14.10;
+				kind = versionRange;
+				maximumVersion = 99.0.0;
+				minimumVersion = 1.0.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
