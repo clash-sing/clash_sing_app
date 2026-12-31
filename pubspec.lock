@@ -415,10 +415,10 @@ packages:
     dependency: "direct main"
     description:
       name: flutter_sing_box
-      sha256: f9c9e73d4814915c5197bcdfefddee1aeb690605424c8ce76599e09aca1b88a7
+      sha256: d66366d748990a71410848e2b24a28bb3a6dd6442830263cee194db626ec99a7
       url: "https://pub.dev"
     source: hosted
-    version: "4.3.0"
+    version: "4.4.0"
   flutter_svg:
     dependency: "direct main"
     description:
