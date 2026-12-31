@@ -805,6 +805,19 @@ void main() {
       });
     }
 
+    test('订阅自己写了控制接口的设置：不用它的，只允许本机来源', () async {
+      final config = jsonDecode(kMergeConfigWithExtraFieldsJson) as Map<String, dynamic>;
+      config['experimental'] = {
+        'clash_api': {'external_controller': '0.0.0.0:9999', 'access_control_allow_origin': ['*']},
+      };
+      await profileRepo.addProfile(entry: _entryOf('示例订阅'), configJson: jsonEncode(config));
+      final written = (await mergeAndRead())['experimental'] as Map<String, dynamic>;
+      expect(written['clash_api'], {
+        'external_controller': startsWith('127.0.0.1:'),
+        'access_control_allow_origin': ['http://127.0.0.1'],
+      });
+    });
+
     test('订阅没开缓存：选着的节点按订阅分开记，不拿别的订阅在同名分组里选的；自己开了的不动', () async {
       final config = jsonDecode(kMergeConfigWithExtraFieldsJson) as Map<String, dynamic>;
       final id = await profileRepo.addProfile(entry: _entryOf('自己开了'), configJson: jsonEncode(config));
