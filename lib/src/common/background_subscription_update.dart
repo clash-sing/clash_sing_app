@@ -126,7 +126,9 @@ Future<void> backgroundSubscriptionUpdate() async {
     await MMKV.initialize();
     await sl<ProfileRepository>().ready;
     await sl<AppendRuleRepository>().ready;
-    next = await updateDueInBackground(SubscriptionAutoUpdater(failureBackoff: _failureBackoff), stop: stop);
+    // 这里不重启内核，不用把当前订阅放到最后
+    final updater = SubscriptionAutoUpdater(failureBackoff: _failureBackoff, last: () => null);
+    next = await updateDueInBackground(updater, stop: stop);
   } catch (e, s) {
     AppLogger.e('后台更新订阅失败', tag: 'BackgroundUpdate', error: e, stackTrace: s);
   }

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/background_subscription_update.dart';
 import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
 import 'package:clash_sing_app/src/injection.dart';
@@ -22,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/fake_path_provider.dart';
 import '../helpers/noop_flutter_sing_box.dart';
+import '../helpers/recording_vpn_bloc.dart';
 
 Map<String, dynamic> _config(String node) => {
       'dns': <String, dynamic>{},
@@ -157,6 +159,27 @@ void main() {
     expect(kernel.configAtReload.single, contains('node-b'));
     expect(kernel.configAtReload.single, isNot(contains('node-a')));
   });
+
+  // 连着时，当前订阅的新内容会让内核重启，这时正在下载的那一个会中断。没连着时不会，仍是最旧的先：
+  // 当前订阅排在后面的话，接着点连接要先等前面几个
+  for (final connected in [true, false]) {
+    test('App 打开着时自动更新：${connected ? '连着，当前订阅最后' : '没连着，仍是最旧的先'}', () async {
+      final vpn = RecordingVpnBloc();
+      addTearDown(vpn.close);
+      if (connected) vpn.push(const VpnState(proxyState: ProxyStarted()));
+      sl.registerSingleton<VpnBloc>(vpn);
+      final current = await add(lastUpdated: now.subtract(const Duration(hours: 3)));
+      final other = await add(url: 'https://example.com/other');
+      await repo.selectProfile(current);
+      final downloads = <int>[];
+      fetcher = (p) async {
+        downloads.add(p.id);
+        return _fetched(p, 'node-b', now);
+      };
+      await updater().checkDue();
+      expect(downloads, connected ? [other, current] : [current, other]);
+    });
+  }
 
   test('内容没变：不重载，不断开正在用的连接', () async {
     await add(node: 'node-b');

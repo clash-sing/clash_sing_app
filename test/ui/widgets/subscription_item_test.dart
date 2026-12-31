@@ -127,6 +127,7 @@ void main() {
     addTearDown(profileCubit.close);
     final itemCubit = SubscriptionItemCubit(fetcher: fetcher);
     addTearDown(itemCubit.close);
+    sl.registerSingleton<VpnBloc>(vpnBloc);
     sl.registerSingleton<ProfileCubit>(profileCubit);
 
     await tester.pumpWidget(

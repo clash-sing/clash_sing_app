@@ -104,10 +104,12 @@ void main() {
     late Set<int> failed;
     late Completer<bool>? gate;
     late List<ProfileEntry> profiles;
+    int? last;
 
     SubscriptionAutoUpdater build() => SubscriptionAutoUpdater(
           now: () => now,
           profiles: () => profiles,
+          last: () => last,
           syncProfile: (id, {silent = true}) async {
             calls.add(id);
             if (gate != null) return gate!.future;
@@ -121,6 +123,7 @@ void main() {
       failed = {};
       gate = null;
       profiles = [];
+      last = null;
     });
 
     test('仅更新到期项并按 lastUpdated 最旧优先（null 最前）', () async {
@@ -132,6 +135,45 @@ void main() {
       ];
       await build().checkDue();
       expect(calls, [4, 2]);
+    });
+
+    test('指定的那一个最后更新，其余仍是最旧的先', () async {
+      last = 4;
+      profiles = [
+        _entry(id: 2, interval: 60, lastUpdated: now.subtract(const Duration(hours: 2))),
+        _entry(id: 3, interval: 60, lastUpdated: now.subtract(const Duration(hours: 3))),
+        _entry(id: 4, interval: 60), // 从未更新
+      ];
+      await build().checkDue();
+      expect(calls, [3, 2, 4]);
+    });
+
+    test('这一轮轮到它以前，连接前已经更新过：不再更新一次', () async {
+      ProfileEntry due(int id, int hours) =>
+          _entry(id: id, interval: 60, lastUpdated: now.subtract(Duration(hours: hours)));
+      last = 1;
+      profiles = [due(1, 5), due(2, 4), due(3, 3)];
+      final gates = {1: Completer<void>(), 2: Completer<void>(), 3: Completer<void>()};
+      final updater = SubscriptionAutoUpdater(
+        now: () => now,
+        profiles: () => profiles,
+        last: () => last,
+        syncProfile: (id, {silent = true}) async {
+          calls.add(id);
+          await gates[id]!.future;
+          profiles = [for (final p in profiles) p.id == id ? _entry(id: id, interval: 60, lastUpdated: now) : p];
+          return true;
+        },
+      );
+      final round = updater.checkDue();
+      await Future<void>.delayed(Duration.zero);
+      final beforeConnect = updater.updateNow(1);
+      gates[2]!.complete();
+      gates[1]!.complete();
+      expect(await beforeConnect, isTrue);
+      gates[3]!.complete();
+      await round;
+      expect(calls.where((id) => id == 1), hasLength(1));
     });
 
     test('失败后退避期内不重试', () async {
@@ -237,6 +279,7 @@ void main() {
       final updater = SubscriptionAutoUpdater(
         now: () => now,
         profiles: () => profiles,
+        last: () => null,
         syncProfile: (id, {silent = true}) async {
           calls.add(id);
           if (id == 2) throw StateError('boom');

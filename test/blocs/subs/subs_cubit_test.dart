@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -7,12 +8,15 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:drift/native.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart' show CoreStorage, CsSettingsStorage, ProxyStarted, SingBox, SubscriptionFetchResult;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fake_path_provider.dart';
 import '../../helpers/noop_flutter_sing_box.dart';
+import '../../helpers/recording_vpn_bloc.dart';
 
 /// 最小可直解的 sing-box JSON（与插件 fetchAndParse 测试同款，不触发模板修复路径）。
 const kMinimalConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
@@ -94,6 +98,58 @@ void main() {
     expect(SettingsStorage().everSelectedOutboundsFor(bId), isNull, reason: '节点名不留下');
     expect(SettingsStorage().everSelectedOutboundsFor(aId), {'proxy': 'node-a'});
   });
+
+  // 连着时，当前订阅的新内容会让内核重启，这时正在下载的那一个会中断
+  // 没连着时不会，按列表的顺序
+  for (final connected in [true, false]) {
+    test(connected ? '更新全部：连着时当前订阅最后下载，结果仍按列表的顺序' : '更新全部：没连着时按列表的顺序下载', () async {
+      CsSettingsStorage.mockInit();
+      CoreStorage.mockInit();
+      resetDownloadPolicyChain();
+      mockPathProviderChannel(tmpDir.path);
+      final vpn = RecordingVpnBloc();
+      addTearDown(vpn.close);
+      if (connected) vpn.push(const VpnState(proxyState: ProxyStarted()));
+      sl.unregister<VpnBloc>();
+      sl.registerSingleton<VpnBloc>(vpn);
+      final aId = await addProfile('A');
+      final bId = await addProfile('B');
+      final cId = await addProfile('C');
+      await repo.selectProfile(aId);
+      final downloads = <int>[];
+      final items = SubscriptionItemCubit(
+        fetcher: (profile) => withDownloadPolicy(
+          profile: profile,
+          download: () async {
+            downloads.add(profile.id);
+            if (profile.id == aId) throw const SocketException('Connection refused');
+            return SubscriptionFetchResult(
+              subscribeUrl: profile.url,
+              name: profile.name,
+              webPageUrl: '',
+              lastUpdated: 0,
+              outboundsCount: 1,
+              isLocalFile: false,
+              userInfo: null,
+              singBox: SingBox.fromJson(jsonDecode(kMinimalConfigJson) as Map<String, dynamic>),
+            );
+          },
+        ),
+      );
+      addTearDown(items.close);
+      sl.registerSingleton<SubscriptionItemCubit>(items);
+      final profileCubit = ProfileCubit();
+      addTearDown(profileCubit.close);
+      sl.registerSingleton<ProfileCubit>(profileCubit);
+      final cubit = SubsCubit();
+      addTearDown(cubit.close);
+      // 列表里只有看得见的条目读过文件
+      await items.ensureLoaded(aId);
+
+      expect(await cubit.syncAll(toast: false), [false, true, true]);
+      expect(downloads, connected ? [bId, cId, aId] : [aId, bId, cId]);
+    });
+  }
 }
 
 ProfileEntry _entryOf(String name) => ProfileEntry(

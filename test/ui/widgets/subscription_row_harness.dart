@@ -100,6 +100,7 @@ Future<({SubscriptionItemCubit cubit, int id})> pumpSubscriptionRow(
   addTearDown(profileCubit.close);
   final cubit = SubscriptionItemCubit(fetcher: fetcher);
   addTearDown(cubit.close);
+  sl.registerSingleton<VpnBloc>(vpnBloc);
   sl.registerSingleton<ProfileCubit>(profileCubit);
 
   await tester.pumpWidget(
