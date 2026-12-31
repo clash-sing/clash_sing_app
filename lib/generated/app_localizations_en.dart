@@ -1095,7 +1095,7 @@ class SEn extends S {
       'phone': 'phone',
       'other': 'device',
     });
-    return 'Certificate problem: check the date and time on this $_temp0. Turn on "Allow insecure connections" below only if your provider says you can skip certificate checks';
+    return 'Certificate problem: check the date and time on this $_temp0. Turn on \"Allow insecure connections\" below only if your provider says you can skip certificate checks';
   }
 
   @override
@@ -1163,8 +1163,7 @@ class SEn extends S {
   }
 
   @override
-  String get syncFailureNodesRejectedUnnamed =>
-      'some proxies can\'t be used';
+  String get syncFailureNodesRejectedUnnamed => 'some proxies can\'t be used';
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
