@@ -47,6 +47,9 @@ void main() {
     SettingsStorage.mockInit();
     CsSettingsStorage.mockInit();
     CoreStorage.mockInit();
+    // 读过的资源在 rootBundle 里留着一个 Future，它跟着读它的那条测试的假时钟：换了一条测试以后
+    // 再等它，等不到。Windows、Linux 上合并配置要读插件的模板，每条测试前清掉
+    rootBundle.clear();
   });
 
   tearDown(() async {

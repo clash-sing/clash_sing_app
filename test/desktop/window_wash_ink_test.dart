@@ -185,12 +185,18 @@ void main() {
   testWidgets('前沿正好经过一行字：同一行的下半截已经是白的，上半截还是深的，整行不会一起看不清', (tester) async {
     await pump(tester);
     final text = tester.getRect(find.text('订阅').first);
-    // 测试字体里一个字是一个实心方块：找出方块的上沿和下沿
+    // 测试字体里没有汉字，一个字画成一个空心方框。框线落在哪一列各平台不同：取第一个字里
+    // 深色最多的那一列，就是框的竖边，它的两头是方框的上沿和下沿
     final still = await paint(tester);
-    final rows = [
-      for (var y = text.top; y < text.bottom; y++)
-        if (still(Offset(text.left + 3, y)).computeLuminance() < 0.1) y,
-    ];
+    var left = text.left;
+    var rows = <double>[];
+    for (var x = text.left; x < text.left + 14; x++) {
+      final dark = [
+        for (var y = text.top; y < text.bottom; y++)
+          if (still(Offset(x, y)).computeLuminance() < 0.1) y,
+      ];
+      if (dark.length > rows.length) (left, rows) = (x, dark);
+    }
     expect(rows.length, greaterThan(8));
     await phase(tester, const ProxyStarting());
     await tester.pump(const Duration(milliseconds: 400));
@@ -199,7 +205,7 @@ void main() {
     for (var i = 0; i < 400 && split == 0; i++) {
       await tester.pump(const Duration(milliseconds: 1));
       final color = await paint(tester);
-      double at(double y) => color(Offset(text.left + 3, y)).computeLuminance();
+      double at(double y) => color(Offset(left, y)).computeLuminance();
       if (at(rows.last - 1) > at(rows.first + 1) + 0.3) split++;
     }
     expect(split, greaterThan(0));

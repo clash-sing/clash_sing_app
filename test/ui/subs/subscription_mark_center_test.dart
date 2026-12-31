@@ -14,9 +14,11 @@ void main() {
   setUpAll(() async {
     for (final (family, file, weights) in [
       ('RobotoFlex', 'RobotoFlex', [400, 700]),
-      // 主题按跑测试的机器定汉字用哪个字体（macOS 是 PingFang SC）：两个名字都注册成随包的那一份
+      // 主题按跑测试的机器定汉字用哪个字体（macOS 是 PingFang SC，Linux 是 Noto Sans CJK SC）：
+      // 几个名字都注册成随包的那一份
       ('CsSansSC', 'CsSansSC', [400, 700]),
       ('PingFang SC', 'CsSansSC', [400, 700]),
+      ('Noto Sans CJK SC', 'CsSansSC', [400, 700]),
     ]) {
       final loader = FontLoader(family);
       for (final weight in weights) {
