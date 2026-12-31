@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:dio/dio.dart';
 
 /// 将订阅下载抛出的异常翻译为用户可读的提示。
@@ -66,7 +67,7 @@ String translateSubscriptionError(Object error) {
       }
       // 其余握手失败同样不透出英文原文，统一走下方兜底
     }
-    if (inner is SocketException) {
+    if (isConnectionLost(inner)) {
       return localized(
         (s) => s.errSubscriptionNetworkUnreachable,
         '无法连接订阅服务器，请检查网络或订阅地址',

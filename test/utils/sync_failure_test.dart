@@ -33,6 +33,15 @@ void main() {
     expect(classifySyncFailure(dio(DioExceptionType.connectionError)), SyncFailure.unreachable);
     expect(classifySyncFailure(const SocketException('Connection refused')), SyncFailure.unreachable);
     expect(classifySyncFailure(dio(DioExceptionType.unknown, error: const SocketException('x'))), SyncFailure.unreachable);
+    // 下载到一半连接断了
+    const interrupted = HttpException('Connection closed while receiving data');
+    expect(classifySyncFailure(interrupted), SyncFailure.unreachable);
+    expect(classifySyncFailure(dio(DioExceptionType.unknown, error: interrupted)), SyncFailure.unreachable);
+    // 连上了，但一直在重定向
+    expect(
+      classifySyncFailure(dio(DioExceptionType.unknown, error: const RedirectException('Redirect loop detected', []))),
+      SyncFailure.other,
+    );
   });
 
   test('证书问题：只有证书校验没过才算（握手被中断不算）', () {

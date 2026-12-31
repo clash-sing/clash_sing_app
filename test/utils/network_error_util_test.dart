@@ -70,6 +70,19 @@ void main() {
     expectReadable(message);
   });
 
+  test('下载到一半连接断了，和连不上同一句：条目里写的也是「连不上服务器」', () {
+    final message = translateSubscriptionError(
+      DioException(
+        requestOptions: options,
+        type: DioExceptionType.unknown,
+        error: const HttpException('Connection closed while receiving data'),
+      ),
+    );
+
+    expect(message, contains('无法连接订阅服务器'));
+    expectReadable(message);
+  });
+
   test('证书校验失败保留针对性提示', () {
     final message = translateSubscriptionError(
       DioException(

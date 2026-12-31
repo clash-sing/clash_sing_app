@@ -499,8 +499,8 @@ void main() {
       return l10n;
     }
 
-    // 服务器中途断开、返回 3xx 等归不了类的下载错误：Dio 的原文是给开发者看的英文
-    for (final (name, error) in [
+    // Dio 的原文是给开发者看的英文；返回 3xx 等归不了类的，写和订阅下载失败一样的提示
+    for (final (name, error, expected) in <(String, DioException, String Function(S, Object))>[
       (
         '连接中途断开',
         DioException(
@@ -508,6 +508,7 @@ void main() {
           type: DioExceptionType.unknown,
           error: const HttpException('Connection closed before full header was received'),
         ),
+        (l10n, _) => l10n.errSubscriptionNetworkUnreachable,
       ),
       (
         '服务器返回 3xx',
@@ -516,12 +517,13 @@ void main() {
           type: DioExceptionType.badResponse,
           response: Response(requestOptions: RequestOptions(path: 'https://example.com/sub'), statusCode: 302),
         ),
+        (_, error) => translateSubscriptionError(error),
       ),
     ]) {
-      testWidgets('$name：失败页不写 Dio 的英文原文，写和订阅下载失败一样的提示', (tester) async {
+      testWidgets('$name：失败页不写 Dio 的英文原文，写看得懂的一句', (tester) async {
         final l10n = await failWith(tester, error);
         expect(find.textContaining('DioException'), findsNothing);
-        expect(find.text(translateSubscriptionError(error)), findsOneWidget);
+        expect(find.text(expected(l10n, error)), findsOneWidget);
         expect(find.text(l10n.retry), findsOneWidget);
       });
     }

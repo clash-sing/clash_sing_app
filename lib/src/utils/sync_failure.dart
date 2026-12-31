@@ -12,7 +12,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 /// 界面上写的是类别（「更新失败：超时」），不是抓到的原文：原文多半是英文的
 /// `SocketException: Failed host lookup …`，普通用户读不懂，也来不及读。原文进日志。
 enum SyncFailure {
-  /// 连不上服务器（域名解析不了、连接被拒、没有网络、握手被中断）。
+  /// 连不上服务器（域名解析不了、连接被拒、没有网络、握手被中断、下载到一半断了）。
   unreachable,
 
   /// 超时。
@@ -96,7 +96,7 @@ SyncFailure classifySyncFailure(Object error) {
     // HandshakeException，那是连不上：写成「证书问题」，人会去开「允许不安全连接」，没有用
     return isCertificateVerifyFailure(error) ? SyncFailure.certificate : SyncFailure.unreachable;
   }
-  if (error is SocketException) return SyncFailure.unreachable;
+  if (isConnectionLost(error)) return SyncFailure.unreachable;
   // 本地文件订阅：文件不在了、没有权限。插件对不存在的文件抛的是普通的
   // `Exception('File not exists')`，只能认它的文案（插件改了这一句，这里要跟着改）
   if (error is FileSystemException) return SyncFailure.fileUnreadable;
@@ -112,6 +112,10 @@ SyncFailure classifySyncFailure(Object error) {
   if (_isParseFailureFromPlugin(error)) return SyncFailure.notSubscription;
   return SyncFailure.other;
 }
+
+/// 连不上，或下载到一半断了（HttpException）。一直在重定向也是 HttpException，那是连上了的，不算。
+bool isConnectionLost(Object? error) =>
+    error is SocketException || (error is HttpException && error is! RedirectException);
 
 /// 是不是「证书校验没过」（证书链不完整、过期、不受信任）。
 bool isCertificateVerifyFailure(Object error) {
