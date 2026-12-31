@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,6 +11,7 @@ import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart' show CoreStorage, CsSettingsStorage, ProxyStarted, SingBox, SubscriptionFetchResult;
 import 'package:flutter_test/flutter_test.dart';
@@ -150,6 +152,48 @@ void main() {
       expect(downloads, connected ? [bId, cId, aId] : [aId, bId, cId]);
     });
   }
+
+  test('更新全部：订阅文件读完以前再点一次，下载失败后条目仍留着原来的配置', () async {
+    CsSettingsStorage.mockInit();
+    CoreStorage.mockInit();
+    mockPathProviderChannel(tmpDir.path);
+    final aId = await addProfile('A');
+    final bId = await addProfile('B');
+    final downloads = <int>[];
+    final release = Completer<void>();
+    final items = SubscriptionItemCubit(
+      fetcher: (profile) async {
+        downloads.add(profile.id);
+        await release.future;
+        throw const SocketException('Connection refused');
+      },
+    );
+    addTearDown(items.close);
+    sl.registerSingleton<SubscriptionItemCubit>(items);
+    final cubit = SubsCubit();
+    addTearDown(cubit.close);
+    final allRead = items.stream.firstWhere(
+      (s) => [aId, bId].every((id) => s.entryOf(id)?.singBox != null),
+    );
+
+    final first = cubit.syncAll(toast: false);
+    final second = cubit.syncAll(toast: false);
+    // 下载在两个条目都读好以后才失败
+    await allRead;
+    await pumpEventQueue();
+    release.complete();
+
+    expect(await first, [false, false]);
+    expect(await second, [false, false]);
+    expect(downloads, unorderedEquals([aId, bId]), reason: '每个订阅只下载一次');
+    for (final id in [aId, bId]) {
+      final entry = items.state.entryOf(id);
+      expect(entry?.isLoading, isFalse, reason: '更新失败的条目停在加载中');
+      expect(entry?.profile?.id, id);
+      expect(entry?.singBox?.outbounds, hasLength(3), reason: '原来的配置还在');
+      expect(entry?.failure, SyncFailure.unreachable);
+    }
+  });
 }
 
 ProfileEntry _entryOf(String name) => ProfileEntry(

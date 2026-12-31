@@ -65,7 +65,8 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 选中订阅的新内容马上要写进数据库时调用。后台更新用它记下「内核还没有用上」。
   void Function()? beforeSelectedChange;
 
-  final Set<int> _loading = {};
+  /// 正在读的条目：每个订阅正在进行的那一次读取。
+  final Map<int, Future<void>> _loading = {};
 
   /// 添加订阅时跳过的节点，条目还没加载时先放在这里，加载完记到条目上。
   final Map<int, List<SkippedOutbound>> _pendingSkipped = {};
@@ -87,16 +88,21 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     }
   }
 
-  /// 首次需要时加载；已加载或加载中的 profileId 直接跳过。
+  /// 首次需要时加载，返回时条目已经读好（或读失败）：已经读过的直接返回，不重读；正在读的等那一次读完，
+  /// 不读第二遍。
   Future<void> ensureLoaded(int profileId) async {
-    if (state.entryOf(profileId) != null || _loading.contains(profileId)) {
-      return;
-    }
-    await _load(profileId);
+    // 先看是不是正在读：这时条目已经在，但还是加载中的
+    final loading = _loading[profileId];
+    if (loading != null) return loading;
+    if (state.entryOf(profileId) != null) return;
+    // 登记和移除放在一处：读取可能在第一个 await 以前就结束，在 _load 里移除会早于登记
+    await (_loading[profileId] = _load(profileId).whenComplete(() {
+      // 不返回 remove 的结果：它就是这个 future，返回了会自己等自己
+      _loading.remove(profileId);
+    }));
   }
 
   Future<void> _load(int profileId) async {
-    _loading.add(profileId);
     _put(
       profileId,
       SubscriptionItemEntry(
@@ -131,7 +137,6 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
         ),
       );
     } finally {
-      _loading.remove(profileId);
       _pendingSkipped.remove(profileId);
     }
   }
@@ -140,7 +145,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 这里收不到通知。先由调用方刷新 [ProfileRepository]。正在加载、正在更新的条目不动。
   /// 后台那一次跳过了哪些节点这里不知道，重读出来的条目上不留上一次的。
   Future<void> reloadChanged() async {
-    bool busy(int id) => _loading.contains(id) || _syncing.containsKey(id);
+    bool busy(int id) => _loading.containsKey(id) || _syncing.containsKey(id);
     for (final id in state.items.keys.toList()) {
       final latest = sl<ProfileRepository>().getProfile(id);
       if (latest == null || busy(id) || latest == state.entryOf(id)?.profile) continue;
