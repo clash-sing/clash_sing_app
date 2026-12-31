@@ -13,5 +13,11 @@ APP_GROUP_IDENTIFIER = $(DEVELOPMENT_TEAM).$(BASE_BUNDLE_IDENTIFIER)
 DEVELOPMENT_TEAM =
 CODE_SIGN_IDENTITY = -
 
+// 代码签名模式与描述文件（默认 Automatic + 空，兼容无账号 Ad-hoc 与本地 Apple Development 自动签名；
+// CI Developer ID 发布构建通过 BuildOverrides.local.xcconfig 切为 Manual 并注入描述文件 UUID）
+MACOS_CODE_SIGN_STYLE = Automatic
+RUNNER_PROVISIONING_PROFILE_SPECIFIER =
+PACKET_TUNNEL_PROVISIONING_PROFILE_SPECIFIER =
+
 // 可选本地覆盖文件（已被 macos/.gitignore 忽略，不提交到公司仓库）
 #include? "Signing.local.xcconfig"

@@ -36,6 +36,7 @@ flutter test --name "关键词"                      # 按名称过滤单个测�
 # 运行
 flutter run                # Android
 flutter run -d windows     # Windows 桌面
+flutter run -d macos       # macOS 桌面
 
 # 构建
 flutter build apk --release                      # universal APK
@@ -43,6 +44,8 @@ flutter build apk --release --split-per-abi      # 分架构（arm64-v8a / armea
 flutter build apk --target-platform android-arm64
 flutter build apk --debug --target-platform android-x64   # TV 模拟器用；模拟器是 x86_64，装不了 arm64 包
 flutter build windows --release
+flutter build macos --release
+./scripts/build_macos.sh                         # macOS 本地构建 + DMG 打包（支持 --arch arm64|x86_64|universal）
 
 # 国际化文件生成（修改 lib/l10n/*.arb 后自动执行）
 flutter gen-l10n
@@ -85,9 +88,10 @@ dependency_overrides:
 - **build-android**（ubuntu，`environment: release`）：build_runner → 按单步 env 从 secrets 注入签名（KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD）→ 构建 universal + split-per-abi APK（`--target-platform android-arm64,android-x64`，均 64 位 ABI）→ `if: always()` 清理 keystore → 改名直传 draft（`ClashSing-Android-<tag>-universal/arm64-v8a/x86_64.apk`）。
 - **build-android-32**（ubuntu，`environment: release`）：32 位车道——sed 把 pubspec 的 mmkv 临时降为 1.3.17 后构建 armeabi-v7a APK（`ClashSing-Android-<tag>-armeabi-v7a.apk`），同上使用单步 env 注入签名并在构建后立即清理。gradle 侧从 pubspec.lock 自动配对同版原生 AAR（android/AGENTS.md「mmkv 依赖替换规则」）；机制设计见 `docs/superpowers/specs/2026-09-22-mmkv-32bit-android-dual-lane-design.md`。
 - **build-windows**（windows）：build_runner → 下载 Inno Setup 7.1.0 并校验官方 SHA256 后静默安装 → 复用 `.\scripts\build_windows.ps1` 打安装包 → 改名直传 draft（`ClashSing-Windows-<tag>-x64.exe`）。
+- **build-macos**（macos，`environment: release`，`matrix: [arm64, x86_64]`）：受**仓库变量** `vars.MACOS_RELEASE_ENABLED == 'true'` 门控。未开启时自动跳过且 `release` job 显式放行 `build-macos == skipped`，不阻塞 Android / Windows 发版；开启后在 `pub get` 与 `build_runner` 之后按单步 env 注入 Apple 证书/描述文件/公证 API Key，校验两份 Developer ID 描述文件的 Team ID / Bundle ID / 有效期与非开发态，调用 `./scripts/build_macos.sh --arch <arm64|x86_64>` 完成编译、Hardened Runtime + Timestamp 重签、DMG 签名与 Apple 公证装订，`if: always()` 清理临时钥匙串与凭据，改名直传 draft（`ClashSing-macOS-<tag>-arm64.dmg`、`ClashSing-macOS-<tag>-x64.dmg`），自动被下游 `release` job 收录进 `SHA256SUMS`、`SHA256SUMS.sig` 与 SLSA 构建溯源证明；开启后任一架构失败则阻断整次 Release 转正。
 - **release**（`environment: release`）：先下载 Release 上全部 `ClashSing-*` 安装包（产物名须以 `ClashSing-` 开头才会被收录），生成 `SHA256SUMS` 上传到同一 Release，用 `UPDATE_SIGNING_KEY` 签出 `SHA256SUMS.sig` 一起上传（Windows 的 App 内更新要用；没有配置、或和 `common/release_signature.dart` 里的公钥不是一对时失败，不转正），并在公开仓库上通过 `actions/attest-build-provenance` 生成 SLSA 构建溯源证明；首次转正前这一步下载或上传失败时 Release 停在 draft，重跑 release job 即可；重跑已转正的 Release 时，取到 Release 上现有的清单且内容不变就不重新上传（取不到时照常上传）。在已发布的 tag 上 Re-run all jobs 时，构建车道会替换安装包；若有车道失败、release job 被跳过，Release 上的清单会和安装包对不上，要再跑通一次 release job 更新清单。gh 无 `release generate-notes` 子命令（易误记，只有 `release create --generate-notes`），用 REST API `POST /releases/generate-notes` 取 body，末尾追加「校验」一节（Linux / macOS / Windows 三种核对 SHA256 的方法），再 `release edit --draft=false` 转正，直接在本仓库对外发布（不再同步到外仓 `clash-sing/clash-sing`）。
 
-手动触发的构建验证已拆分为独立的 `.github/workflows/ci-verify.yml`（Actions 页面 → Verify Build (No Secrets) → Run workflow）：全程不接触生产签名 Secrets（仅 `contents: read` 权限），Android 车道现场用 `keytool` 生成一次性自签 keystore 跑通完整 release 构建，三个验证 job（verify-android / verify-android-32 / verify-windows）产物留 artifact **1 天**（`retention-days: 1`，勿改回默认 90 天）供检查，用于推正式 tag 前零副作用地验证 CI 链路；注意 Run workflow 按钮仅在 workflow 文件存在于默认分支 main 时出现，实际执行用的是所选分支上的 workflow 定义。
+手动触发的构建验证已拆分为独立的 `.github/workflows/ci-verify.yml`（Actions 页面 → Verify Build (No Secrets) → Run workflow）：全程不接触生产签名 Secrets（仅 `contents: read` 权限），Android 车道现场用 `keytool` 生成一次性自签 keystore 跑通完整 release 构建，macOS 车道使用默认 Ad-hoc 签名验证 `arm64` / `x64` 双架构 DMG 构建并在 `arm64` 车道以清空受限 entitlements 的方式运行 `RunnerTests` 原生 Swift XCTest 单测；四个验证车道（verify-android / verify-android-32 / verify-windows / verify-macos）产物留 artifact **1 天**（`retention-days: 1`，勿改回默认 90 天）供检查，用于推正式 tag 前零副作用地验证 CI 链路；注意 Run workflow 按钮仅在 workflow 文件存在于默认分支 main 时出现，实际执行用的是所选分支上的 workflow 定义。
 
 > 发行说明有两个互不相通的手工来源：根 `CHANGELOG.md` 与 `release-notes/v<版本>.{zh,en}.md`。CI 的 Release Notes 由 REST `POST /releases/generate-notes` 从提交自动生成（末尾追加「校验」一节），**不读取** `release-notes/`，别指望两者自动同步。
 
@@ -106,6 +110,34 @@ dependency_overrides:
 - `scripts/extract_flag_images.py`：从 `assets/fonts/NotoColorEmoji.ttf` 取出国旗图写进 `assets/flags/`，同时生成 `lib/src/ui/widgets/flag_image_codes.dart`（用法与依赖见文件开头和 `assets/fonts/README.md`）。
 - `scripts/app_icon.ps1`：旧脚本，只写两个 Windows ico（`windows/runner/resources/app_icon.ico`、`assets/desktop/logo.ico`）和 Android TV 横幅（`tv_banner.png`），会覆盖 `gen_logo.py` 的产物；入库的图标用 `gen_logo.py` 生成。
 - Android 平台目录另有 `android/AGENTS.md`，记录签名、mmkv 模块替换、ABI splits 等平台细节。
+
+### macOS 打包与签名
+
+本地打包与 CI 正式发布共用 `./scripts/build_macos.sh`（单一来源）：
+
+```bash
+./scripts/build_macos.sh                     # 默认当前宿主架构
+./scripts/build_macos.sh --arch arm64        # Apple Silicon (build/installer/ClashSing-macOS-<版本>-arm64.dmg)
+./scripts/build_macos.sh --arch x86_64       # Intel (build/installer/ClashSing-macOS-<版本>-x64.dmg)
+./scripts/build_macos.sh --arch universal    # 通用双架构 (build/installer/ClashSing-macOS-<版本>-universal.dmg)
+```
+
+- **签名配置分层**：仓库内 `macos/Runner/Configs/Signing.xcconfig` 保持无账号默认态（`DEVELOPMENT_TEAM =` 空、`CODE_SIGN_IDENTITY = -`、`MACOS_CODE_SIGN_STYLE = Automatic`），个人调试在同目录建 gitignored 的 `Signing.local.xcconfig` 覆盖；CI 构建期由 `build_macos.sh` 生成临时 `BuildOverrides.local.xcconfig`（退出自动清理）覆盖为 `Manual` 并注入 Team ID、正式 Bundle ID 与描述文件 UUID。重签阶段从 Xcode 已展开的 `.xcent`（或已签二进制）提取解析后的 entitlements 并加 `--options runtime --timestamp --generate-entitlement-der`，避免把未展开的 `$(TeamIdentifierPrefix)` 字面量写入签名。
+- **启用 CI 正式发布所需 GitHub 配置**：
+  - **Repository Variable**（Settings → Secrets and variables → Actions → Variables，注意不可配在 Environment Variables，因为 job 级 `if:` 在加载 `environment` 前求值）：
+    - `MACOS_RELEASE_ENABLED`：设为 `true` 启用 `release.yml` 中的 `build-macos` 车道。
+  - **`release` Environment Secrets**（Settings → Environments → `release`；二进制文件用 `base64 -i <文件> | tr -d '\n'` 编码）：
+    - `MACOS_CERT_P12_BASE64`：`Developer ID Application` 证书与私钥导出的 `.p12`（Base64）
+    - `MACOS_CERT_PASSWORD`：`.p12` 导出密码
+    - `MACOS_TEAM_ID`：10 位 Apple Developer Team ID
+    - `MACOS_BUNDLE_ID`：主 App 正式 Bundle ID（如 `com.clashsing.app`）
+    - `MACOS_TUNNEL_BUNDLE_ID`（可选）：隧道扩展正式 Bundle ID，留空默认 `<MACOS_BUNDLE_ID>.PacketTunnel`
+    - `MACOS_RUNNER_PROFILE_BASE64`：主 App 的 Developer ID `.provisionprofile`（Base64）
+    - `MACOS_TUNNEL_PROFILE_BASE64`：隧道扩展的 Developer ID `.provisionprofile`（Base64）
+    - `MACOS_NOTARY_KEY_BASE64`：App Store Connect API `.p8` 私钥（Base64）
+    - `MACOS_NOTARY_KEY_ID`：App Store Connect API Key ID
+    - `MACOS_NOTARY_ISSUER_ID`（可选）：组织账号 Team API Key 填入 Issuer UUID；个人账号 Individual API Key 留空（脚本自动省略 `--issuer`）
+- **Apple TN3134 前置条件**：开启 `MACOS_RELEASE_ENABLED=true` 前，需完成 `macos/PacketTunnel` 向 System Extension（`packet-tunnel-provider-systemextension`）的原生改造并生成配套的两份 Developer ID 描述文件。
 
 ## Architecture
 
