@@ -223,15 +223,36 @@ void main() {
           expect(outbound(merged, 'main')['default'], 'direct');
         });
 
-        test('选过的照选的；选着直连也照旧', () async {
+        test('选过的照选的', () async {
           final config = subscription();
           directFirst(config);
           final id = await add(config);
-          for (final node in ['node-a', 'direct']) {
-            SettingsStorage().rememberSelectedOutbounds(id, {'main': node});
-            expect(outbound(await merge(id), 'main')['default'], node);
-          }
+          SettingsStorage().rememberSelectedOutbounds(id, {'main': 'node-a'});
+          expect(outbound(await merge(id), 'main')['default'], 'node-a');
         });
+
+        // 界面上选不了直连。旧版本连着时升级，旧内核还在用直连，打开 App 就把它记下了
+        test('记着的是直连：不当成选过，再连接时走代理；别的分组记着的直连照旧', () async {
+          final config = subscription();
+          directFirst(config);
+          outbound(config, 'cn-sites')['outbounds'] = ['main', 'direct'];
+          final id = await add(config);
+          await merge(id);
+          SettingsStorage().rememberSelectedOutbounds(id, {'main': 'direct', 'cn-sites': 'direct'});
+          final merged = await merge(id);
+          expect(outbound(merged, 'main')['default'], 'auto');
+          expect(outbound(merged, 'cn-sites')['default'], 'direct');
+        });
+
+        for (final defaultMember in ['node-a', 'direct']) {
+          test('记着的是直连，订阅写明了默认成员：照订阅写的 $defaultMember', () async {
+            final config = subscription();
+            directFirst(config, defaultMember: defaultMember);
+            final id = await add(config);
+            SettingsStorage().rememberSelectedOutbounds(id, {'main': 'direct'});
+            expect(outbound(await merge(id), 'main')['default'], defaultMember);
+          });
+        }
 
         // 旧版本的界面选不了直连，只会是断开再连以后被内核换过去的
         test('从旧版本升级，主页记着的是直连：不当成选过', () async {

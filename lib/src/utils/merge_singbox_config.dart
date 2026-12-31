@@ -147,22 +147,27 @@ class MergeSingboxConfig {
     };
     // 没有手动选择组就没有可写的；一个组都没有时 defaultGroup 会抛错，配置写不出来
     if (selectors.isEmpty) return const [];
+    // 界面上选不了直连：记着直连，是内核自己在用
+    bool isDirect(String? node) => singBox.outbounds.any((outbound) => outbound is DirectOutbound && outbound.tag == node);
     final settings = SettingsStorage();
     final Map<String, String>? saved = settings.everSelectedOutboundsFor(profileId);
     Map<String, String> selected = saved ?? const {};
     if (selected.isEmpty) {
-      // 旧版本只记了主页写的那个节点和它所在的组。界面上选不了直连：记着直连是内核自己换过去的
+      // 旧版本只记了主页写的那个节点和它所在的组
       if (settings.lastUsedFor(profileId) case (
         :final String node,
         :final group,
         mode: _,
-      ) when !singBox.outbounds.any((outbound) => outbound is DirectOutbound && outbound.tag == node)) {
+      ) when !isDirect(node)) {
         final String top = singBox.defaultGroup;
         selected = {...?_pathTo(group ?? top, top, selectors), group ?? top: node};
         // 那一份只有一个订阅的，换到别的订阅就没了
         if (saved == null) settings.rememberSelectedOutbounds(profileId, selected);
       }
     }
+    // 主页显示的那个组记着直连的，不算选过：旧版本连着时升级，打开 App 时旧内核还在用直连，记下的就是它
+    final SelectorOutbound? main = selectors[singBox.defaultGroup];
+    if (isDirect(selected[main?.tag])) selected = {...selected}..remove(main?.tag);
     final List<SelectorOutbound> gone = [];
     for (final MapEntry(key: tag, value: node) in selected.entries) {
       final SelectorOutbound? selector = selectors[tag];
@@ -170,7 +175,6 @@ class MergeSingboxConfig {
       selector.outbounds?.contains(node) == true ? selector.default_ = node : gone.add(selector);
     }
     // 主页显示的那个组，没选过、订阅也没写默认成员时一样换。别的组把直连排在第一位常常是有意的，不动
-    final SelectorOutbound? main = selectors[singBox.defaultGroup];
     if (main != null && !selected.containsKey(main.tag) && (main.default_ ?? '').isEmpty) gone.add(main);
     return gone;
   }

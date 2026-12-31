@@ -866,10 +866,10 @@ void main() {
         expect(defaultOf(merged, 'video'), 'node-a');
       });
 
-      test('特意选了直连的，还是直连', () async {
-        final id = await add([proxy, auto]);
-        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'direct'});
-        expect(defaultOf(await mergeAndRead(), 'proxy'), 'direct');
+      test('不是主页显示的分组，选着直连的还是直连', () async {
+        final id = await add([proxy, {...proxy, 'tag': 'video', 'outbounds': ['node-a', 'direct']}, auto]);
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'node-b', 'video': 'direct'});
+        expect(defaultOf(await mergeAndRead(), 'video'), 'direct');
       });
 
       test('别的订阅记着的不用', () async {
