@@ -235,6 +235,19 @@ class MergeSingboxConfig {
           SkippedOutbound(tag: tag, type: type, reason: 'not supported on this platform'),
   ];
 
+  /// 去掉这个平台的内核用不了的节点以后，一个能用的都不剩。订阅本来就只有直连的不算。
+  static bool noUsableNodes(SubscriptionFetchResult result) =>
+      _kernelRunsAsService &&
+      skippedNodes(result).isNotEmpty &&
+      result.singBox.outbounds.every(
+        (outbound) =>
+            outbound is UnknownOutbound ||
+            outbound is DirectOutbound ||
+            outbound is BlockOutbound ||
+            outbound is SelectorOutbound ||
+            outbound is UrltestOutbound,
+      );
+
   /// 导入、更新订阅时交给内核检查的，是连接时内核会拿到的那一份：订阅的原文里有些写法连接时会去掉，
   /// 直接检查会拦下能用的订阅。
   ///

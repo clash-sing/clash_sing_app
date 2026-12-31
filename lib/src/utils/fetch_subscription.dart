@@ -10,11 +10,19 @@ Future<SubscriptionFetchResult> fetchSubscription({
   String? name,
   String? userAgent,
   Map<String, String> selected = const {},
-}) async =>
-    ProfileService().fetchAndParse(
-      link: link,
-      name: name,
-      userAgent: userAgent,
-      kernelInput: await MergeSingboxConfig.kernelInput(),
-      selected: selected,
+}) async {
+  final result = await ProfileService().fetchAndParse(
+    link: link,
+    name: name,
+    userAgent: userAgent,
+    kernelInput: await MergeSingboxConfig.kernelInput(),
+    selected: selected,
+  );
+  // 和插件跳过坏节点以后一个都不剩时的报错写法一样，`classifySyncFailure` 按它归类
+  if (MergeSingboxConfig.noUsableNodes(result)) {
+    throw Exception(
+      'Invalid nodes cannot be skipped: no usable proxy outbound left (skipped: ${MergeSingboxConfig.skippedNodes(result).join('; ')})',
     );
+  }
+  return result;
+}

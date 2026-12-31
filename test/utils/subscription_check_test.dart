@@ -314,6 +314,75 @@ void main() {
     });
   });
 
+  // Windows、Linux 的内核用不了 WireGuard 等，连接时去掉：一个能用的节点都不剩时，连上也上不了网
+  group('系统服务启动内核时，去掉用不了的以后', () {
+    Map<String, dynamic> config(List<Map<String, dynamic>> nodes, {bool wireguard = false}) => _config({
+      'outbounds': [
+        {
+          'type': 'selector',
+          'tag': 'proxy',
+          'outbounds': [for (final node in nodes) node['tag'], if (wireguard) 'wg'],
+        },
+        ...nodes,
+      ],
+      if (wireguard)
+        'endpoints': [
+          {'type': 'wireguard', 'tag': 'wg', 'address': ['172.16.0.2/32'], 'private_key': '', 'peers': <Object>[]},
+        ],
+    });
+    const direct = {'type': 'direct', 'tag': 'direct'};
+
+    for (final (name, nodes) in [
+      ('整份都用不了', <Map<String, dynamic>>[]),
+      ('只剩直连', [direct]),
+    ]) {
+      test('$name：添加时不保存，说没有能用的节点', () async {
+        final result = await add(config(nodes, wireguard: true));
+        expect(result.isSuccess, isFalse);
+        expect(result.failure, SyncFailure.noUsableNodes);
+        expect(repo.getProfiles(), isEmpty);
+      });
+
+      test('$name：更新时留着原来的内容', () async {
+        expect((await add(_config())).isSuccess, isTrue);
+        final id = repo.getProfiles().single.id;
+        final saved = File(testProfilePath(dir.path, id));
+        final before = await saved.readAsBytes();
+        await File('${dir.path}/source.json').writeAsString(jsonEncode(config(nodes, wireguard: true)));
+        final items = sl<SubscriptionItemCubit>();
+        expect(await items.sync(id, silent: true), isFalse);
+        expect(items.state.entryOf(id)?.failure, SyncFailure.noUsableNodes);
+        expect(await saved.readAsBytes(), before);
+      });
+
+      test('$name：安卓的内核能用，照常保存', () async {
+        MergeSingboxConfig.debugKernelRunsAsService = false;
+        expect((await add(config(nodes, wireguard: true))).isSuccess, isTrue);
+      });
+    }
+
+    // 安卓的内核能用 WireGuard：跳过了别的坏节点，也还有它
+    test('安卓：另有一个节点配置有错，剩下 WireGuard：照常保存', () async {
+      MergeSingboxConfig.debugKernelRunsAsService = false;
+      final bad = {
+        'type': 'shadowsocks',
+        'tag': 'bad',
+        'server': 'example.com',
+        'server_port': 8388,
+        'method': 'example',
+        'password': 'example',
+      };
+      final result = await add(config([bad], wireguard: true));
+      expect(result.failure, isNull);
+      expect(repo.getProfiles(), hasLength(1));
+    });
+
+    test('还有一个能用的节点，或者订阅本来就只有直连：照常保存', () async {
+      expect((await add(config([_node('node-a')], wireguard: true))).isSuccess, isTrue);
+      expect((await add(config([direct]))).isSuccess, isTrue);
+    });
+  });
+
   test('检查没有做完：照常保存', () async {
     kernel.answer = (_) => const ConfigCheckIncomplete('timeout');
     expect((await add(_config())).isSuccess, isTrue);
