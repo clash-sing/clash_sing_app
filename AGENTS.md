@@ -79,11 +79,11 @@ dependency_overrides:
 
 ### 发布
 
-推 tag 前在仓库根先跑 `./scripts/check_release_ready.sh` 做发版就绪检查（Git Bash / CI 均可执行；拦截 dependency_overrides 启用态、build number 未递增、迁移门槛 `kV1MigrationBuild` 被改等已知发版踩坑）。
+推 tag 前在仓库根先跑 `./scripts/check_release_ready.sh` 做发版就绪检查（Git Bash / CI 均可执行；拦截 dependency_overrides 启用态、build number 未递增、迁移门槛 `kV1MigrationBuild` 被改等已知发版踩坑）。CI 侧已自动接入：`ci.yml` 在 PR 中运行 `--pr --base "$BASE_REF"`（拦截 override 与 `kV1MigrationBuild` 变更；主版本号已变时强制校验 `+N` 递增，进 `main` 的 PR 若版本未变仅发提示），`release.yml` 的 `verify-tag` 在推送 `v*` tag 后运行 `--tag "$TAG"` 做硬门禁（排除自身 tag 后与上一版本 tag 比对）。
 
 推送 `v*` tag 触发 `.github/workflows/release.yml`，多车道并行构建后统一发布（任一构建 job 失败则整体不发布）：
 
-- **verify-tag**（ubuntu）：前置门禁，校验 tag 指向的提交位于 `main` 分支主线（`--first-parent`）且版本号与 `pubspec.yaml`（去掉 `+N`）一致；非 `main` 主线误推 `v*` tag 时在创建草稿 Release 前直接失败。
+- **verify-tag**（ubuntu）：前置门禁，校验 tag 指向的提交位于 `main` 分支主线（`--first-parent`），并调用 `./scripts/check_release_ready.sh --tag "$TAG"` 校验版本号一致、无 path override、`+N` 构建号递增与 `kV1MigrationBuild` 冻结；非 `main` 主线误推 `v*` tag 或未通过检查时在创建草稿 Release 前直接失败。
 - **prepare-release**（ubuntu）：幂等创建 draft release（已存在则复用）。产物传递**不走 actions/upload-artifact**——仓库的 Actions 存储配额曾被其默认 90 天保留累积耗尽（2.16GB，月度用量判定下删光存量仍被拒上传），release 资产不占该配额，故各车道改名后 `gh release upload --clobber` 直传 draft。注意 prepare-release 与 release 两个 job 无 checkout，gh 命令必须显式 `--repo` 指定仓库（否则 gh 调 git 推断远端失败）。
 - **build-android**（ubuntu，`environment: release`）：build_runner → 按单步 env 从 secrets 注入签名（KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD）→ 构建 universal + split-per-abi APK（`--target-platform android-arm64,android-x64`，均 64 位 ABI）→ `if: always()` 清理 keystore → 改名直传 draft（`ClashSing-Android-<tag>-universal/arm64-v8a/x86_64.apk`）。
 - **build-android-32**（ubuntu，`environment: release`）：32 位车道——sed 把 pubspec 的 mmkv 临时降为 1.3.17 后构建 armeabi-v7a APK（`ClashSing-Android-<tag>-armeabi-v7a.apk`），同上使用单步 env 注入签名并在构建后立即清理。gradle 侧从 pubspec.lock 自动配对同版原生 AAR（android/AGENTS.md「mmkv 依赖替换规则」）；机制设计见 `docs/superpowers/specs/2026-09-22-mmkv-32bit-android-dual-lane-design.md`。

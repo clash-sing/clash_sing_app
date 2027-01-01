@@ -26,14 +26,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
+          fetch-tags: true
+          filter: blob:none
           persist-credentials: false
 
-      - name: Check No Path Dependency Overrides
-        run: |
-          if grep -A 2 '^dependency_overrides:' pubspec.yaml | grep -q '^[[:space:]]*flutter_sing_box:'; then
-            echo "::error::pubspec.yaml 中仍启用了本地 flutter_sing_box path override，请注释还原后再提交。"
-            exit 1
-          fi
+      - name: Check Release Readiness
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: ./scripts/check_release_ready.sh --pr --base "$BASE_REF"
 
       # flutter test 在 Linux runner 上会触发传递依赖 cnativeapi（来自 tray_manager）
       # 的 native assets 编译，需要 GTK3 / X11 / Xi 开发头文件

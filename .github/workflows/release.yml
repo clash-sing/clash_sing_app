@@ -23,10 +23,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          fetch-tags: true
           filter: blob:none
           persist-credentials: false
 
-      - name: Verify tag commit is on main first-parent
+      - name: Verify tag commit is on main first-parent and release ready
         env:
           TAG: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
@@ -39,14 +40,8 @@ jobs:
             echo "::error::tag $TAG ($SHA) 不在 main 分支主线提交上；请先将改动合入 main，切到最新 main 后再打 v* tag。"
             exit 1
           fi
-          RAW_VER="$(grep -m1 '^version:' pubspec.yaml | sed 's/^version:[[:space:]]*//' | tr -d '\r')"
-          PUBSPEC_VER="${RAW_VER%%+*}"
-          EXPECTED_VER="${TAG#v}"
-          if [ "$PUBSPEC_VER" != "$EXPECTED_VER" ]; then
-            echo "::error::tag 版本 ($TAG → $EXPECTED_VER) 与 pubspec.yaml 版本 ($RAW_VER → $PUBSPEC_VER) 不一致。"
-            exit 1
-          fi
-          echo "✓ $TAG 位于 main 主线 ($SHA)，且与 pubspec.yaml 版本 ($RAW_VER) 一致。"
+          ./scripts/check_release_ready.sh --tag "$TAG"
+          echo "✓ $TAG 位于 main 主线 ($SHA)，且发版就绪检查全部通过。"
 
   # tag 发布车道的前置：幂等创建 draft release，供各构建车道直传产物，
   # 彻底绕开 actions/upload-artifact——仓库的 Actions 存储配额曾被其
