@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
-import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/theme/app_colors.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -66,9 +65,9 @@ class _LogPageTvState extends State<LogPageTv> {
     return KeyEventResult.ignored;
   }
 
-  /// 上次 build 时的日志条数：仅日志增长才跳底，避免 toggle/过滤等
-  /// 无关 rebuild 把用户上翻的位置拽回底部
-  int _lastLogCount = 0;
+  /// 上次 build 时的最后一行日志：最后一行换了才跳底，避免 toggle/过滤等
+  /// 无关 rebuild 把用户上翻的位置拽回底部。不比条数：收满以后来多少丢多少，条数不再变
+  SingBoxLog? _lastLog;
 
   /// 列表停在最底下（上一次滚动之后记下的）。新日志排版之后滚动范围已经变大，那时再比位置，
   /// 原来停在最底下的也成了「不在最底下」；所以滚动时就记下来，范围变大不改变它。
@@ -95,14 +94,12 @@ class _LogPageTvState extends State<LogPageTv> {
     _controller.addListener(_noteAtEnd);
     // 与 mobile 版一致：页面经 ResponsiveLayout 在 layout 阶段挂载，
     // 同步修改 provider 会触发 Riverpod "building 时修改" 断言，
-    // 故延迟到第一帧渲染完成后再启动监听
+    // 故延迟到第一帧渲染完成后再启动监听。
+    // 还没连上也先订阅着：停在这一页时连上了，从第一行起就收得到
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (sl<VpnBloc>().state.proxyState is ProxyStarted) {
-        if (!context.read<LogCubit>().state.isListening) {
-          context.read<LogCubit>().beginListening();
-        }
-      }
+      final cubit = context.read<LogCubit>();
+      if (!cubit.state.isListening) cubit.beginListening();
     });
   }
 
@@ -125,15 +122,16 @@ class _LogPageTvState extends State<LogPageTv> {
     final running =
         context.select<VpnBloc, ProxyState>((bloc) => bloc.state.proxyState)
         is ProxyStarted;
-    // 新日志到达（条数增长）且内核运行中 → 滚到底；无关 rebuild
+    // 新日志到达（最后一行换了）且内核运行中 → 滚到底；无关 rebuild
     // （toggle/过滤等）不动滚动位置
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (logState.logs.length > _lastLogCount && mounted && running) {
+      final last = logState.logs.lastOrNull;
+      if (last != null && !identical(last, _lastLog) && mounted && running) {
         // 拿着焦点、又不在最底下：在往回看，不拽回去。没拿着焦点：总是跟着
         if (!_listNode.hasFocus) _atEnd = true;
         _followToEnd();
       }
-      _lastLogCount = logState.logs.length;
+      _lastLog = last;
     });
     final l10n = S.of(context);
     final tone = AppTone.of(context);
@@ -172,7 +170,8 @@ class _LogPageTvState extends State<LogPageTv> {
         ],
       ),
       body: IndexedStack(
-        index: running ? 1 : 0,
+        // 断开以后收下的日志还在：留着给人看（连不上的原因就在里面），没有日志才写没连接
+        index: running || logState.logs.isNotEmpty ? 1 : 0,
         children: [
           Center(
             child: Text(
@@ -194,7 +193,6 @@ class _LogPageTvState extends State<LogPageTv> {
               child: Focus(
                 key: const ValueKey('tv-log-list'),
                 focusNode: _listNode,
-                canRequestFocus: running,
                 onKeyEvent: _onListKey,
                 onFocusChange: (focused) {
                   if (mounted && _listFocused != focused) setState(() => _listFocused = focused);
@@ -306,6 +304,7 @@ class _LogPageTvState extends State<LogPageTv> {
                           // 打开时焦点落在第一个等级上
                           autofocus: level == LogLevel.trace,
                           title: Text(level.name),
+                          checked: checked,
                           trailing: checked ? const Icon(CsIcons.check, size: 26) : null,
                           onActivate: () => logCubit.onFilterChanged(level, !checked),
                         );

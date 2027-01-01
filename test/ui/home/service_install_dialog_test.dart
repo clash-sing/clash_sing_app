@@ -81,9 +81,12 @@ void main() {
     await tester.tap(find.text('安装服务'));
     await tester.pump();
     expect(calls, 1);
-    expect(find.text('接下来会弹出管理员权限确认，同意后继续安装。'), findsOneWidget);
+    expect(find.text('请在系统弹出的窗口里点「是」，然后稍等。'), findsOneWidget);
     expect(find.text('安装服务'), findsNothing);
     expect(find.text('以后再说'), findsNothing);
+    // 不放转圈：没有显卡时它每秒画几十帧，占满处理器，安装反而慢下来
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.hasRunningAnimations, isFalse);
     result.complete(true);
     await tester.pumpAndSettle();
     expect(find.byKey(panel), findsNothing);
@@ -109,26 +112,21 @@ void main() {
   }
 
   for (final (locale, text) in [
-    (const Locale('en'), 'An administrator permission prompt will appear. Approve it to continue.'),
-    (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '接下來會跳出管理員權限確認，同意後繼續安裝。'),
+    (const Locale('en'), 'Choose Yes in the Windows prompt, then wait.'),
+    (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '請在系統跳出的視窗裡點「是」，然後稍等。'),
   ]) {
-    test('装的过程中正文的 $locale 文案：说接下来会弹管理员权限确认，不重复标题', () {
-      expect(lookupS(locale).serviceInstalling, text);
+    test('装的过程中正文的 $locale 文案：点「是」之前和之后都说得通，不重复标题', () {
+      expect(lookupS(locale).adminPromptWaiting, text);
     });
   }
 
-  testWidgets('点「安装服务」以后按钮收起、换成说明接下来要确认管理员权限的一行：读屏会播报（状态变了）', (tester) async {
-    final handle = tester.ensureSemantics();
+  testWidgets('点「安装服务」以后按钮收起、换成说明要确认管理员权限的一行：读屏会播报（状态变了）', (tester) async {
     await open(tester);
     await tester.tap(find.text('安装服务'));
     await tester.pump();
-    expect(
-      find.semantics.byPredicate((n) => n.flagsCollection.isLiveRegion && n.label.contains('接下来会弹出管理员权限确认')),
-      findsOneWidget,
-    );
+    expect(tester.takeAnnouncements().map((a) => a.message), ['正在安装系统服务\n请在系统弹出的窗口里点「是」，然后稍等。']);
     result.complete(true);
     await tester.pumpAndSettle();
-    handle.dispose();
   });
 
   testWidgets('没装上（例如在权限确认上点了否）：说清没有它就连不上；两个键：重试、关闭；点「关闭」关掉', (tester) async {
@@ -153,17 +151,12 @@ void main() {
   });
 
   testWidgets('从「正在安装」换成「没装上」：说明那一句读屏会播报（原地换掉的文字读屏不会自己读）', (tester) async {
-    final handle = tester.ensureSemantics();
     await open(tester);
     await tester.tap(find.text('安装服务'));
     await tester.pump();
     result.complete(false);
     await tester.pumpAndSettle();
-    expect(
-      find.semantics.byPredicate((n) => n.flagsCollection.isLiveRegion && n.label.contains('没有系统服务就连不上')),
-      findsOneWidget,
-    );
-    handle.dispose();
+    expect(tester.takeAnnouncements().last.message, '系统服务没有装上\n没有系统服务就连不上。可能是在管理员权限确认上点了「否」。');
   });
 
   testWidgets('没装上以后点「重试」：当场再装一次，等的时候写着在装；装好了自己关掉', (tester) async {
@@ -176,7 +169,7 @@ void main() {
     await tester.tap(find.text('重试'));
     await tester.pump();
     expect(calls, 2);
-    expect(find.text('接下来会弹出管理员权限确认，同意后继续安装。'), findsOneWidget);
+    expect(find.text('请在系统弹出的窗口里点「是」，然后稍等。'), findsOneWidget);
     expect(find.text('重试'), findsNothing);
     expect(find.text('关闭'), findsNothing);
     result.complete(true);
@@ -251,11 +244,13 @@ void main() {
     await tester.pumpWidget(app(const ValueKey(2)));
     await tester.pumpAndSettle();
     expect(find.byKey(panel), findsNothing);
+    expect(DesktopDialogRoute.open.value, 0, reason: '顶条看这个数，要还回去');
 
     var done = false;
     unawaited(showServiceInstallDialog(context, install: install).then((_) => done = true));
     await tester.pumpAndSettle();
     expect(find.text('没有检测到系统服务'), findsOneWidget);
+    expect(DesktopDialogRoute.open.value, 1, reason: '不多扣');
     await tester.tap(find.text('以后再说'));
     await tester.pumpAndSettle();
     expect(done, isTrue);

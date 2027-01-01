@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/status_word.dart';
@@ -52,7 +53,6 @@ void main() {
                 hasSubscription: true,
                 onPower: () {},
                 dense: true,
-                titleBarInset: false,
               ),
               const Expanded(child: SizedBox()),
             ],
@@ -72,9 +72,10 @@ void main() {
     ConnectionPhase.failed: 'Connection failed',
   };
 
-  for (final scale in [1.0, 1.5]) {
-    testWidgets('英文 $scale 倍字号：侧栏的五种状态词都写得全，不缩小；换状态时开关不挪地方', (tester) async {
+  for (final scale in [kDesktopTextScale, 1.5]) {
+    testWidgets('英文 $scale 倍字号：侧栏的五种状态词都写得全、一样大；换状态时开关不挪地方', (tester) async {
       Offset? switchAt;
+      double? shown;
       for (final MapEntry(key: phase, value: word) in words.entries) {
         await pump(tester, phase, scale);
         final at = tester.getCenter(find.byType(ConnectSwitch));
@@ -92,12 +93,21 @@ void main() {
           );
           expect({for (final b in boxes) b.top}, hasLength(1), reason: '$word 的「$part」被拆到两行');
         }
-        final box = tester.renderObject<RenderBox>(text);
-        final painted = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
-        expect(painted.height / box.size.height, closeTo(1, 0.001), reason: '$word 不应被缩小');
+        // 默认字号：五个词一起缩小不到一成半，都和开关在同一行，一样大
+        final size = (tester.widget<Text>(text).style!.fontSize!) / 16;
+        expect(size, scale == kDesktopTextScale ? inInclusiveRange(0.86, 0.99) : 1, reason: word);
+        shown ??= size;
+        expect(size, shown, reason: '五种状态词一样大');
+        // 最长的「Connection failed」在开关旁边折成两行，别的都是一行
+        if (scale == kDesktopTextScale) {
+          final lines = paragraph.size.height / (16 * size * scale * 1.25);
+          expect(lines, closeTo(phase == ConnectionPhase.failed ? 2 : 1, 0.2), reason: word);
+        }
+        final beside = (tester.getCenter(text).dy - at.dy).abs() < 2;
+        expect(beside, scale == kDesktopTextScale, reason: '$word：默认字号和开关同一行，字号很大时在开关上面');
         expect(tester.takeException(), isNull);
       }
-    });
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
   }
 
   testWidgets('中文：状态词放得下，和开关在同一行', (tester) async {
@@ -109,5 +119,5 @@ void main() {
         reason: '$phase',
       );
     }
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 }

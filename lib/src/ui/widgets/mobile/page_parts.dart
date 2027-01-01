@@ -13,6 +13,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// 触控的平台上系统字号调到了 1.2 倍以上：平时一行的几处读数改成两行，写全、不缩小。
+/// 鼠标操作的平台窗口宽，各页另有自己的排法，不算。
+bool largeTextOf(BuildContext context) => !isDesktopPlatform && MediaQuery.textScalerOf(context).scale(10) > 12;
+
 /// 页面左上角的大标题，右边可以放几个圆形图标按钮。
 ///
 /// 中文标题用粗体、不加宽；特粗只留给数字和拉丁字母。
@@ -45,7 +49,8 @@ class PageTitle extends StatelessWidget {
             _atEdge(leading!, left: true),
             const SizedBox(width: 8),
           ] else
-            const SizedBox(width: 2 + edgeInset),
+            // 鼠标操作的平台：和下面的表格、说明的字在一条竖线上
+            SizedBox(width: (isDesktopPlatform ? DesktopLook.textIndent : 2) + edgeInset),
           Expanded(
             child: LayoutBuilder(
               builder: (context, box) {
@@ -87,18 +92,17 @@ class PageTitle extends StatelessWidget {
 }
 
 /// 标题栏最靠边的那一个：圆形按钮（看得见的圆 38、可点 48）直接贴着标题栏的边，圆的边
-/// 正好落在页面内容的边上；别的（带字的胶囊等）缩进 [PageTitle.edgeInset]，同样对齐。
-Widget _atEdge(Widget item, {required bool left}) => item is RoundIconButton && item.size == 38
-    // 鼠标的尺寸下圆是 30、可点 36，四周只多出 3：补上差的 2，圆的边仍落在内容的边上
-    ? (isDesktopPlatform
-          ? Padding(padding: EdgeInsets.only(left: left ? 2 : 0, right: left ? 0 : 2), child: item)
-          : item)
+/// 正好落在页面内容的边上；别的（带字的胶囊、鼠标操作的平台上看得见和可点一样大的圆）
+/// 缩进 [PageTitle.edgeInset]，同样对齐。
+Widget _atEdge(Widget item, {required bool left}) => item is RoundIconButton && item.size == 38 && !isDesktopPlatform
+    ? item
     : Padding(
         padding: EdgeInsets.only(left: left ? PageTitle.edgeInset : 0, right: left ? 0 : PageTitle.edgeInset),
         child: item,
       );
 
-/// 圆形图标按钮：看得见的圆是 38，可点的范围至少 48。鼠标操作的平台上圆是 30，可点 36。
+/// 圆形图标按钮：看得见的圆是 38，可点的范围至少 48。鼠标操作的平台上圆和别的按钮一样高
+/// （[PointerDensity.control]），里面的图标 20。
 class RoundIconButton extends StatelessWidget {
   const RoundIconButton({
     super.key,
@@ -128,8 +132,12 @@ class RoundIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
-    // 鼠标操作的平台：看得见的圆小 8（最小 24），可点的范围 36
-    final size = !isDesktopPlatform || this.size <= 24 ? this.size : (this.size - 8 < 24 ? 24.0 : this.size - 8);
+    // 鼠标操作的平台：平常的一颗（38）和按钮一样高；另外指定了小尺寸的小 8（最小 24）
+    final size = !isDesktopPlatform || this.size <= 24
+        ? this.size
+        : this.size == 38
+        ? PointerDensity.control
+        : (this.size - 8 < 24 ? 24.0 : this.size - 8);
     final least = pointerExtent(48);
     final touch = size < least ? least : size;
     return Tooltip(
@@ -157,7 +165,7 @@ class RoundIconButton extends StatelessWidget {
                   child ??
                   Icon(
                     icon,
-                    size: size * 0.53,
+                    size: isDesktopPlatform && this.size == 38 ? 20 : size * 0.53,
                     color: iconColor ?? (primary ? tone.onSel : tone.ink),
                   ),
             ),
@@ -235,10 +243,23 @@ class EmptyMark extends StatelessWidget {
   );
 }
 
+/// 鼠标操作的平台上没连着的主页、各页还没有订阅时中间的标志：闭着眼的猫，淡一半（和托盘图标同一个意思：睁眼是已连接）。
+class AsleepLogo extends StatelessWidget {
+  const AsleepLogo({super.key});
+
+  @override
+  Widget build(BuildContext context) => SvgPicture.asset(
+        'assets/images/logo-asleep.svg',
+        width: 72,
+        height: 72,
+        colorFilter: ColorFilter.mode(AppTone.of(context).sel.withValues(alpha: .5), BlendMode.srcIn),
+        excludeFromSemantics: true,
+      );
+}
+
 /// 鼠标操作的平台上的空状态：小猫、一句标题、一句说明、一颗带字的实心按钮，四样居中。
 ///
-/// 节点页和订阅页在还没有订阅时都用它，按钮的样子和主页那颗「添加订阅」一致：
-/// 同一个动作在三页上是同一种东西。
+/// 主页、节点页和订阅页在还没有订阅时都用它：同一个动作在三页上是同一种东西。放不下时自己滚动。
 class EmptyAction extends StatelessWidget {
   const EmptyAction({
     super.key,
@@ -267,6 +288,42 @@ class EmptyAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final tip = this.tip;
+    if (isDesktopPlatform) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(32, 24, 32, 24 + bottomInset),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const AsleepLogo(),
+              const SizedBox(height: 28),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: tone.ink),
+              ),
+              if (tip != null) ...[
+                const SizedBox(height: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Text(
+                    tip,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: tone.mut, height: 1.5),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 28),
+              IdleActionButton(key: actionKey, label: actionLabel, onTap: onAction),
+              if (shortcut != null) ...[
+                const SizedBox(height: 12),
+                Text(shortcut!, style: TextStyle(fontSize: 11, color: tone.mut)),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: EdgeInsets.fromLTRB(24, 0, 24, bottomInset),
       child: Center(
@@ -285,22 +342,14 @@ class EmptyAction extends StatelessWidget {
               Text(tip, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: tone.mut)),
             ],
             const SizedBox(height: 16),
-            // 鼠标操作的平台：和主页那颗「添加订阅」同一颗按钮，下面一行写快捷键
-            if (isDesktopPlatform) ...[
-              IdleActionButton(key: actionKey, label: actionLabel, onTap: onAction),
-              if (shortcut != null) ...[
-                const SizedBox(height: 12),
-                Text(shortcut!, style: TextStyle(fontSize: 11, color: tone.mut)),
-              ],
-            ] else
-              Capsule(
-                key: actionKey,
-                size: CapsuleSize.header,
-                grow: false,
-                color: tone.sel,
-                onTap: onAction,
-                child: CapsuleLabel(actionLabel, size: CapsuleSize.header, color: tone.onSel),
-              ),
+            Capsule(
+              key: actionKey,
+              size: CapsuleSize.header,
+              grow: false,
+              color: tone.sel,
+              onTap: onAction,
+              child: CapsuleLabel(actionLabel, size: CapsuleSize.header, color: tone.onSel),
+            ),
           ],
         ),
       ),
@@ -344,11 +393,8 @@ Future<(T,)?> showChoiceSheet<T>(
     if (groups.isEmpty || headers.containsKey(option.$1)) groups.add([]);
     groups.last.add(option);
   }
-  return showModalBottomSheet<(T,)>(
-    context: context,
-    // 从整屏弹出：页面自己的导航器在悬浮底部栏后面，面板会被底部栏盖住
-    useRootNavigator: true,
-    isScrollControlled: true,
+  return showTouchSheet<(T,)>(
+    context,
     // 选项多、屏幕矮时面板会铺满：标题留在顶部系统栏下面
     useSafeArea: true,
     builder: (sheetContext) {
@@ -509,7 +555,7 @@ class _SpinWhileState extends State<SpinWhile> with SingleTickerProviderStateMix
   );
 }
 
-/// 开关：轨道 44×26，圆钮 20。开是深蓝轨道，关是灰轨道；圆钮 200ms 滑过去。
+/// 开关：轨道 44×26，圆钮 20。开是深蓝轨道，关是灰轨道；圆钮滑过去。
 ///
 /// 只负责画；点击由它所在的那一块拼块处理（整块能点）。
 class CsSwitch extends StatelessWidget {
@@ -523,19 +569,20 @@ class CsSwitch extends StatelessWidget {
     // 读屏报「已开启 / 已关闭」；它所在的那一行（ListTile）会把这个状态并进去
     return Semantics(
       toggled: value,
-      child: _track(tone),
+      child: _track(tone, MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade),
     );
   }
 
-  Widget _track(AppTone tone) {
-    // 开和关之间 200ms 渐变的是「开的程度」，不是颜色本身：颜色每一帧直接取当时的色调。
+  Widget _track(AppTone tone, Duration duration) {
+    // 开和关之间渐变的是「开的程度」，不是颜色本身：颜色每一帧直接取当时的色调。
     // 用隐式动画去追颜色的话，连接、断开、换明暗时色调自己在渐变，开关会落在后面
     return TweenAnimationBuilder<double>(
       tween: Tween(end: value ? 1 : 0),
-      duration: Motion.fade,
+      duration: duration,
       builder: (context, t, child) => Container(
-        width: 44,
-        height: 26,
+        // 鼠标操作的平台和侧栏的连接开关一样大
+        width: isDesktopPlatform ? DesktopLook.toggle.width : 44,
+        height: isDesktopPlatform ? DesktopLook.toggle.height : 26,
         // 描边 2 也占内边距：1 + 2 = 3，圆钮才是代码写的大小
         padding: EdgeInsets.all(isDesktopPlatform ? 3 : 1),
         // 关闭态：灰色描边加灰色圆钮（对面板不低于 3:1），不靠一层很淡的底色。
@@ -550,7 +597,7 @@ class CsSwitch extends StatelessWidget {
                 color: Color.lerp(tone.sel.withValues(alpha: 0), tone.sel, t),
               ),
         child: AnimatedAlign(
-          duration: Motion.fade,
+          duration: duration,
           curve: Motion.slide,
           alignment: value ? Alignment.centerRight : Alignment.centerLeft,
           // 圆钮的位置占 20；关闭时圆钮本身缩到 14，在这个位置里居中
@@ -558,7 +605,7 @@ class CsSwitch extends StatelessWidget {
             dimension: 20,
             child: Center(
               child: AnimatedContainer(
-                duration: Motion.fade,
+                duration: duration,
                 width: value || isDesktopPlatform ? 20 : 14,
                 height: value || isDesktopPlatform ? 20 : 14,
                 child: Container(
@@ -700,6 +747,41 @@ mixin CloseOwnRouteWhenShown<T extends StatefulWidget> on State<T> {
   }
 }
 
+/// 触控的平台从底部升起的面板。从整屏弹出：页面自己的导航器在悬浮底部栏后面，面板会被它盖住。
+Future<T?> showTouchSheet<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool isScrollControlled = true,
+  bool useSafeArea = false,
+}) => showModalBottomSheet<T>(
+  context: context,
+  useRootNavigator: true,
+  isScrollControlled: isScrollControlled,
+  useSafeArea: useSafeArea,
+  builder: (_) => SheetTone(child: Builder(builder: builder)),
+);
+
+/// 里面的内容用弹层的那一组色调（见 [AppTone.sheet]）。底色由主题给。
+class SheetTone extends StatelessWidget {
+  const SheetTone({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tone = AppTone.of(context).sheet(theme.brightness);
+    return Theme(
+      data: theme.copyWith(
+        // 没有指定颜色的拼块取的是主题里的这一项
+        colorScheme: theme.colorScheme.copyWith(surfaceContainerLow: tone.card),
+        extensions: [...theme.extensions.values.where((e) => e is! AppTone), tone],
+      ),
+      child: child,
+    );
+  }
+}
+
 /// 一块放选项的面板（节点页的排序和视图、日志的级别）。
 ///
 /// 触控的平台：从底部升起（手指够得着）。鼠标操作的平台：窗口中间的一块小面板，
@@ -707,13 +789,7 @@ mixin CloseOwnRouteWhenShown<T extends StatefulWidget> on State<T> {
 /// （面板的标题）：给了，读屏进入时播报它。触控的平台用不上。
 Future<T?> showPanelSheet<T>(BuildContext context, {required WidgetBuilder builder, String? label}) async {
   if (!isDesktopPlatform) {
-    return showModalBottomSheet<T>(
-      context: context,
-      // 从整屏弹出，不被悬浮底部栏盖住
-      useRootNavigator: true,
-      isScrollControlled: true,
-      builder: builder,
-    );
+    return showTouchSheet<T>(context, builder: builder);
   }
   return showDesktopDialog<T>(
     context,
@@ -739,7 +815,7 @@ Future<T?> showPanelSheet<T>(BuildContext context, {required WidgetBuilder build
               label: label,
               explicitChildNodes: true,
               // 面板的内容是按底部面板写的（上面有一条拖动把手，所以自己不留上边距）：这里补上
-              child: Padding(padding: const EdgeInsets.only(top: 16), child: builder(dialogContext)),
+              child: Padding(padding: const EdgeInsets.only(top: DesktopLook.dialogInset), child: builder(dialogContext)),
             ),
           ),
         ),
@@ -787,9 +863,11 @@ Future<bool> showConfirmSheet(
     );
     return ok ?? false;
   }
-  final ok = await showModalBottomSheet<bool>(
-    context: context,
-    useRootNavigator: true,
+  // 红块上的字用页面的底色，不用面板的（深色主题里面板是蓝的）
+  final onBad = AppTone.of(context).page;
+  final ok = await showTouchSheet<bool>(
+    context,
+    isScrollControlled: false,
     builder: (sheetContext) {
       final tone = AppTone.of(sheetContext);
       const inner = Radius.circular(Tiles.inner);
@@ -858,7 +936,7 @@ Future<bool> showConfirmSheet(
                     confirmLabel,
                     true,
                     destructive ? tone.bad : tone.sel,
-                    destructive ? tone.page : tone.onSel,
+                    destructive ? onBad : tone.onSel,
                     const BorderRadius.horizontal(left: inner, right: outer),
                     const ValueKey('confirm-ok'),
                   ),
@@ -884,8 +962,11 @@ class IdleActionButton extends StatelessWidget {
     this.busy = false,
     this.spokenLabel,
     this.quiet = false,
-    this.minWidth = 148,
+    this.focusNode,
   });
+
+  /// 外面要把焦点放过来时给。
+  final FocusNode? focusNode;
 
   final String label;
 
@@ -897,7 +978,6 @@ class IdleActionButton extends StatelessWidget {
 
   /// 连接中的「取消」、失败时的「看日志」：不是这一页的主动作，画成安静的一颗（填充色的底、正文色的字）。
   final bool quiet;
-  final double minWidth;
   final VoidCallback onTap;
 
   @override
@@ -909,39 +989,41 @@ class IdleActionButton extends StatelessWidget {
       button: true,
       enabled: !busy,
       label: spokenLabel ?? label,
-      // 读屏的点按：里面那一层整个被排除了，动作挂在这里
+      // 读屏的点按：里面那一层的点按和文字都不报，动作挂在这里。键盘焦点的标志由里面那一层给出
       onTap: busy ? null : onTap,
-      child: ExcludeSemantics(
-        // 键盘焦点：深蓝的框画在按钮外面、隔开一圈（画在深蓝的底上看不见）
-        child: FocusOutline(
-          radius: const BorderRadius.all(Radius.circular(999)),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Material(
-          color: quiet ? DesktopLook.fill(tone) : tone.sel,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: busy ? null : onTap,
-            // 只在鼠标操作的平台出现：高度按那里一行的高度再大一档
-            child: Container(
-              constraints: BoxConstraints(minWidth: minWidth),
-              height: PointerDensity.row + 4,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 28),
-                child: Center(
-                  widthFactor: 1,
-                  child: busy
-                      ? SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: tone.onSel),
-                        )
-                      : text,
+      // 键盘焦点：深蓝的框画在按钮外面、隔开一圈（画在深蓝的底上看不见）
+      child: FocusOutline(
+        radius: const BorderRadius.all(Radius.circular(999)),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Material(
+            color: quiet ? DesktopLook.fill(tone) : tone.sel,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: busy ? null : onTap,
+              focusNode: focusNode,
+              excludeFromSemantics: true,
+              // 只在鼠标操作的平台出现
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 148),
+                height: PointerDensity.primary,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: Center(
+                    widthFactor: 1,
+                    child: ExcludeSemantics(
+                      child: busy
+                          ? SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: tone.onSel),
+                            )
+                          : text,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
           ),
         ),
       ),

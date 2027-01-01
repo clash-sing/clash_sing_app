@@ -33,6 +33,15 @@ void main() {
     expect(classifySyncFailure(dio(DioExceptionType.connectionError)), SyncFailure.unreachable);
     expect(classifySyncFailure(const SocketException('Connection refused')), SyncFailure.unreachable);
     expect(classifySyncFailure(dio(DioExceptionType.unknown, error: const SocketException('x'))), SyncFailure.unreachable);
+    // 下载到一半连接断了
+    const interrupted = HttpException('Connection closed while receiving data');
+    expect(classifySyncFailure(interrupted), SyncFailure.unreachable);
+    expect(classifySyncFailure(dio(DioExceptionType.unknown, error: interrupted)), SyncFailure.unreachable);
+    // 连上了，但一直在重定向
+    expect(
+      classifySyncFailure(dio(DioExceptionType.unknown, error: const RedirectException('Redirect loop detected', []))),
+      SyncFailure.other,
+    );
   });
 
   test('证书问题：只有证书校验没过才算（握手被中断不算）', () {
@@ -75,8 +84,11 @@ void main() {
     expect(classifySyncFailure(dio(DioExceptionType.badResponse, status: 399)), SyncFailure.other);
   });
 
-  test('429（请求太频繁）：链接没有失效，是服务器那边暂时不给，归服务器出错', () {
-    expect(classifySyncFailure(dio(DioExceptionType.badResponse, status: 429)), SyncFailure.serverError);
+  test('429（请求太频繁）：链接没有失效，服务器也没有出错；写「请求太频繁」，下一步是重试', () {
+    final failure = classifySyncFailure(dio(DioExceptionType.badResponse, status: 429));
+    expect(syncFailedText(lookupS(const Locale('zh')), failure), '更新失败：请求太频繁');
+    expect(syncFailedText(lookupS(const Locale('en')), failure), 'Update failed: too many requests');
+    expect(syncFailureActionFor(failure), SyncFailureAction.retry);
   });
 
   test('转换响应超时也算超时', () {
@@ -170,12 +182,18 @@ void main() {
 
     test('订阅里的节点用不了：下一步是联系服务商；本地文件没有服务商可找，不写', () async {
       expect(saveFailedText(zh, SyncFailure.noUsableNodes), '保存失败：订阅里没有能用的节点，请联系服务商');
-      expect(saveFailedText(zh, SyncFailure.nodesRejected), '保存失败：订阅里有不能用的节点，请联系服务商');
+      expect(saveFailedText(zh, SyncFailure.nodesRejected), '保存失败：部分节点配置有错，请联系服务商');
       expect(saveFailedText(zh, SyncFailure.noUsableNodes, localFile: true), '保存失败：订阅里没有能用的节点');
+      expect(saveFailedText(zh, SyncFailure.configRejected), '保存失败：订阅的配置有错，请联系服务商');
+      expect(saveFailedText(zh, SyncFailure.configRejected, localFile: true), '保存失败：订阅的配置有错');
       final en = await S.delegate.load(const Locale('en'));
       expect(
+        saveFailedText(en, SyncFailure.configRejected),
+        'Couldn’t save: the subscription’s config has errors. Contact your provider',
+      );
+      expect(
         saveFailedText(en, SyncFailure.noUsableNodes),
-        "Couldn't save: no usable proxies in the subscription. Contact your provider",
+        "Couldn’t save: no usable proxies in the subscription. Contact your provider",
       );
     });
 
@@ -192,6 +210,7 @@ void main() {
           saveFailedText(l10n, SyncFailure.notSubscription),
           saveFailedText(l10n, SyncFailure.noUsableNodes),
           saveFailedText(l10n, SyncFailure.nodesRejected),
+          saveFailedText(l10n, SyncFailure.configRejected),
           saveFailedText(l10n, SyncFailure.nodeLink),
           for (final code in [400, 404, 410, 429, 502]) saveFailedText(l10n, SyncFailure.other, statusCode: code),
         ]) {
@@ -210,7 +229,7 @@ void main() {
       expect(code(SyncFailure.linkInvalid, 401), '链接被拒绝访问（401），到服务商那里重新复制');
       expect(code(SyncFailure.linkInvalid, 403), '链接被拒绝访问（403），到服务商那里重新复制');
       expect(code(SyncFailure.linkInvalid, 400), '链接返回 400，到服务商那里重新复制');
-      expect(code(SyncFailure.serverError, 429), '请求太频繁（429），过几分钟再试');
+      expect(code(SyncFailure.tooManyRequests, 429), '请求太频繁（429），过几分钟再试');
     });
 
     test('服务器出错（5xx）：写出状态码，下一步是过几分钟再试', () {
@@ -251,14 +270,14 @@ void main() {
       for (final l10n in [en, hant]) {
         expect(saveFailedText(l10n, SyncFailure.linkInvalid, statusCode: 410), l10n.saveFailedGone);
         expect(saveFailedText(l10n, SyncFailure.linkInvalid, statusCode: 403), l10n.saveFailedAccessDenied(403));
-        expect(saveFailedText(l10n, SyncFailure.serverError, statusCode: 429), l10n.saveFailedTooManyRequests);
+        expect(saveFailedText(l10n, SyncFailure.tooManyRequests, statusCode: 429), l10n.saveFailedTooManyRequests);
         expect(saveFailedText(l10n, SyncFailure.linkInvalid, statusCode: 400), l10n.saveFailedHttpStatus(400));
         expect(saveFailedText(l10n, SyncFailure.serverError, statusCode: 502), l10n.saveFailedServerError(502));
       }
       for (final (f, code) in [
         (SyncFailure.linkInvalid, 410),
         (SyncFailure.linkInvalid, 403),
-        (SyncFailure.serverError, 429),
+        (SyncFailure.tooManyRequests, 429),
         (SyncFailure.linkInvalid, 400),
         (SyncFailure.serverError, 502),
       ]) {

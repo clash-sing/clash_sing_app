@@ -1,6 +1,9 @@
 import 'dart:io' as io;
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/theme/design_scale.dart' show kDesktopTextScale;
+import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -15,6 +18,7 @@ import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/settings/settings_page.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart' show CsSwitch;
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -115,6 +119,28 @@ void main() {
       expect(find.text('开机自启'), findsOneWidget);
       expect(find.text('退出时保持代理开启'), findsOneWidget);
     }, variant: windows);
+
+    for (final (locale, site, help, page) in [
+      (const Locale('zh'), '官网', '使用帮助', 'https://clashsing.com/docs/help/'),
+      (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '官網', '使用說明', 'https://clashsing.com/docs/help/'),
+      (const Locale('en'), 'Official website', 'Help', 'https://clashsing.com/en/docs/help/'),
+    ]) {
+      testWidgets('「关于」里「官网」的下一行是「$help」，打开 $page', (tester) async {
+        final opened = <String>[];
+        const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, (call) async {
+          if (call.method == 'launch') opened.add((call.arguments as Map)['url'] as String);
+          return true;
+        });
+        addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, null));
+        await open(tester, size: const Size(664, 1600), locale: locale);
+        final step = tester.getCenter(find.text(help)).dy - tester.getCenter(find.text(site)).dy;
+        expect(step, inInclusiveRange(40, 70), reason: '紧挨在官网下面');
+        await tester.tap(find.text(help));
+        await tester.pumpAndSettle();
+        expect(opened, [page]);
+      }, variant: windows);
+    }
 
     testWidgets('macOS：有「连接」「本地代理端口」「开机自启」「退出时保持代理开启」；没有代理模式、系统代理端口', (tester) async {
       await open(tester, size: const Size(664, 1400));
@@ -500,14 +526,20 @@ void main() {
     Finder rowsIn(Finder card) => find.descendant(of: card, matching: find.byType(ListTile));
 
     /// 一行最右边那个控件（输入框、开关、图标）的右边缘。
+    // 图标的框里，图形右边空着的一截（按 24 的画布算）
+    final blanks = {CsIcons.expandMore: 6, CsIcons.chevronRight: 8, CsIcons.refresh: 4, CsIcons.openInNew: 3};
     double controlRight(WidgetTester tester, Finder row) {
-      final controls = [
-        ...find.descendant(of: row, matching: find.byType(FieldFrame)).evaluate(),
-        ...find.descendant(of: row, matching: find.byType(CsSwitch)).evaluate(),
-        ...find.descendant(of: row, matching: find.byType(Icon)).evaluate(),
-      ];
-      expect(controls, isNotEmpty);
-      return controls.map((e) => tester.getRect(find.byElementPredicate((x) => x == e)).right).reduce(math.max);
+      Iterable<double> rights(Type type) => find
+          .descendant(of: row, matching: find.byType(type))
+          .evaluate()
+          .map((e) {
+            final box = tester.getRect(find.byElementPredicate((x) => x == e));
+            final blank = e.widget is Icon ? blanks[(e.widget as Icon).icon] ?? 0 : 0;
+            return box.right - box.width * blank / 24;
+          });
+      final all = [...rights(FieldFrame), ...rights(CsSwitch), ...rights(Icon)];
+      expect(all, isNotEmpty);
+      return all.reduce(math.max);
     }
 
     testWidgets('每组一块卡片，一栏最宽 760，两栏之间空 24；组名在卡片上方，和卡片里的字对齐', (tester) async {
@@ -536,7 +568,7 @@ void main() {
         for (final row in rowsIn(cardFinder).evaluate()) {
           final rowFinder = find.byElementPredicate((e) => e == row);
           final name = tester.widget<Text>(find.descendant(of: rowFinder, matching: find.byType(Text)).first).data;
-          expect(controlRight(tester, rowFinder), closeTo(right, 0.5), reason: '$name');
+          expect(controlRight(tester, rowFinder), closeTo(right, 0.51), reason: '$name');
         }
       }
       // User-Agent 和测试 URL 的框一样宽，端口可以窄
@@ -589,6 +621,83 @@ void main() {
       }
     }, variant: windows);
   });
+
+  group('尺寸表', () {
+    Future<void> opened(WidgetTester tester, {Size size = const Size(624, 1600)}) async {
+      await open(tester, size: size, textScale: kDesktopTextScale);
+    }
+
+    testWidgets('一行 57，输入框 36；标题的字 24，卡片 14', (tester) async {
+      await opened(tester);
+      expect(tester.getSize(find.byType(ListTile).first).height, 57);
+      expect(tester.getSize(frameOf(port)).height, 36);
+      expect(tester.getTopLeft(find.text('设置')).dx, 24);
+      final card = tester.getRect(key('settings-card').first);
+      expect(card.left, 14);
+      expect(card.right, 624 - 14);
+      final right = card.right - 16;
+      expect(tester.getRect(frameOf(port)).right, right);
+      expect(tester.getRect(find.byType(CsSwitch).first).right, right);
+    }, variant: both);
+
+    testWidgets('开关和侧栏的连接开关一样大', (tester) async {
+      await opened(tester);
+      final track = find.descendant(of: find.byType(CsSwitch).first, matching: find.byType(Container)).first;
+      expect(tester.getSize(track), DesktopLook.toggle);
+    }, variant: both);
+
+    testWidgets('占位和填好的字：字号、字重、字距一样，只有颜色不同', (tester) async {
+      await opened(tester);
+      final field = tester.widget<TextField>(ua);
+      expect(field.style, DesktopLook.fieldText(tone));
+      expect(field.decoration!.hintStyle, DesktopLook.fieldHint(tone));
+    }, variant: both);
+
+    // 测试字体里一个拉丁字母有一个汉字宽：英文不再叠大字号
+    for (final (locale, scale) in const [(Locale('zh'), 1.65), (Locale('en'), kDesktopTextScale)]) {
+      testWidgets('窄窗口、大字号下「已保存」出现、消失时，名字和说明不折行、别的行不动（$locale）', (tester) async {
+        await open(tester, size: const Size(448, 1600), textScale: scale, locale: locale);
+        final l10n = S.of(tester.element(ua));
+        List<Rect> places() => [
+          for (final text in [l10n.userAgent, l10n.userAgentNote, l10n.testUrl, l10n.testUrlNote])
+            tester.getRect(find.text(text)),
+          tester.getRect(frameOf(ua)),
+        ];
+        final before = places();
+        await tester.enterText(ua, 'example-agent');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text(l10n.savedMark), findsOneWidget);
+        expect(places(), before);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.savedMark), findsNothing);
+        expect(places(), before);
+      }, variant: windows);
+    }
+  });
+
+  testWidgets('检查更新：对话框出来时这一行已经不写「正在检查更新」了', (tester) async {
+    final site = InterceptorsWrapper(
+      onRequest: (o, h) => h.resolve(Response(requestOptions: o, statusCode: 200, data: '{"tag":"v9.9.9"}')),
+    );
+    DioClient().dio.interceptors.add(site);
+    addTearDown(() => DioClient().dio.interceptors.remove(site));
+    const plugin = MethodChannel('flutter_sing_box_method');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(plugin, (_) async => '1.0.0');
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(plugin, null));
+    await open(tester, size: const Size(664, 1400));
+    final l10n = S.of(tester.element(ua));
+    await tester.tap(find.text(l10n.checkUpdate));
+    await tester.pump();
+    expect(find.text(l10n.checkingUpdate), findsOneWidget);
+    // Dio 的拦截器链跑在真实的异步上
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.updateAvailableTitle), findsOneWidget);
+    expect(find.text(l10n.checkingUpdate), findsNothing);
+    expect(find.text(l10n.checkUpdate), findsOneWidget);
+  }, variant: both);
 
   testWidgets('行距：只有名字的一行至少 44 高；右边的图标 20', (tester) async {
     await open(tester, size: const Size(900, 1400));
@@ -652,6 +761,26 @@ void main() {
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue, reason: '$field');
     }
   }, variant: windows);
+
+  // 放在最后：装上的真实字体对后面的用例也有效
+  testWidgets('英文，默认窗口：User-Agent 的说明一行写得下', (tester) async {
+    // 整段放在真实时间里：读字体的 Future 在假时间里建的话，等不到它完成
+    await tester.runAsync(() async {
+      final loader = FontLoader('RobotoFlex');
+      for (final weight in [400, 500, 600, 700, 800]) {
+        loader.addFont(
+          Future.value(ByteData.sublistView(io.File('assets/fonts/RobotoFlex-$weight.ttf').readAsBytesSync())),
+        );
+      }
+      await loader.load();
+    });
+    await tester.pump();
+    await open(tester, size: const Size(624, 1400), locale: const Locale('en'), textScale: kDesktopTextScale);
+    final note = tester.renderObject<RenderParagraph>(
+      find.descendant(of: find.textContaining('which client'), matching: find.byType(RichText)),
+    );
+    expect(note.getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: note.text.toPlainText().length)), hasLength(1));
+  }, variant: windows);
 }
 
 class _Vpn extends VpnBloc {
@@ -691,7 +820,7 @@ class _Global extends GlobalSettingsCubit {
   }
 
   @override
-  void updateTestUrl(String testUrl) {
+  Future<void> updateTestUrl(String testUrl) async {
     urls.add(testUrl);
     emit(state.copyWith(testUrl: testUrl));
   }

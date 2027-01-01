@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/bottom_fade.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -23,7 +24,6 @@ import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
 import 'package:material_ui/material_ui.dart';
@@ -226,7 +226,7 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
     List<AppPackageModel> apps,
   ) {
     final off = state.mode == SplitTunnelingMode.off;
-    final listed = !state.isLoading && state.error == null && !off;
+    final listed = !state.isLoading && !state.failed && !off;
     final labels = [l10n.off, l10n.whitelist, l10n.blacklist];
     // 钉住的部分盖在滚上来的应用上面：铺上和页面一样的底色
     final page = Theme.of(context).scaffoldBackgroundColor;
@@ -303,7 +303,10 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
                           apps.isEmpty ? null : () => cubit.selectAll([for (final a in apps) a.packageName]),
                         ),
                         const SizedBox(width: 4),
-                        _pill(l10n.clearSelection, state.selectedPackages.isEmpty ? null : cubit.clearSelection),
+                        _pill(
+                          l10n.clearSelection,
+                          state.isLoading || state.selectedPackages.isEmpty ? null : cubit.clearSelection,
+                        ),
                       ],
                     ),
                   ),
@@ -313,12 +316,18 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
       ),
     );
     final Widget? message = state.isLoading
-        ? const Center(child: CircularProgressIndicator())
-        : state.error != null
+        ? Center(child: CircularProgressIndicator(semanticsLabel: l10n.a11yLoadingApps))
+        : state.failed
         ? Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(state.error!, textAlign: TextAlign.center, style: TextStyle(color: tone.bad)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  child: Text(l10n.appsLoadFailed, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: tone.bad)),
+                ),
+                _pill(l10n.retry, cubit.load),
+              ],
             ),
           )
         : off
@@ -348,33 +357,36 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
       // 翻页键（PageDown / PageUp）：视口里含钉住的部分，框架按整个视口的 0.8 翻页会跳过被盖住的那一截，
       // 改成按露出列表的那一截算；按行滚动等其余情况仍交给框架
       actions: {ScrollIntent: _pageScroll},
-      child: CustomScrollView(
-        // 读屏报的项数只算列出的应用（顶部那一块和搜索框不是列表项）；不列应用时不报
-        semanticChildCount: message == null ? apps.length : null,
-        slivers: [
-          _PageHead(
-            key: _headSliverKey,
-            minListExtent: 2 * row + Tiles.gap + _listBottom,
-            tail: _tailLink,
-            child: head,
-          ),
-          // 搜索框一直钉在上面（矮屏时顶部那一块滚走以后，它停在最上面）
-          if (listed)
-            PinnedHeaderSliver(
-              child: _TailProbe(link: _tailLink, child: ColoredBox(color: page, child: _searchField(l10n, tone, row))),
+      // 下面还有应用时下沿渐隐，不在「保存」上面一刀切断
+      child: BottomFade(
+        child: CustomScrollView(
+          // 读屏报的项数只算列出的应用（顶部那一块和搜索框不是列表项）；不列应用时不报
+          semanticChildCount: message == null ? apps.length : null,
+          slivers: [
+            _PageHead(
+              key: _headSliverKey,
+              minListExtent: 2 * row + Tiles.gap + _listBottom,
+              tail: _tailLink,
+              child: head,
             ),
-          if (message != null)
-            SliverFillRemaining(hasScrollBody: false, child: message)
-          else
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, _listBottom),
-              sliver: SliverList.separated(
-                itemCount: apps.length,
-                separatorBuilder: (context, index) => const SizedBox(height: Tiles.gap),
-                itemBuilder: item,
+            // 搜索框一直钉在上面（矮屏时顶部那一块滚走以后，它停在最上面）
+            if (listed)
+              PinnedHeaderSliver(
+                child: _TailProbe(link: _tailLink, child: ColoredBox(color: page, child: _searchField(l10n, tone, row))),
               ),
-            ),
-        ],
+            if (message != null)
+              SliverFillRemaining(hasScrollBody: false, child: message)
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, _listBottom),
+                sliver: SliverList.separated(
+                  itemCount: apps.length,
+                  separatorBuilder: (context, index) => const SizedBox(height: Tiles.gap),
+                  itemBuilder: item,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -391,13 +403,14 @@ class _SplitTunnelingPageMobileState extends State<SplitTunnelingPageMobile> {
         // 上面不多留：多留的那一截伸出钉住的部分，滚动会当它没钉住，把列表拉回搜索框原来的位置
         scrollPadding: EdgeInsets.fromLTRB(20, 0, 20, 20 + row),
         onChanged: (v) => setState(() => _query = v),
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0),
         decoration: InputDecoration(
           filled: true,
           fillColor: tone.card,
           hintText: l10n.searchApps,
-          hintStyle: TextStyle(fontSize: 14, color: tone.mut),
-          contentPadding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+          hintStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: tone.mut),
+          // 这种边框自己在左右各多留 4：字从 18 开始，和别的拼块一样
+          contentPadding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
           // 只用来给底色定圆角，不画线
           border: _searchShape,
           enabledBorder: _searchShape,
@@ -518,26 +531,19 @@ class _AppIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = context.select<SplitTunnelingCubit, Uint8List?>(
-      (cubit) => cubit.state.icons[packageName],
-    );
-    if (icon == null) {
-      // 未请求/无图标：首帧后触发懒加载（Cubit 内部按包名去重）
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) {
-          context.read<SplitTunnelingCubit>().loadIcon(packageName);
-        }
-      });
-      return const SizedBox.square(dimension: 36);
-    }
-    return Image.memory(
-      icon,
-      width: 36,
-      height: 36,
-      cacheWidth: 80,
-      cacheHeight: 80,
-      filterQuality: FilterQuality.low,
-      gaplessPlayback: true,
+    return ValueListenableBuilder(
+      valueListenable: context.read<SplitTunnelingCubit>().iconOf(packageName),
+      builder: (context, icon, _) => icon == null
+          ? const SizedBox.square(dimension: 36)
+          : Image.memory(
+              icon,
+              width: 36,
+              height: 36,
+              cacheWidth: 80,
+              cacheHeight: 80,
+              filterQuality: FilterQuality.low,
+              gaplessPlayback: true,
+            ),
     );
   }
 }

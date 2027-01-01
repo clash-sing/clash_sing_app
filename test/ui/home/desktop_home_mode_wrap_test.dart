@@ -67,7 +67,7 @@ void main() {
     }
   });
 
-  for (final width in [660.0, 700.0]) {
+  for (final width in [620.0, 660.0]) {
     testWidgets('英文、1.5 倍字号、内容宽 $width：开关和说明同排只分到一半宽度时，说明换到下一行，三个词都是一行', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
@@ -82,7 +82,7 @@ void main() {
     });
   }
 
-  testWidgets('英文、1.5 倍字号、内容宽 760：出口换到下一行后开关那一段够宽，说明仍和开关同排', (tester) async {
+  testWidgets('英文、1.5 倍字号、内容宽 760：出口和说明都换到下面，三个词不缩小、都是一行', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       await open(tester, 760, const Locale('en'), 1.5);
@@ -91,8 +91,7 @@ void main() {
       final m = tester.getRect(find.byKey(mode));
       final h = tester.getRect(find.byKey(hint));
       expect(tester.getRect(find.byKey(strip)).top, greaterThanOrEqualTo(m.bottom - 0.5));
-      expect(h.left, greaterThanOrEqualTo(m.right));
-      expect((h.center.dy - m.center.dy).abs(), lessThan(2));
+      expect(h.top, greaterThanOrEqualTo(m.bottom - 0.5));
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

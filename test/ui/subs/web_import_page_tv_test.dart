@@ -47,6 +47,9 @@ void main() {
     SettingsStorage.mockInit();
     CsSettingsStorage.mockInit();
     CoreStorage.mockInit();
+    // 读过的资源在 rootBundle 里留着一个 Future，它跟着读它的那条测试的假时钟：换了一条测试以后
+    // 再等它，等不到。Windows、Linux 上合并配置要读插件的模板，每条测试前清掉
+    rootBundle.clear();
   });
 
   tearDown(() async {
@@ -306,7 +309,7 @@ void main() {
     }
   });
 
-  testWidgets('导入时跳过了节点：成功页上多一句「跳过 N 个不能用的节点」；没跳过就不写', (tester) async {
+  testWidgets('导入时跳过了节点：成功页上多一句「跳过 N 个配置有错或不支持的节点」；没跳过就不写', (tester) async {
     final profiles = await bootstrapDb(tester);
     late ProfileEntry seeded;
     await tester.runAsync(() async {
@@ -499,8 +502,8 @@ void main() {
       return l10n;
     }
 
-    // 服务器中途断开、返回 3xx 等归不了类的下载错误：Dio 的原文是给开发者看的英文
-    for (final (name, error) in [
+    // Dio 的原文是给开发者看的英文；返回 3xx 等归不了类的，写和订阅下载失败一样的提示
+    for (final (name, error, expected) in <(String, DioException, String Function(S, Object))>[
       (
         '连接中途断开',
         DioException(
@@ -508,6 +511,7 @@ void main() {
           type: DioExceptionType.unknown,
           error: const HttpException('Connection closed before full header was received'),
         ),
+        (l10n, _) => l10n.errSubscriptionNetworkUnreachable,
       ),
       (
         '服务器返回 3xx',
@@ -516,12 +520,13 @@ void main() {
           type: DioExceptionType.badResponse,
           response: Response(requestOptions: RequestOptions(path: 'https://example.com/sub'), statusCode: 302),
         ),
+        (_, error) => translateSubscriptionError(error),
       ),
     ]) {
-      testWidgets('$name：失败页不写 Dio 的英文原文，写和订阅下载失败一样的提示', (tester) async {
+      testWidgets('$name：失败页不写 Dio 的英文原文，写看得懂的一句', (tester) async {
         final l10n = await failWith(tester, error);
         expect(find.textContaining('DioException'), findsNothing);
-        expect(find.text(translateSubscriptionError(error)), findsOneWidget);
+        expect(find.text(expected(l10n, error)), findsOneWidget);
         expect(find.text(l10n.retry), findsOneWidget);
       });
     }
@@ -1200,7 +1205,7 @@ void main() {
 }
 
 /// 最小的 sing-box 配置：只用来构造导入结果
-const _minimalConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
+const _minimalConfigJson = '{"dns":{},"inbounds":[{"type":"tun","tag":"tun"}],"outbounds":'
     '[{"type":"selector","tag":"proxy","outbounds":["direct"]},'
     '{"type":"direct","tag":"direct"}],"route":{}}';
 

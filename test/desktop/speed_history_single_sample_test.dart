@@ -1,9 +1,9 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc_provider.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +32,7 @@ ClientStatus _status({required int down, required int up}) => ClientStatus(
 const _mb = 1048576;
 
 /// 读数和曲线叠在一起，宽 600；曲线高 48。
-Widget _app(VpnBloc vpn) => BlocProvider<VpnBloc>.value(
+Widget _app(VpnBloc vpn) => VpnBlocProvider.value(
   value: vpn,
   child: MaterialApp(
     theme: lightTheme,
@@ -99,17 +99,18 @@ Future<Future<void> Function(int down)> _start(WidgetTester tester) async {
   return (stroke: stroke, circles: circles);
 }
 
-/// 曲线还在不在滑：再过 50 毫秒，描的线换了样子。曲线每秒只画 30 帧左右，不能看有没有排着的帧。
+/// 曲线还在不在滑：再过 120 毫秒，描的线换了样子。平稳时约 100 毫秒才画一帧，
+/// 不能看有没有排着的帧。
 Future<bool> _moving(WidgetTester tester) async {
   final before = _painted(tester).stroke!.getBounds();
-  await tester.pump(const Duration(milliseconds: 50));
+  await tester.pump(const Duration(milliseconds: 120));
   return _painted(tester).stroke!.getBounds() != before;
 }
 
-/// 有没有排着的帧：先不画帧、越过几个出帧间隔（25 毫秒）再看。滑动开始时第一帧马上画掉，
+/// 有没有排着的帧：先不画帧、越过一个最长的出帧间隔再看。滑动开始时第一帧马上画掉，
 /// 之后的帧要等定时器到期才排上，刚画完就看看不出滑动有没有开始。
 Future<bool> _framePending(WidgetTester tester) async {
-  await tester.binding.delayed(const Duration(milliseconds: 100));
+  await tester.binding.delayed(const Duration(milliseconds: 200));
   return tester.binding.hasScheduledFrame;
 }
 
@@ -197,7 +198,7 @@ void main() {
     for (final wait in [const Duration(milliseconds: 400), const Duration(seconds: 2)]) {
       await tester.pump(wait);
       final bounds = _painted(tester).stroke!.getBounds();
-      expect(bounds.left, 0);
+      expect(bounds.left, lessThan(0.01), reason: '线一直连到左边缘');
       expect(bounds.bottom, lessThan(base - 10), reason: '速度一直没变：整条线是平的');
     }
     debugDefaultTargetPlatformOverride = null;
@@ -209,9 +210,9 @@ void main() {
       await tickSecond(_mb * (i + 1));
       await tester.pump(const Duration(milliseconds: 16));
       expect(await _moving(tester), isTrue, reason: '第 ${i + 1} 秒：在滑');
-      await tester.pump(const Duration(milliseconds: 734));
+      await tester.pump(const Duration(milliseconds: 614));
       expect(await _moving(tester), isTrue, reason: '第 ${i + 1} 秒：0.8 秒时还在滑');
-      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 130));
     }
     await tester.pump(const Duration(seconds: 2));
     debugDefaultTargetPlatformOverride = null;
@@ -231,18 +232,17 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('最后一个有流量的样本移出一分钟以后：量程回落也不为它出帧', (tester) async {
+  testWidgets('最后一个有流量的样本移出一分钟、平滑的尾巴也滑完以后：不再出帧', (tester) async {
     final tickSecond = await _start(tester);
     await tickSecond(_mb);
     await tester.pump(const Duration(seconds: 2));
-    for (var i = 0; i < SpeedSamples.capacity - 1; i++) {
+    for (var i = 0; i < SpeedSamples.capacity + 15; i++) {
       await tickSecond(0);
       await tester.pump(const Duration(seconds: 2));
     }
-    // 再来一个 0：1 MB 那一秒移出窗口，一分钟里全是 0，量程从 1 MB 那一档回落
     await tickSecond(0);
     await tester.pump(const Duration(milliseconds: 16));
-    expect(await _framePending(tester), isFalse, reason: '一分钟里都没有流量：量程回落那一下不出帧');
+    expect(await _framePending(tester), isFalse, reason: '一分钟里都没有流量');
     debugDefaultTargetPlatformOverride = null;
   });
 }

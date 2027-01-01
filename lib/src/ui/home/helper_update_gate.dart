@@ -4,8 +4,10 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/ui/widgets/admin_prompt_waiting.dart';
 import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -68,7 +70,7 @@ Future<void> ensureHelperUpdated({bool Function()? isWindows, Future<void> Funct
 }
 
 /// helper 更新重启对话框：确认态（立即重启 / 本次跳过）→ 点「立即重启」后
-/// **保持打开**切换等待态（按钮消失、文案换为重启中，UAC 与服务重启窗口期
+/// **保持打开**切换等待态（按钮消失，标题换为正在更新，说明换为点「是」后稍等，UAC 与服务重启窗口期
 /// 内给用户明确反馈）→ 重启完成（成败都）自动关闭。
 class _HelperUpdateDialog extends StatefulWidget {
   const _HelperUpdateDialog({required this.onRestart});
@@ -92,7 +94,10 @@ class _HelperUpdateDialogState extends State<_HelperUpdateDialog> {
       AppLogger.w('helper 服务重启异常，本次连接降级用旧版: $e');
     }
     AppLogger.i('helper 服务重启${ok ? '成功，新版已生效' : '失败，本次连接降级用旧版'}');
-    if (mounted) Navigator.of(context).pop(true);
+    if (!mounted) return;
+    // 没有更新成（在 Windows 的提示里点了「否」也是）：接着用旧版连接，说一声
+    if (!ok) SnackBarUtil.show(S.of(context).helperUpdateNotDone);
+    Navigator.of(context).pop(true);
   }
 
   @override
@@ -101,20 +106,9 @@ class _HelperUpdateDialogState extends State<_HelperUpdateDialog> {
     return DesktopPanel(
       name: 'helper',
       maxWidth: 400,
-      title: s.helperUpdateDialogTitle,
+      title: _restarting ? s.helperUpdateRestarting : s.helperUpdateDialogTitle,
       message: _restarting ? null : s.helperUpdateDialogMessage,
-      content: _restarting
-          ? Padding(
-              padding: const EdgeInsets.only(top: 12, bottom: 4),
-              child: Row(
-                children: [
-                  const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                  const SizedBox(width: 12),
-                  Flexible(child: Text(s.helperUpdateRestarting, style: const TextStyle(fontSize: 13, height: 1.5))),
-                ],
-              ),
-            )
-          : null,
+      content: _restarting ? AdminPromptWaiting(s.adminPromptWaiting, title: s.helperUpdateRestarting) : null,
       actions: [
         if (!_restarting) ...[
           DesktopPanelButton(

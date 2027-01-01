@@ -1,16 +1,19 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
 import 'package:clash_sing_app/src/desktop/tray_binding.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -164,6 +167,59 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  testWidgets('Mac 屏幕顶部菜单里的那一项和托盘写同一个词；窗口收起、没有帧时也跟着换', (tester) async {
+    const wire = MethodChannel('com.clashsing.desktop');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final said = <Object?>[];
+    messenger.setMockMethodCallHandler(wire, (call) async {
+      if (call.method == 'setMenuTitles') said.add((call.arguments as Map)['Connect or Disconnect']);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(wire, null));
+    await pump(tester);
+    // 和上一次一样的不重复送：前面的测试送过「连接」，这里不一定有
+    said.clear();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    try {
+      for (final state in const [ProxyStarting(), ProxyStarted(), ProxyStopping(), ProxyStopped()]) {
+        vpn.push(VpnState(proxyState: state));
+        await tester.idle();
+      }
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    }
+    expect(said, ['取消连接', '断开', '正在断开', '连接']);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS), skip: !Platform.isMacOS);
+
+  testWidgets('Mac 屏幕顶部菜单里的那一项只有正在断开时是灰的；窗口收起、没有帧时断开完了也恢复', (tester) async {
+    const wire = MethodChannel('com.clashsing.desktop');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var enabled = <Object?>[];
+    messenger.setMockMethodCallHandler(wire, (call) async {
+      if (call.method == 'setMenuCommands') enabled = call.arguments as List<Object?>;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(wire, null));
+    await pump(tester);
+    // 界面说这两个都能点
+    await MacDesktopChannel.instance.setMenuCommands(['home', 'togglePower']);
+    expect(enabled, ['home', 'togglePower']);
+    await push(tester, const VpnState(proxyState: ProxyStopping()));
+    expect(enabled, ['home']);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    try {
+      vpn.push(const VpnState(proxyState: ProxyStopped()));
+      await tester.idle();
+      expect(enabled, ['home', 'togglePower']);
+    } finally {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS), skip: !Platform.isMacOS);
 
   testWidgets('触控的平台：菜单只跟内核的状态，不看准备中的标记，也不多一层监听', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;

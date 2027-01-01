@@ -118,14 +118,32 @@ class RuleConfig {
   /// 格式检查。Windows 上写法不同的另给一份。
   String? get regex => _windows ? _windowsRegex ?? _regex : _regex;
 
+  /// 别的语言里能用、内核（Go 的 regexp）不支持的正则写法：前后断言、原子组、注释，
+  static final _groupRefusedByCore = RegExp(r'\(\?(?:[=!>#]|<[=!])');
+
+  /// 和反向引用、它不认得的 `\字母`（如 `\u0041`，在方括号里也不认得）。
+  static final _escapeRefusedByCore = RegExp(r'\\(?![abfnrtvdDsSwWBAzCQEpPx])[A-Za-z1-9]');
+
   /// [value] 的格式对不对。写错的正则内核编译不了，会拒收整份配置。
   bool accepts(String value) {
     final regex = this.regex;
     if (regex != null) return RegExp(regex).hasMatch(value);
+    if (name != RuleRegistry.domainRegex) return true;
+    // 转义的标点不是写法，先去掉再找；方括号里的括号也不是
+    final bare = value.replaceAll(RegExp(r'\\[^A-Za-z0-9]'), '');
+    if (_escapeRefusedByCore.hasMatch(bare)) return false;
+    if (_groupRefusedByCore.hasMatch(bare.replaceAll(RegExp(r'\[\^?\]?[^\]]*\]'), ''))) return false;
     // `(?i)`、`(?P<a>…)` 这类写法只有内核认得，这里编译不了，不检查
-    if (name != RuleRegistry.domainRegex || value.contains('(?')) return true;
+    if (value.contains('(?')) return true;
+    // `\x{4e00}` 也只有内核认得，换成这里认得的 `\u4e00`，其余部分照样检查（范围的两头谁大谁小也照旧）；
+    // `\\x{4e00}` 是转义的反斜杠，不换。四位写不下的（表情这类）都当成最大的那个
+    final plain = value.replaceAllMapped(RegExp(r'(\\\\)|\\x\{([0-9A-Fa-f]+)\}'), (m) {
+      if (m[1] != null) return m[1]!;
+      final hex = m[2]!.replaceFirst(RegExp('^0+'), '');
+      return '\\u${hex.length > 4 ? 'ffff' : hex.padLeft(4, '0')}';
+    });
     try {
-      RegExp(value);
+      RegExp(plain);
       return true;
     } on FormatException {
       return false;

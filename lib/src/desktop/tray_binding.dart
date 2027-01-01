@@ -7,6 +7,8 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/desktop_window.dart';
+import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
+import 'package:clash_sing_app/src/desktop/stopped_notice.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
@@ -34,7 +36,6 @@ traySync = TrayService.instance.sync;
 bool windowOnScreen() => DesktopWindow.instance.isVisible && !DesktopWindow.instance.isMinimized;
 
 /// 见 [windowOnScreen]：测试里可以换。
-@visibleForTesting
 bool Function() trayWindowVisible = windowOnScreen;
 
 /// 让托盘菜单跟着连接状态走：连接阶段、出站模式、有没有订阅、界面语言变了，就把菜单换掉。
@@ -43,7 +44,7 @@ bool Function() trayWindowVisible = windowOnScreen;
 /// 菜单里点「连接」走的是和电源键同一条路（[requestConnect]，前置检查都在里面）。
 /// 托盘没启用的平台（手机）上 [TrayService.sync] 什么都不做。
 ///
-/// 直接听状态，不靠界面重建：macOS 上窗口收起以后没有帧，界面不重建，而菜单这时正要用。
+/// 直接听状态，不靠界面重建：macOS 和 Windows 上窗口收起以后没有帧，界面不重建，而菜单这时正要用。
 class TrayBinding extends StatefulWidget {
   const TrayBinding({super.key, required this.child});
 
@@ -59,6 +60,9 @@ class _TrayBindingState extends State<TrayBinding> {
   /// 菜单里有没有换节点这一项。
   final bool _switchesNode = defaultTargetPlatform == TargetPlatform.windows;
 
+  /// 意外停下时的系统通知：只有 Windows 有。
+  final StoppedNotice? _stoppedNotice = defaultTargetPlatform == TargetPlatform.windows ? StoppedNotice() : null;
+
   /// 从托盘点了「下一个节点」、内核还没换过去：从哪个节点换到哪个。
   ({String from, String to})? _switching;
 
@@ -73,7 +77,7 @@ class _TrayBindingState extends State<TrayBinding> {
   void initState() {
     super.initState();
     _subscriptions = [
-      context.read<VpnBloc>().stream.listen((_) => _sync()),
+      context.read<VpnBloc>().stream.listen(_onVpn),
       context.read<ProfileCubit>().stream.listen((_) => _sync()),
       if (_switchesNode) context.read<GroupCubit>().stream.listen(_onGroups),
     ];
@@ -90,6 +94,7 @@ class _TrayBindingState extends State<TrayBinding> {
   @override
   void dispose() {
     _notifiers.removeListener(_sync);
+    _stoppedNotice?.dispose();
     for (final subscription in _subscriptions) {
       unawaited(subscription.cancel());
     }
@@ -98,6 +103,11 @@ class _TrayBindingState extends State<TrayBinding> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+
+  void _onVpn(VpnState vpn) {
+    _sync();
+    _stoppedNotice?.onState(vpn, S.of(context));
+  }
 
   void _onGroups(GroupState state) {
     _sync();
@@ -144,17 +154,22 @@ class _TrayBindingState extends State<TrayBinding> {
     final phase = hasSubscription
         ? withPreparing(connectionPhaseOf(vpn.proxyState, hasError: vpn.failure != null))
         : ConnectionPhase.idle;
+    final model = trayMenuModelOf(
+      phase: phase,
+      hasSubscription: hasSubscription,
+      clashMode: vpn.clashMode,
+      l10n: S.of(context),
+      // 没连上时把原因的类别写进提示文字：窗口收着的时候提示条看不到
+      failure: vpn.failure,
+      failureReason: DesktopLog.failureReason.value,
+      node: _node(vpn),
+    );
+    // Mac 屏幕顶部菜单里的那一项写同一个词。没有订阅时也能点：那里会打开添加订阅
+    unawaited(
+      MacDesktopChannel.instance.setMenuPower(model.powerLabel, enabled: phase != ConnectionPhase.disconnecting),
+    );
     traySync(
-      trayMenuModelOf(
-        phase: phase,
-        hasSubscription: hasSubscription,
-        clashMode: vpn.clashMode,
-        l10n: S.of(context),
-        // 没连上时把原因的类别写进提示文字：窗口收着的时候提示条看不到
-        failure: vpn.failure,
-        failureReason: DesktopLog.failureReason.value,
-        node: _node(vpn),
-      ),
+      model,
       onNode: _onNode,
       onPower: (action) async {
         if (!context.mounted) return;

@@ -3,6 +3,8 @@ import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fake_flutter_sing_box.dart';
@@ -56,7 +58,35 @@ void main() {
     expect(bloc.state.clientStatus?.downlink, 200);
   });
 
-  group('连接中取消', () {
+  test('安卓连接中取消：没有回音要等，马上再连又失败时照常记连接失败', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final bloc = await createInitializedBloc();
+    fake.proxyStateController.add(const ProxyStarting());
+    await pumpEventQueue();
+    bloc.add(const VpnStopRequested());
+    await pumpEventQueue();
+    expect(fake.calls, contains('stopVpn'));
+    fake.proxyStateController
+      ..add(const ProxyStopping())
+      ..add(const ProxyStopped());
+    await pumpEventQueue();
+    expect(bloc.state.failure, isNull);
+    bloc.add(const VpnStartRequested());
+    await pumpEventQueue();
+    fake.proxyStateController
+      ..add(const ProxyStarting())
+      ..add(const ProxyStopping())
+      ..add(const ProxyStopped(errMessage: 'boom'));
+    await pumpEventQueue();
+    expect(bloc.state.proxyState, isA<ProxyStopped>());
+    expect(bloc.state.failure, VpnErrorKind.other);
+  });
+
+  group('桌面连接中取消', () {
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.windows);
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
     Future<(VpnBloc, List<Object?>)> cancelled() async {
       final bloc = await createInitializedBloc();
       fake.proxyStateController.add(const ProxyStarting());
@@ -125,7 +155,64 @@ void main() {
       expect(bloc.state.failure, VpnErrorKind.other);
     });
 
+    test('取消以后只收到不带错误的已停止，重新连接又失败：记下失败和原因，回到已停止', () async {
+      final (bloc, _) = await cancelled();
+      fake.proxyStateController
+        ..add(const ProxyStopping())
+        ..add(const ProxyStopped());
+      await pumpEventQueue();
+      bloc.add(const VpnStartRequested());
+      await pumpEventQueue();
+      fake.proxyStateController
+        ..add(const ProxyStarting())
+        ..add(const ProxyStopped(errMessage: 'boom'));
+      await pumpEventQueue();
+      expect(bloc.state.proxyState, isA<ProxyStopped>(), reason: '新的一次失败，不能停在连接中');
+      expect(bloc.state.failure, VpnErrorKind.other);
+      expect(bloc.state.failureDetail, 'boom');
+    });
+
+    test('取消以后只收到不带错误的已停止，重新连接连上了：不补停止', () async {
+      final (bloc, _) = await cancelled();
+      fake.proxyStateController
+        ..add(const ProxyStopping())
+        ..add(const ProxyStopped());
+      await pumpEventQueue();
+      bloc.add(const VpnStartRequested());
+      await pumpEventQueue();
+      fake.proxyStateController
+        ..add(const ProxyStarting())
+        ..add(const ProxyStarted());
+      await pumpEventQueue();
+      expect(bloc.state.proxyState, isA<ProxyStarted>());
+      expect(fake.calls.where((c) => c == 'stopVpn'), hasLength(1));
+    });
+
+    test('取消以后重新连接，又取消：迟到的报错不算失败，也不弹提示', () async {
+      final (bloc, errors) = await cancelled();
+      fake.proxyStateController
+        ..add(const ProxyStopping())
+        ..add(const ProxyStopped());
+      await pumpEventQueue();
+      bloc.add(const VpnStartRequested());
+      await pumpEventQueue();
+      fake.proxyStateController.add(const ProxyStarting());
+      await pumpEventQueue();
+      bloc.add(const VpnStopRequested());
+      await pumpEventQueue();
+      fake.proxyStateController
+        ..add(const ProxyStopping())
+        ..add(const ProxyStopped())
+        ..add(const ProxyStopped(errMessage: 'start failed: sing-box exited: signal'));
+      await pumpEventQueue();
+      expect(bloc.state.proxyState, isA<ProxyStopped>());
+      expect(bloc.state.failure, isNull);
+      expect(errors.where((e) => e != null), isEmpty);
+    });
+
     test('取消以后马上重新连接，被打断的那一次的错这时才到：不算这一次的失败，状态不动；连上以后不补停止', () async {
+      // Windows 插件重新启动时就作废上一次，不会有这个顺序
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       final (bloc, errors) = await cancelled();
       fake.proxyStateController.add(const ProxyStopped());
       await pumpEventQueue();
@@ -304,6 +391,7 @@ void main() {
       await pumpEventQueue();
       expect(bloc.state.error, isNull);
       expect(bloc.state.failure, VpnErrorKind.ruleSetDownload);
+      expect(bloc.state.failureDetail, 'initial rule-set: geoip: Get "x": timeout');
 
       fake.proxyStateController.add(const ProxyStopped());
       await pumpEventQueue();
@@ -312,6 +400,7 @@ void main() {
       fake.proxyStateController.add(const ProxyStarting());
       await pumpEventQueue();
       expect(bloc.state.failure, isNull);
+      expect(bloc.state.failureDetail, isNull);
     });
 
     test('启动失败经由断开中（macOS：连接中 → 断开中 → 带 errMessage 的已停止）：仍记为连接失败', () async {
@@ -334,6 +423,25 @@ void main() {
         ..add(const ProxyStopped(errMessage: 'boom'));
       await pumpEventQueue();
       expect(bloc.state.failure, VpnErrorKind.other);
+    });
+
+    test('生效的配置连上也不能上网：不去连，写成连接失败和原因', () async {
+      String? reason = 'no tun inbound in the config';
+      final bloc = VpnBloc(singBox: fake, whyNotStart: () async => reason);
+      addTearDown(bloc.close);
+      bloc.add(const VpnInitRequested());
+      await pumpEventQueue();
+      bloc.add(const VpnStartRequested());
+      await pumpEventQueue();
+      expect(fake.calls, isNot(contains('startVpn')));
+      expect(bloc.state.failure, VpnErrorKind.other);
+      expect(bloc.state.errorIsFailure, isTrue);
+      expect('${bloc.state.error}', contains(reason));
+
+      reason = null;
+      bloc.add(const VpnStartRequested());
+      await pumpEventQueue();
+      expect(fake.calls, contains('startVpn'));
     });
 
     test('startVpn 抛错（没给 VPN 权限）：记；连拒两次都报出错误（手机上是播报，宽屏是提示条）', () async {
@@ -406,6 +514,7 @@ void main() {
       bloc.add(const VpnFailureCleared());
       await pumpEventQueue();
       expect(bloc.state.failure, isNull);
+      expect(bloc.state.failureDetail, isNull);
     });
   });
 
@@ -416,6 +525,87 @@ void main() {
     await pumpEventQueue();
 
     expect(bloc.state.error, '内核启动失败');
+  });
+
+  group('分组', () {
+    List<ClientGroup> groups({String selected = 'a', int delay = 80, List<String> nodes = const ['a', 'b']}) => [
+      ClientGroup(
+        tag: 'proxy',
+        type: 'selector',
+        selectable: true,
+        selected: selected,
+        isExpand: false,
+        items: [
+          for (final node in nodes) ClientGroupItem(tag: node, type: 'trojan', urlTestTime: 1000, urlTestDelay: delay),
+        ],
+      ),
+    ];
+
+    late VpnBloc bloc;
+    late List<VpnState> states;
+    Future<void> receive(List<ClientGroup> value) async {
+      fake.groupController.add(value);
+      await pumpEventQueue();
+    }
+
+    setUp(() async {
+      bloc = await createInitializedBloc();
+      fake.proxyStateController.add(const ProxyStarted());
+      await receive(groups());
+      states = [];
+      final sub = bloc.stream.listen(states.add);
+      addTearDown(sub.cancel);
+    });
+
+    test('Windows 上插件每秒拉一次分组：内容没变就不算变化，界面不用跟着重画', () async {
+      await receive(groups());
+      await receive(groups());
+      expect(states, isEmpty);
+    });
+
+    test('选中的节点、延迟、成员变了，照样更新', () async {
+      await receive(groups(selected: 'b'));
+      expect(states.last.groups!.single.selected, 'b');
+      await receive(groups(selected: 'b', delay: 90));
+      expect(states.last.groups!.single.items!.first.urlTestDelay, 90);
+      await receive(groups(selected: 'b', delay: 90, nodes: ['a', 'b', 'c']));
+      expect(states.last.groups!.single.items, hasLength(3));
+      await receive([...groups(selected: 'b', delay: 90, nodes: ['a', 'b', 'c']), ...groups()]);
+      expect(states.last.groups, hasLength(2));
+      expect(states, hasLength(4));
+    });
+
+    test('断开重连后内容相同的分组照样送到', () async {
+      fake.proxyStateController.add(const ProxyStopped());
+      await pumpEventQueue();
+      expect(bloc.state.groups, isNull);
+      fake.proxyStateController.add(const ProxyStarted());
+      await receive(groups());
+      expect(bloc.state.groups, hasLength(1));
+    });
+
+    test('内核重启没经过已停止：新连接的第一份分组内容相同也要送到，之后的才跳过', () async {
+      fake.proxyStateController.add(const ProxyStarting());
+      fake.proxyStateController.add(const ProxyStarted());
+      await pumpEventQueue();
+      final old = bloc.state.groups;
+      expect(old, isNotNull);
+      await receive(groups());
+      expect(identical(bloc.state.groups, old), isFalse, reason: '还是上一次连接的那份，自动选择组就不会测速');
+      states.clear();
+      await receive(groups());
+      expect(states, isEmpty);
+    });
+
+    test('内核重启途中收到过分组（Windows 上照常每秒拉）：连上后的第一份仍要送到', () async {
+      fake.proxyStateController.add(const ProxyStarting());
+      await receive(groups());
+      fake.proxyStateController.add(const ProxyStarted());
+      await pumpEventQueue();
+      final old = bloc.state.groups;
+      await receive(groups());
+      expect(identical(bloc.state.groups, old), isFalse, reason: '还是重启途中那份，自动选择组就不会测速');
+    });
   });
 
   test('停止后清空 clashMode 与 groups', () async {

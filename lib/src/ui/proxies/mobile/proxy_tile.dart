@@ -7,12 +7,13 @@ import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/ui/widgets/flag_badge.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
-import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 节点列表里的一块。
@@ -33,6 +34,8 @@ class ProxyTile extends StatelessWidget {
     this.dense = false,
     this.type,
     this.isGroup = false,
+    this.landing,
+    this.menuOpen = false,
     this.onOpen,
     this.openLabel,
     this.reserveOpen = false,
@@ -61,6 +64,12 @@ class ProxyTile extends StatelessWidget {
 
   /// 这一项是一个嵌套的代理组，不是节点：名字前面有一个小方块标记。只在 [dense] 的单列里画。
   final bool isGroup;
+
+  /// [isGroup] 的一项现在用的是哪个节点：[dense] 里写在类型那一栏（「→ 日本 01」）。不知道时是 null，那一栏空着。
+  final String? landing;
+
+  /// 这一行的右键菜单开着：一直是鼠标停着的底色，看得出菜单是对哪一行的。
+  final bool menuOpen;
 
   /// 行尾的「›」：去看这个组里面有什么（点行本身是「让这一组走它」）。没有就不画。
   final VoidCallback? onOpen;
@@ -106,9 +115,12 @@ class ProxyTile extends StatelessWidget {
   /// 单列时延迟数字那一格多宽、它和信号格之间隔多少。列头用同一组数。
   static const double latencyWidth = 50;
 
-  /// 类型一栏多宽（默认字号下）。
-  static const double typeWidth = 96;
+  /// 类型一栏多宽。[row] 是一行里面（不含左右的留白）多宽，[scale] 是系统字号放大几倍。列头用同一个数。
+  static double typeWidth(double row, double scale) => (96 + DesktopLook.extraColumn(row / scale, 0.25)) * scale;
   static const double signalGap = 6;
+
+  /// [dense] 的一行多高：[base] 是默认字号下的，系统字号调大时跟着长高。
+  static double denseHeight(BuildContext context, double base) => deskExtent(context, base);
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +130,7 @@ class ProxyTile extends StatelessWidget {
     // 读屏：名字，落到哪个节点（分组），延迟
     final label = [
       spokenNodeName(name, l10n.a11ySeparator),
-      if (via != null) l10n.a11yVia(via!),
+      if (via ?? landing case final node?) l10n.a11yVia(node),
       if (inUse) l10n.nodeInUse,
       if (willUse) l10n.willUse,
       spokenLatency(l10n, delay: delay, tested: tested),
@@ -130,16 +142,15 @@ class ProxyTile extends StatelessWidget {
           radius: radius,
           semanticLabel: label,
           customSemanticsActions: customSemanticsActions,
-          // 选中：品牌的面板色（实心深蓝留给侧栏和分段选择）；鼠标停着：淡一档
+          // 选中：品牌的面板色（实心深蓝留给分段选择）；鼠标停着：淡一档
           color: selected
               ? DesktopLook.selectedFill(tone)
               // 不能点的行（自动选节点的组里的）：鼠标移上去不变色
-              : hovered && onTap != null && !inert
+              : menuOpen || (hovered && onTap != null && !inert)
               ? DesktopLook.hover(tone)
               : tone.card.withValues(alpha: 0),
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          // 系统字号调大时跟着长高
-          minHeight: MediaQuery.textScalerOf(context).scale(height).clamp(height, height * 1.6),
+          minHeight: denseHeight(context, height),
           selected: selected,
           adapt: false,
           onTap: onTap,
@@ -148,11 +159,11 @@ class ProxyTile extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, box) {
               // 写了宽度的两栏跟着系统字号变宽（列头用同一个算法）：不然数字被缩回去
-              final body = _denseBody(context, tone, showType: box.maxWidth >= 420, scale: scaledExtent(context, 1));
-              if (!inUse && !selected) return body;
-              // 行首的留白里放标记，不占名字的位置，每一行的名字仍然对齐。
-              // 选中的行：一条深蓝的竖条（选中和鼠标停着只差一点底色，要有不靠底色的表示）。
-              // 实际在用的节点（选的是一个组、组落到它）：一个小圆点
+              final scale = scaledExtent(context, 1);
+              final body = _denseBody(context, tone, typeWidth: box.maxWidth >= 420 ? typeWidth(box.maxWidth, scale) : null, scale: scale);
+              if (!inUse || selected) return body;
+              // 实际在用的节点（选的是一个组、组落到它）：行首的留白里一个小圆点，不占名字的位置，
+              // 每一行的名字仍然对齐
               return Stack(
                 clipBehavior: Clip.none,
                 // 里面那一行拿到的约束和没有这一层时一样：不然它缩到文字的高度，贴在上边
@@ -160,26 +171,16 @@ class ProxyTile extends StatelessWidget {
                 children: [
                   body,
                   PositionedDirectional(
-                    start: selected ? -7 : -8,
+                    start: -8,
                     top: 0,
                     bottom: 0,
                     child: Center(
-                      child: selected
-                          ? Container(
-                              key: const ValueKey('proxy-selected-mark'),
-                              width: 3,
-                              height: 16,
-                              decoration: BoxDecoration(
-                                color: tone.sel,
-                                borderRadius: const BorderRadius.all(Radius.circular(1.5)),
-                              ),
-                            )
-                          : Container(
-                              key: const ValueKey('proxy-in-use'),
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(color: tone.dot, shape: BoxShape.circle),
-                            ),
+                      child: Container(
+                        key: const ValueKey('proxy-in-use'),
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(color: tone.dot, shape: BoxShape.circle),
+                      ),
                     ),
                   ),
                 ],
@@ -220,40 +221,78 @@ class ProxyTile extends StatelessWidget {
       semanticLabel: label,
       customSemanticsActions: customSemanticsActions,
       color: dark ? tone.sel : tone.card,
-      // 双列的格子高 48：上下留白收一点，两行正好放下，格子不变高
+      // 双列的格子高 48：上下留白收一点，两行正好放下，格子不变高。上面多一点：字的上半截本来就空，
+      // 一样多的话看起来偏上
       padding: EdgeInsets.fromLTRB(
-        compact ? 12 : 16,
-        compact ? 7 : 9,
+        compact ? 12 : 18,
+        compact ? 8.5 : 9,
         compact ? 10 : 14,
-        compact ? 8 : 10,
+        compact ? 6.5 : 10,
       ),
       minHeight: 48,
       selected: selected,
       onTap: onTap,
       child: compact
-          ? _compactBody(context, tone, dark)
+          ? NodeTileBody(name: name, via: via, delay: delay, tested: tested, selected: selected)
           : _wideBody(tone, dark),
     );
   }
 
-  /// 鼠标的尺寸下的一行：名字（主行，后面跟浅色的副行或落点），类型，延迟。
-  Widget _denseBody(BuildContext context, AppTone tone, {required bool showType, required double scale}) {
+  /// 鼠标的尺寸下的一行：名字（主行，后面跟浅色的副行或落点），类型，延迟。[typeWidth] 是 null 时不写类型。
+  Widget _denseBody(BuildContext context, AppTone tone, {required double? typeWidth, required double scale}) {
     // 这一行的底是淡的（选中也是）：字不反白
     final muted = tone.mut;
     final parts = splitNodeName(name);
     final (flag, primary) = splitFlag(parts.primary);
-    final tail = via != null
+    // 代理组写它现在用的节点，写在类型那一栏；那一栏不显示时（窗口窄）写在名字后面
+    final showType = compact ? type != null : typeWidth != null;
+    final now = isGroup && landing != null ? '→ ${splitFlag(splitNodeName(landing!).primary).$2}' : null;
+    final second = isGroup ? now : type;
+    final suffix = compact && !showSuffix ? null : parts.secondary;
+    final tail = isGroup
+        ? [?suffix, if (!showType) ?now].join('  ')
+        : via != null
         ? '→ ${splitNodeName(via!).primary}'
-        : compact && !showSuffix
-        ? null
-        : parts.secondary;
+        : suffix;
+    // 名字前面的记号（国旗、代理组的方块）占一样宽的一格：后面的名字从同一条线开始。国旗看得见的左边
+    // 贴着这一格的左边（和列头、标题的字对齐），方块在国旗的中线上
+    final flagSize = MediaQuery.textScalerOf(context).scale(_flagSize);
+    Widget lead(Widget mark, double shift) => Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: SizedBox(
+        width: deskExtent(context, 24),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Transform.translate(offset: Offset(shift, 0), child: mark),
+        ),
+      ),
+    );
+    final nameLine = _nameWithMark(
+      context,
+      tone,
+      primary: primary,
+      tail: tail,
+      // 名字后面写着现在用的节点时，提示里也写；写在类型那一栏时那一栏自己有提示
+      node: via ?? (isGroup && !showType ? landing : null),
+    );
+    Widget secondLine(double size) {
+      final line = Text(
+        second ?? '',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: size, color: muted),
+      );
+      return now == null
+          ? line
+          : FullTextTip(message: '→ ${displayNodeName(landing!)}', partial: _halfWritten(landing), child: line);
+    }
+
     return Row(
       children: [
         // 嵌套的代理组：名字前面一个小方块，和节点分开。多列的格子里也画：主页的快速切换里组和节点排在一起
-        if (isGroup)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 8),
-            child: Container(
+        if (isGroup && flag == null)
+          lead(
+            Container(
               width: 7,
               height: 7,
               decoration: BoxDecoration(
@@ -261,69 +300,72 @@ class ProxyTile extends StatelessWidget {
                 borderRadius: const BorderRadius.all(Radius.circular(2)),
               ),
             ),
+            (FlagBadge.visibleWidthFor(flagSize) - 7) / 2,
           ),
-        // 名字自己带的国旗：单独一格，比字大一点，一列对齐
-        if (flag != null)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 8),
-            child: FlagBadge(flag, fontSize: 17),
+        // 名字自己带的国旗：比字大一点
+        if (flag != null) lead(FlagBadge(flag, fontSize: _flagSize), -FlagBadge.insetFor(flagSize)),
+        if (compact) ...[
+          Expanded(
+            child: showType
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [nameLine, const SizedBox(height: 3), secondLine(11)],
+                  )
+                : nameLine,
           ),
-        Expanded(
-          child: compact && type != null
-              ? Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _nameWithMark(context, tone, primary: primary, tail: tail),
-                    const SizedBox(height: 3),
-                    Text(type!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: muted)),
-                  ],
-                )
-              : _nameWithMark(context, tone, primary: primary, tail: tail),
-        ),
-        if (!compact && showType && type != null) ...[
-          const SizedBox(width: 12),
-          SizedBox(
-            width: typeWidth * scale,
-            child: Text(
-              type!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: muted),
+          const SizedBox(width: 8),
+          // 没测过延迟：不画
+          if (tested) LatencyText(delay: delay, tested: tested, size: 12, timeoutSize: 12),
+        ] else
+          Expanded(
+            // 名字、类型、延迟的字号不一样：按基线排，信号格的底也在这条线上
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(child: nameLine),
+                if (showType) ...[const SizedBox(width: 12), SizedBox(width: typeWidth, child: secondLine(12))],
+                const SizedBox(width: 8),
+                // 没测过延迟：这一栏空着（位置照留）。每一行都画三格不亮的信号加「--」，一屏全是不带信息的记号
+                if (!tested)
+                  SizedBox(width: LatencySignal.width + ProxyTile.signalGap + ProxyTile.latencyWidth * scale)
+                else ...[
+                  // 三格信号在数字前面。数字那一格宽度定死、靠右：位数不同的行，信号格仍在同一条竖线上
+                  _OnBaseline(child: LatencySignal(delay: delay, tested: tested)),
+                  const SizedBox(width: ProxyTile.signalGap),
+                  SizedBox(
+                    width: ProxyTile.latencyWidth * scale,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: LatencyText(delay: delay, tested: tested, size: 12, timeoutSize: 12),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-        ],
-        const SizedBox(width: 8),
-        // 没测过延迟：不画（多列的格子里也一样）
-        if (compact && !tested)
-          const SizedBox.shrink()
-        else if (compact)
-          LatencyText(delay: delay, tested: tested, size: 12, timeoutSize: 12)
-        // 没测过延迟：这一栏空着（位置照留）。每一行都画三格不亮的信号加「--」，一屏全是不带信息的记号
-        else if (!tested)
-          SizedBox(width: LatencySignal.width + ProxyTile.signalGap + ProxyTile.latencyWidth * scale)
-        else ...[
-          // 三格信号在数字前面。数字那一格宽度定死、靠右：位数不同的行，信号格仍在同一条竖线上
-          LatencySignal(delay: delay, tested: tested),
-          const SizedBox(width: ProxyTile.signalGap),
-          SizedBox(
-            width: ProxyTile.latencyWidth * scale,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: LatencyText(delay: delay, tested: tested, size: 12, timeoutSize: 12),
-            ),
-          ),
-        ],
         // 行尾留给「›」的地方（它画在这一行的上面一层，见 build）
         if (reserveOpen && !compact) const SizedBox(width: openWidth),
       ],
     );
   }
 
+  static const double _flagSize = 17;
+
+  /// 行里写在「→」后面的 [node] 只写了「|」前面那一半。
+  static bool _halfWritten(String? node) => node != null && splitNodeName(node).secondary != null;
+
   /// 名字（后面跟副行或落点）和「正在使用」「连接后使用」标记。名字放不下时先截名字，标记留着；
-  /// 名字写不全时鼠标停着的提示里也写上标记。
-  Widget _nameWithMark(BuildContext context, AppTone tone, {required String primary, required String? tail}) {
+  /// 名字写不全时鼠标停着的提示里也写上标记，和名字后面写着的节点 [node] 的全名。
+  Widget _nameWithMark(
+    BuildContext context,
+    AppTone tone, {
+    required String primary,
+    required String? tail,
+    required String? node,
+  }) {
     final l10n = S.of(context);
     final mark = [if (inUse) l10n.nodeInUse, if (willUse) l10n.willUse];
     // 行高钉死：名字里有国旗、汉字时这一行是几种字体拼的，不钉会高出一个像素
@@ -345,14 +387,16 @@ class ProxyTile extends StatelessWidget {
       style: TextStyle(
         fontSize: 13,
         height: 1.3,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        fontWeight: selected ? FontWeight.w700 : AppType.medium,
         color: selected ? tone.sel : tone.ink,
       ),
     );
-    final full = via == null ? displayNodeName(name) : '${displayNodeName(name)} → ${displayNodeName(via!)}';
-    if (mark.isEmpty) return FullTextTip(message: full, child: nameText);
+    final full = node == null ? displayNodeName(name) : '${displayNodeName(name)} → ${displayNodeName(node)}';
+    final partial = _halfWritten(node);
+    if (mark.isEmpty) return FullTextTip(message: full, partial: partial, child: nameText);
     return FullTextTip(
       message: [full, ...mark].join('  '),
+      partial: partial,
       // 实际在用的那一行：行首的圆点之外，字里也写出来。没连接时上次用的那一行：和主页的「连接后使用」对上
       child: LayoutBuilder(
         builder: (context, box) {
@@ -389,7 +433,7 @@ class ProxyTile extends StatelessWidget {
             name: name,
             secondary: via == null ? null : '→ $via',
             fontSize: 13,
-            weight: selected ? FontWeight.w700 : FontWeight.w500,
+            weight: selected ? FontWeight.w700 : AppType.medium,
             color: dark ? tone.onSel : tone.ink,
             mutedColor: dark ? tone.onSel.withValues(alpha: 0.78) : tone.mut,
           ),
@@ -411,19 +455,49 @@ class ProxyTile extends StatelessWidget {
       ],
     );
   }
+}
+
+/// 双列的一格里的字：第一行名字，第二行左边是第一行放不下的字和「|」后面的部分（分组写「→ 落到的
+/// 节点」），右边延迟。节点页的双列和主页展开的节点列表用同一个。
+class NodeTileBody extends StatelessWidget {
+  const NodeTileBody({
+    super.key,
+    required this.name,
+    required this.delay,
+    required this.tested,
+    required this.selected,
+    this.via,
+  });
+
+  final String name;
+
+  /// 这一项是分组时，它最后落到的节点名。
+  final String? via;
+  final int delay;
+  final bool tested;
+
+  /// 压在选中的深蓝上。
+  final bool selected;
+
+  /// 双列的第二行：字的基线离这一行上边多远。
+  static const double _tailBaseline = 12.5;
 
   // 双列的两行各写什么，和延迟占多宽
   static final Map<(String, String?, double, TextScaler, bool, String), (String, String, double)> _compactLines = {};
 
-  Widget _compactBody(BuildContext context, AppTone tone, bool dark) {
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    final dark = selected;
     final muted = dark ? tone.onSel.withValues(alpha: 0.78) : tone.mut;
-    const nameStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.3);
+    final nameStyle = TextStyle(fontSize: 13, fontWeight: AppType.medium, height: 1.3);
     // 系统开了粗体时 Text 会自己加粗：量的时候也按粗体
     final tailStyle = TextStyle(
       fontSize: 11,
       color: muted,
       height: 1.35,
-      fontWeight: MediaQuery.boldTextOf(context) ? FontWeight.bold : null,
+      // 字重写明：主页展开的那一组给的默认字重是粗的
+      fontWeight: MediaQuery.boldTextOf(context) ? FontWeight.bold : FontWeight.w400,
     );
     final scaler = MediaQuery.textScalerOf(context);
     final timeout = S.of(context).latencyTimeout;
@@ -472,31 +546,48 @@ class ProxyTile extends StatelessWidget {
                 color: dark ? tone.onSel : tone.ink,
               ),
             ),
-            // 第二行高度固定（跟着系统字号放大）：延迟写成数字、「超时」还是「--」，行高不一样，
-            // 名字都留在同一条线上
+            // 第二行的高度和基线都固定（跟着系统字号放大）：延迟写成数字、「超时」还是「--」，行高不一样，
+            // 两边的字都在同一条线上
             SizedBox(
               height: scaler.scale(16),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: second.isEmpty
                         ? const SizedBox.shrink()
-                        : Text(second, maxLines: 1, overflow: TextOverflow.ellipsis, style: tailStyle),
+                        : Baseline(
+                            baseline: scaler.scale(_tailBaseline),
+                            baselineType: TextBaseline.alphabetic,
+                            child: Text(second, maxLines: 1, overflow: TextOverflow.ellipsis, style: tailStyle),
+                          ),
                   ),
                   const SizedBox(width: 6),
                   ConstrainedBox(
-                    constraints: BoxConstraints(minWidth: latencyWidth),
-                    child: Align(
-                      alignment: Alignment.bottomRight,
-                      widthFactor: 1,
-                      heightFactor: 1,
-                      child: LatencyText(
-                        delay: delay,
-                        tested: tested,
-                        size: 11,
-                        timeoutSize: 11,
-                        onSel: dark,
+                    constraints: BoxConstraints(
+                      minWidth: math.min(latencyWidth, box.maxWidth - 6),
+                      maxWidth: box.maxWidth - 6,
+                    ),
+                    // 字号放得很大、格子又窄时，延迟缩小到放得下，不撑破这一格。只看宽度：
+                    // 文字的框比这一行高一点，按高度算的话平时也会缩
+                    child: OverflowBox(
+                      alignment: Alignment.topRight,
+                      maxHeight: double.infinity,
+                      fit: OverflowBoxFit.deferToChild,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.topRight,
+                        child: Baseline(
+                          baseline: scaler.scale(_tailBaseline),
+                          baselineType: TextBaseline.alphabetic,
+                          child: LatencyText(
+                            delay: delay,
+                            tested: tested,
+                            size: 11,
+                            timeoutSize: 11,
+                            onSel: dark,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -583,4 +674,20 @@ String _keepEnd(BuildContext context, String text, TextStyle style, double width
   final space = end.indexOf(' ');
   final words = chars.elementAt(low - 1) == ' ' || space < 0 || space > end.length ~/ 3 ? end : end.substring(space);
   return '…${words.replaceFirst(RegExp('^[ ·]+'), '')}';
+}
+
+/// 排在按基线对齐的一行里时，底边坐在基线上（不是文字的部件自己没有基线）。
+class _OnBaseline extends SingleChildRenderObjectWidget {
+  const _OnBaseline({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderOnBaseline();
+}
+
+class _RenderOnBaseline extends RenderProxyBox {
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) => size.height;
+
+  @override
+  double? computeDryBaseline(BoxConstraints constraints, TextBaseline baseline) => getDryLayout(constraints).height;
 }

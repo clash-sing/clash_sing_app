@@ -38,6 +38,7 @@ Widget subscriptionRow(int id, {VoidCallback? onTap}) => isDesktopPlatform
           profileId: id,
           columns: SubscriptionColumns.of(context, box.maxWidth),
           onTap: (_) => onTap?.call(),
+          onDelete: () {},
         ),
       )
     : SubscriptionItem(profileId: id, onTap: onTap ?? () {});
@@ -99,6 +100,7 @@ Future<({SubscriptionItemCubit cubit, int id})> pumpSubscriptionRow(
   addTearDown(profileCubit.close);
   final cubit = SubscriptionItemCubit(fetcher: fetcher);
   addTearDown(cubit.close);
+  sl.registerSingleton<VpnBloc>(vpnBloc);
   sl.registerSingleton<ProfileCubit>(profileCubit);
 
   await tester.pumpWidget(

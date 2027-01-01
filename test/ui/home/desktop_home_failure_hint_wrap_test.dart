@@ -32,11 +32,14 @@ void main() {
 
   const portRaw = 'start inbound: start inbound/mixed[mixed]: listen tcp 127.0.0.1:7890: bind: address already in use';
   const configRaw = 'decode config: outbounds[4].transport: unknown transport type: xhttp';
+  const kernelRaw =
+      'start failed: sing-box exited: exit status 1; recent output: FATAL[0000] start service: Access is denied.';
   const ruleSetRaw = 'initial rule-set: geosite-cn: Get "https://example.com/geosite-cn.srs": dial tcp: i/o timeout';
 
   final cases = <(String, TargetPlatform, VpnErrorKind, String, String Function(S))>[
     ('配置读不了', TargetPlatform.windows, VpnErrorKind.other, configRaw, (s) => s.connectFailBadConfig),
-    ('端口被占用', TargetPlatform.windows, VpnErrorKind.other, portRaw, (s) => s.connectFailPortInUseCloseApp),
+    ('端口被占用', TargetPlatform.windows, VpnErrorKind.other, portRaw, (s) => s.connectFailPortInUseAt('7890')),
+    ('启动内核时出错', TargetPlatform.windows, VpnErrorKind.other, kernelRaw, (s) => s.connectFailKernel),
     ('规则集下载失败', TargetPlatform.windows, VpnErrorKind.ruleSetDownload, ruleSetRaw, (s) => s.connectFailRuleSetHint),
   ];
   const locales = [Locale('zh'), Locale('en'), Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')];

@@ -5,7 +5,6 @@ import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_sing_box/flutter_sing_box.dart';
 
 part 'profile_state.dart';
 
@@ -40,7 +39,7 @@ class ProfileCubit extends Cubit<ProfileState> {
     emit(state.copyWith(profileId: profileId));
     if (changed) _clearFailure();
     await MergeSingboxConfig.merge();
-    if (_vpnBloc.state.proxyState is ProxyStarted) {
+    if (_vpnBloc.state.kernelActive) {
       _vpnBloc.add(const VpnReloadRequested());
       // 刚合并的配置里带着最新的附加规则，内核这就重载：规则页的「待生效」可以撤了
       RuleApplier.of(this, _vpnBloc).reloadedElsewhere();
@@ -65,12 +64,12 @@ class ProfileCubit extends Cubit<ProfileState> {
       // 原行为：删除后仍保留原 profileId，仅重载配置。
       // TODO(迁移): 行为存疑待确认（删除后仍指向已删除的 profile）。
       await MergeSingboxConfig.merge();
-      if (_vpnBloc.state.proxyState is ProxyStarted) {
+      if (_vpnBloc.state.kernelActive) {
         _vpnBloc.add(const VpnReloadRequested());
       }
       emit(state.copyWith(profileId: profile.id));
     } else {
-      if (_vpnBloc.state.proxyState is ProxyStarted) {
+      if (_vpnBloc.state.kernelActive) {
         _vpnBloc.add(const VpnStopRequested());
       }
       emit(state.copyWith(profileId: 0));

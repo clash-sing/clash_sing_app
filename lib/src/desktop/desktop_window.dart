@@ -16,6 +16,7 @@ enum DesktopWindowEvent {
   blurred,
   maximized,
   unmaximized,
+  fullScreenChanged,
   moved,
   resized,
   shown,
@@ -30,6 +31,9 @@ mixin DesktopWindowListener {
   void onWindowBlur() {}
   void onWindowMaximize() {}
   void onWindowUnmaximize() {}
+
+  /// 进了或者退了全屏；macOS 上要等系统动画放完才来。
+  void onWindowFullScreenChanged() {}
   void onWindowMoved() {}
   void onWindowResized() {}
   void onWindowShown() {}
@@ -186,6 +190,8 @@ class DesktopWindow {
           listener.onWindowMaximize();
         case DesktopWindowEvent.unmaximized:
           listener.onWindowUnmaximize();
+        case DesktopWindowEvent.fullScreenChanged:
+          listener.onWindowFullScreenChanged();
         case DesktopWindowEvent.moved:
           listener.onWindowMoved();
         case DesktopWindowEvent.resized:
@@ -470,6 +476,8 @@ class _NativeDesktopWindowAdapter implements DesktopWindowAdapter {
         if (!wasMinimized && wasMaximized && !_wasMaximized) {
           _onEvent?.call(DesktopWindowEvent.unmaximized);
         }
+      case WindowEnteredFullScreenEvent() || WindowExitedFullScreenEvent():
+        _onEvent?.call(DesktopWindowEvent.fullScreenChanged);
       case WindowMovedEvent():
         _onEvent?.call(DesktopWindowEvent.moved);
       case WindowResizedEvent():

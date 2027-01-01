@@ -1,8 +1,10 @@
 import 'dart:async' show Timer;
+import 'dart:math' as math;
 
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
@@ -151,6 +153,9 @@ class _PressableState extends State<Pressable> {
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
     final still = MediaQuery.disableAnimationsOf(context);
+    final named = widget.semanticLabel != null;
+    // 给了读屏名称时，里面的文字不再重复读一遍。只排除内容：键盘焦点的标志由外面那一层给出，要留着
+    final content = ExcludeSemantics(excluding: named, child: widget.child);
     return Semantics(
       container: true,
       button: true,
@@ -161,13 +166,14 @@ class _PressableState extends State<Pressable> {
       onTap: widget.onTap,
       onTapHint: enabled ? widget.tapHint : null,
       customSemanticsActions: widget.customSemanticsActions,
-      // 给了读屏名称时，里面的文字不再重复读一遍
-      excludeSemantics: widget.semanticLabel != null,
       // 键盘和鼠标也要能用：Tab 能聚焦（有描边），回车或空格触发，鼠标悬停略微变淡
       child: FocusableActionDetector(
         enabled: enabled,
         autofocus: widget.autofocus,
         focusNode: widget.focusNode,
+        // 桌面的读屏按焦点标志跟着键盘走，没有它就不读新的控件。安卓上有名称的块不报：
+        // 报了以后键盘焦点一动（对话框打开时的默认按钮），TalkBack 的光标就跟着跳过去
+        includeFocusSemantics: !named || isDesktopPlatform,
         mouseCursor: !enabled
             ? MouseCursor.defer
             : isDesktopPlatform && !widget.link
@@ -216,10 +222,10 @@ class _PressableState extends State<Pressable> {
               child: Opacity(
                 opacity: _hovered && !_down && widget.hoverDim ? 0.9 : 1,
                 child: widget.minTouch == null
-                    ? widget.child
+                    ? content
                     : ConstrainedBox(
                         constraints: BoxConstraints(minWidth: widget.minTouch!, minHeight: widget.minTouch!),
-                        child: Center(widthFactor: 1, heightFactor: 1, child: widget.child),
+                        child: Center(widthFactor: 1, heightFactor: 1, child: content),
                       ),
               ),
             )),
@@ -695,3 +701,10 @@ class CjkLift extends StatelessWidget {
 /// 上下被裁。
 double scaledExtent(BuildContext context, double base) =>
     base * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
+
+/// 桌面尺寸表里的一个高度（[PointerDensity]）在现在的字号下是多少。
+///
+/// 表里的数是默认字号（系统 100%，再乘 [kDesktopTextScale]）下的，默认字号和更小时原样；
+/// 字号再调大时按比例长高，封顶和 [scaledExtent] 一样，取整数。
+double deskExtent(BuildContext context, double base) =>
+    (base * math.max(1.0, scaledExtent(context, 1) / kDesktopTextScale)).roundToDouble();

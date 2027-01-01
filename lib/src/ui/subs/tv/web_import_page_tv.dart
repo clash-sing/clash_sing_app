@@ -11,6 +11,7 @@ import 'package:clash_sing_app/src/storage/settings_resolver.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/tv/web_import_service.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/fetch_subscription.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
@@ -100,7 +101,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
   Timer? _ticker;
   int _secondsLeft = 0;
 
-  /// 导入时跳过的节点个数：成功页上写一句「跳过 N 个不能用的节点」。
+  /// 导入时跳过的节点个数：成功页上写一句「跳过 N 个配置有错或不支持的节点」。
   int _skipped = 0;
 
   /// 幂等防护：手机端重复提交时仅处理首个，防止重复导入/弹栈
@@ -141,7 +142,7 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     // 恢复全局（与 resolve 链「未定制 → 回退全局」及单请求收敛口径一致）。
     return withDownloadPolicy(
       download: () async {
-        final result = await ProfileService().fetchAndParse(
+        final result = await fetchSubscription(
           link: link,
           name: name,
           // 新订阅无按订阅 UA 定制，取全局默认（回退链同 resolveUserAgent）
@@ -393,7 +394,11 @@ class _WebImportPageTvState extends State<WebImportPageTv> {
     }
     if (failure == SyncFailure.timeout) return (text: l10n.errSubscriptionTimeout, fixed: true);
     if (failure != SyncFailure.other && failure != SyncFailure.fileUnreadable) {
-      return (text: syncFailureLabel(l10n, failure, nodes: rejectedNodesOf(error)), fixed: false);
+      final label = syncFailureLabel(l10n, failure, nodes: rejectedNodesOf(error));
+      return (
+        text: syncFailureNeedsProvider(failure) ? l10n.tvImportReasonAskProvider(label) : label,
+        fixed: false,
+      );
     }
     if (error is DioException) return (text: translateSubscriptionError(error), fixed: false);
     final line = firstLineOf(error.toString());

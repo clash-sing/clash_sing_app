@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_updater.dart';
@@ -9,6 +11,7 @@ import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
+import 'package:clash_sing_app/src/ui/widgets/admin_prompt_waiting.dart';
 import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
@@ -17,7 +20,6 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -68,6 +70,9 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
   final CancelToken _cancelToken = CancelToken();
   _Phase _phase = _Phase.ask;
   File? _apk;
+
+  /// 没有完成的那一次出的错
+  Object? _error;
 
   /// 已下载和总共的字节数；还没开始收到安装包时为 null
   (int, int)? _progress;
@@ -155,7 +160,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
       } else {
         final l10n = S.of(context);
         _announce(
-          '${l10n.updateInstalling(stripTagPrefix(widget.tag))}\n${_installNote(l10n)}\n${l10n.serviceInstalling}',
+          '${l10n.updateInstalling(stripTagPrefix(widget.tag))}\n${_installNote(l10n)}\n${l10n.adminPromptWaiting}',
         );
       }
       await AppUpdater.instance.install(_apk!);
@@ -199,11 +204,29 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
   void _fail(Object error) {
     if (!mounted) return;
     AppLogger.w('App 内更新没有完成', error: error);
-    setState(() => _phase = _Phase.failed);
+    setState(() {
+      _phase = _Phase.failed;
+      _error = error;
+    });
     if (isDesktopPlatform) {
       final l10n = S.of(context);
-      _announce('${l10n.updateFailedTitle}\n${l10n.updateFailedMessageWindows}');
+      _announce('${l10n.updateFailedTitle}\n${_failedMessage(l10n)}');
     }
+  }
+
+  /// Windows：认得出原因的先写原因，再写怎么办
+  String _failedMessage(S l10n) {
+    final reason = switch (_error) {
+      // 对方有回应、只是没有这个文件的，不是中断
+      DioException(:final type) when type != DioExceptionType.badResponse => l10n.updateFailedInterrupted,
+      // 收到一半断开的
+      HttpException() || SocketException() => l10n.updateFailedInterrupted,
+      PackageMismatchException() => l10n.updateFailedMismatch,
+      // 5 是 Windows 的「拒绝访问」
+      PathAccessException() || ProcessException(errorCode: 5) => l10n.updateFailedNoPermission,
+      _ => null,
+    };
+    return [?reason, l10n.updateFailedMessageWindows].join('\n');
   }
 
   /// 安装时 App 会怎样
@@ -214,8 +237,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
   };
 
   /// 标题和说明原地换掉，读屏只会读到落了焦点的键（没有键时什么都不读），所以另外播报。
-  /// 不用 liveRegion：Windows 上 Flutter 没有把它交给系统
-  void _announce(String text) => SemanticsService.sendAnnouncement(View.of(context), text, Directionality.of(context));
+  void _announce(String text) => announceInDialog(context, text);
 
   void _close() => Navigator.of(context).pop();
 
@@ -231,7 +253,12 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
     final retry = _apk == null ? (l10n.retry, _download) : null;
     // 每一步的标题、说明、按钮（主动作在前）
     final (String title, String message, List<(String, VoidCallback)> actions) = switch (_phase) {
-      _Phase.ask => (l10n.updateAvailableTitle, widget.message, [(l10n.updateNow, _download), cancel]),
+      _Phase.ask => (
+        l10n.updateAvailableTitle,
+        // 电脑上点「更新」以后可能很快就装好了：App 会关、连接会断，点之前就写
+        isDesktopPlatform ? '${widget.message}\n$installNote' : widget.message,
+        [(l10n.updateNow, _download), cancel],
+      ),
       _Phase.downloading => (
         l10n.updateDownloading(version),
         installNote,
@@ -254,7 +281,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
       _Phase.failed when isTv => (l10n.updateFailedTitle, l10n.tvUpdateScanTip, [?retry, (l10n.tvUpdateGotIt, _close)]),
       _Phase.failed => (
         l10n.updateFailedTitle,
-        isDesktopPlatform ? l10n.updateFailedMessageWindows : l10n.updateFailedMessage,
+        isDesktopPlatform ? _failedMessage(l10n) : l10n.updateFailedMessage,
         [
           ?retry,
           (
@@ -279,7 +306,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
       );
     }
     if (isDesktopPlatform) {
-      if (_phase == _Phase.installing) return _installingPanel(title, installNote, l10n.serviceInstalling);
+      if (_phase == _Phase.installing) return _installingPanel(title, installNote, l10n.adminPromptWaiting);
       final panel = DesktopPanel(
         name: 'app-update',
         maxWidth: 400,
@@ -304,9 +331,11 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
         child: panel,
       );
     }
+    final tone = AppTone.of(context);
     return AlertDialog(
       scrollable: true,
-      title: Text(title),
+      // 和底部面板的标题一样大
+      title: Text(title, style: const TextStyle(fontSize: AppType.s16)),
       // 宽度固定：换到下一步时对话框不忽宽忽窄（窄屏上占满能占的宽度）
       content: SizedBox(
         width: 400,
@@ -320,7 +349,17 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> with WidgetsBindingOb
         ),
       ),
       actions: [
-        for (final (label, onPressed) in actions.reversed) TextButton(onPressed: onPressed, child: Text(label)),
+        // 主动作是实底的胶囊。下载中只有「取消」，不是要人去点的，照旧没有底
+        for (final (i, (label, onPressed)) in actions.indexed.toList().reversed)
+          if (i == 0 && _phase != _Phase.downloading)
+            Capsule(
+              size: CapsuleSize.header,
+              color: tone.sel,
+              onTap: onPressed,
+              child: CapsuleLabel(label, size: CapsuleSize.header, color: tone.onSel),
+            )
+          else
+            TextButton(onPressed: onPressed, child: Text(label)),
       ],
     );
   }
@@ -332,16 +371,7 @@ Widget _installingPanel(String title, String message, String waiting) => Desktop
   maxWidth: 400,
   title: title,
   message: message,
-  content: Padding(
-    padding: const EdgeInsets.only(top: 12, bottom: 4),
-    child: Row(
-      children: [
-        const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-        const SizedBox(width: 12),
-        Flexible(child: Text(waiting, style: const TextStyle(fontSize: 13, height: 1.5))),
-      ],
-    ),
-  ),
+  content: AdminPromptWaiting(waiting),
 );
 
 /// 进度条，下面写「已下载 / 总共」。还没开始收到安装包时进度条来回走，下面空着一行。

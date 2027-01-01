@@ -30,7 +30,7 @@ Widget settingLabel(BuildContext context, String title, Widget? note) {
 
 /// 设置页里直接在行里改的一项：名字在左边，输入框在右边。
 ///
-/// 按回车或点到别处就保存，旁边出现一下「已保存」；Esc 回到原来的值。填的不能用时不保存，
+/// 按回车或点到别处就保存，框里靠右出现一下「已保存」；Esc 回到原来的值。填的不能用时不保存，
 /// 框变红，名字下面写原因，填的字留着接着改。
 class SettingField extends StatefulWidget {
   const SettingField({
@@ -151,28 +151,22 @@ class _SettingFieldState extends State<SettingField> {
               )
             : (note == null ? null : Text(note)),
       ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedSwitcher(
-            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
-            child: _savedShown == null ? const SizedBox.shrink() : _buildSaved(tone),
-          ),
-          SizedBox(width: widget.width, child: _buildInput(tone)),
-        ],
-      ),
+      trailing: SizedBox(width: widget.width, child: _buildInput(tone)),
     );
   }
 
+  /// 盖在框里靠右的一段上，不占地方：放在框外面的话，窄窗口里名字和说明会被挤得折行，一行跟着跳。
+  /// 自己带着框的底色，框里的字很长时只盖住末尾；接着改就收起来。
   Widget _buildSaved(AppTone tone) => Semantics(
     liveRegion: true,
-    child: Padding(
-      padding: const EdgeInsetsDirectional.only(end: 10),
+    child: Container(
+      color: DesktopLook.fill(tone),
+      padding: const EdgeInsetsDirectional.only(start: 8, end: DesktopLook.textIndent),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(CsIcons.check, size: 16, color: tone.mut),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
           Text(
             S.of(context).savedMark,
             style: TextStyle(fontSize: AppType.s11, color: tone.mut),
@@ -202,10 +196,13 @@ class _SettingFieldState extends State<SettingField> {
         radius: radius,
         error: _invalid,
         child: Container(
-          height: scaledExtent(context, PointerDensity.control),
+          height: deskExtent(context, PointerDensity.control),
           alignment: Alignment.center,
           decoration: BoxDecoration(color: DesktopLook.fill(tone), borderRadius: radius),
-          child: _hintTip(Semantics(
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              _hintTip(Semantics(
             label: widget.title,
             child: TextField(
               contextMenuBuilder: buildFieldMenu,
@@ -219,22 +216,43 @@ class _SettingFieldState extends State<SettingField> {
               onEditingComplete: () {},
               onSubmitted: (_) => _save(),
               onChanged: (_) {
-                if (_invalid) setState(() => _invalid = false);
+                if (_invalid || _savedShown != null) {
+                  setState(() {
+                    _invalid = false;
+                    _savedShown = null;
+                  });
+                }
               },
-              style: const TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w400),
+              style: DesktopLook.fieldText(tone),
               decoration: InputDecoration(
                 isDense: true,
                 filled: false,
                 hintText: widget.hint,
                 hintMaxLines: 1,
-                hintStyle: TextStyle(fontSize: AppType.s13, fontWeight: FontWeight.w400, color: tone.mut),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                hintStyle: DesktopLook.fieldHint(tone),
+                contentPadding: const EdgeInsets.symmetric(horizontal: DesktopLook.textIndent, vertical: 6),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
               ),
             ),
-          )),
+              )),
+              PositionedDirectional(
+                top: 0,
+                bottom: 0,
+                end: 0,
+                child: IgnorePointer(
+                  child: ClipRRect(
+                    borderRadius: radius,
+                    child: AnimatedSwitcher(
+                      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
+                      child: _savedShown == null ? const SizedBox.shrink() : _buildSaved(tone),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

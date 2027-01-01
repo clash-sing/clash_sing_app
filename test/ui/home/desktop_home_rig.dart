@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc_provider.dart';
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/data/models/ip_model.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
@@ -187,15 +188,16 @@ class DesktopHomeRig {
   }
 
   /// [stubNodes] 为假时节点列表用真的那一份（外面要给 ProxiesCubit）。
-  /// [locale]、[textScale]：看字多的语言、系统字号调大时的排法。
+  /// [locale]、[textScale]：看字多的语言、系统字号调大时的排法。[phone]：放在手机的主框架里。
   Widget page({
     bool stubNodes = true,
+    bool phone = false,
     VoidCallback? openLogs,
     Locale locale = const Locale('zh'),
     double textScale = 1,
   }) => MultiBlocProvider(
     providers: [
-      BlocProvider<VpnBloc>.value(value: vpn),
+      VpnBlocProvider.value(value: vpn),
       BlocProvider<ProfileCubit>.value(value: profile),
       BlocProvider<SubscriptionItemCubit>.value(value: subscription),
       BlocProvider<GroupCubit>.value(value: group),
@@ -214,7 +216,7 @@ class DesktopHomeRig {
               data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
               child: child!,
             ),
-      home: DesktopShellScope(
+      home: phone ? const MobileShellScope(child: HomePageMobile()) : DesktopShellScope(
         openLogs: openLogs,
         child: HomePageMobile(nodesPane: stubNodes ? const SizedBox.expand(key: ValueKey('nodes-stub')) : null),
       ),

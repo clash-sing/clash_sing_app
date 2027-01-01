@@ -7,11 +7,12 @@ import 'package:material_ui/material_ui.dart';
 /// Windows 上 emoji 字体（assets/fonts/NotoColorEmoji.ttf）里的旗是 109 px 一档的位图，
 /// 走 DirectWrite 路径缩到字号时按最近邻取样，边缘出锯齿。所以 Windows 上改画随包的图
 /// （assets/flags/，从同一份字体里取出的同一张位图）：图片解码时带 mipmap，按 [FilterQuality.medium] 缩小。
+/// macOS 上也画这份图：系统字体里的旗同样字号下只有它的四分之三大，两个平台看起来不一样。
 ///
-/// - 占位仍由原来的那段字排出来（只是不画），宽高和原来一模一样，换了不挪动别的东西；
-///   读屏读的也还是这段字。
+/// - 占位在 Windows 上仍由原来的那段字排出来（只是不画），宽高和原来一模一样，换了不挪动别的东西；
+///   macOS 上那段字比图窄，按图的大小占。读屏读的都还是这段字。
 /// - 图放在字体位图原来的位置上：按这份字体的度量对齐基线。
-/// - 不是 Windows、没有这面旗的图、图加载失败：照旧画字。
+/// - 别的平台、没有这面旗的图、图加载失败：照旧画字。
 class FlagBadge extends StatelessWidget {
   const FlagBadge(this.flag, {super.key, required this.fontSize, this.height = 1, this.textScaler});
 
@@ -34,6 +35,10 @@ class FlagBadge extends StatelessWidget {
   static const double _bitmapHeight = 128 / _ppem;
   static const double _bitmapAboveBaseline = 101 / _ppem;
 
+  /// 旗的位图左右各有 5 像素透明的边：[size] 号字时，旗看得见的左边比这个部件的左边往里多少、旗有多宽。
+  static double insetFor(double size) => size * 5 / _ppem;
+  static double visibleWidthFor(double size) => size * 126 / _ppem;
+
   /// 这面旗随包的图；没有图（或者不是一面旗）返回 null。
   static String? assetOf(String flag) {
     const first = 0x1F1E6; // 区域指示符 A
@@ -47,7 +52,8 @@ class FlagBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Text(flag, textScaler: textScaler, style: TextStyle(fontSize: fontSize, height: height));
-    final asset = defaultTargetPlatform == TargetPlatform.windows ? assetOf(flag) : null;
+    final mac = defaultTargetPlatform == TargetPlatform.macOS;
+    final asset = mac || defaultTargetPlatform == TargetPlatform.windows ? assetOf(flag) : null;
     if (asset == null) return text;
     final size = (textScaler ?? MediaQuery.textScalerOf(context)).scale(fontSize);
     final baseline = size * height * _ascentShare;
@@ -67,7 +73,7 @@ class FlagBadge extends StatelessWidget {
             maintainAnimation: true,
             maintainSize: true,
             maintainSemantics: true,
-            child: text,
+            child: mac ? SizedBox(width: size * _bitmapWidth, height: size * height, child: text) : text,
           ),
           Positioned(left: 0, top: baseline - size * _bitmapAboveBaseline, child: image),
         ],

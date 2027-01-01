@@ -96,7 +96,7 @@ class _SearchBoxState extends State<SearchBox> {
         : touchShellOf(context)
         ? SearchBox.shellHeight
         : SearchBox.height;
-    final height = scaledExtent(context, base);
+    final height = dense ? deskExtent(context, base) : scaledExtent(context, base);
     // 鼠标操作的平台：输入框是小圆角（胶囊留给能按的东西）
     final radius = dense ? PointerDensity.rowRadius : BorderRadius.circular(base / 2);
     final shape = OutlineInputBorder(borderSide: BorderSide.none, borderRadius: radius);
@@ -111,23 +111,25 @@ class _SearchBoxState extends State<SearchBox> {
           onChanged: onChanged,
           onSubmitted: onSubmitted == null ? null : (_) => onSubmitted(),
           textInputAction: TextInputAction.search,
-          style: TextStyle(fontSize: dense ? 13 : 14, fontWeight: FontWeight.w600),
+          style: dense ? DesktopLook.fieldText(tone) : const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0),
           decoration: InputDecoration(
             isDense: true,
             filled: true,
             // 鼠标操作的平台：框画在内容面上，用那里分得开的填充色
             fillColor: isDesktopPlatform ? DesktopLook.fill(tone) : tone.card,
-            hintText: hint,
-            // 桌面上占位字用常规字重（不写的话跟着输入的字是粗体，看着像已经填好的值），和别处的输入框一样
-            hintStyle: TextStyle(
-              fontSize: dense ? 13 : 14,
-              fontWeight: isDesktopPlatform ? FontWeight.w400 : null,
-              color: tone.mut,
-            ),
+            hint: dense ? FieldHint(hint) : null,
+            hintText: dense ? null : hint,
+            hintStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: tone.mut),
             constraints: BoxConstraints(minHeight: height, maxHeight: height),
             contentPadding: EdgeInsets.symmetric(vertical: dense ? 7 : 12),
-            prefixIcon: Icon(CsIcons.search, size: dense ? 16 : 20, color: tone.mut),
-            prefixIconConstraints: BoxConstraints(minWidth: dense ? 34 : 44, minHeight: height),
+            // 图标从 10 起，到字 8（输入框自己在图标后面空 4）
+            prefixIcon: Padding(
+              padding: dense
+                  ? const EdgeInsetsDirectional.only(start: DesktopLook.textIndent, end: 4)
+                  : EdgeInsets.zero,
+              child: Icon(CsIcons.search, size: dense ? 16 : 20, color: tone.mut),
+            ),
+            prefixIconConstraints: BoxConstraints(minWidth: dense ? 0 : 44, minHeight: height),
             suffixIcon: value.text.isEmpty
                 ? null
                 : IconButton(

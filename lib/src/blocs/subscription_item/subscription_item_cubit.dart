@@ -1,13 +1,21 @@
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/fetch_subscription.dart';
+import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:clash_sing_app/src/utils/network_error_util.dart';
+import 'package:clash_sing_app/src/utils/node_name.dart';
+import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/utils/singbox_gen.dart';
+import 'package:clash_sing_app/src/utils/selected_outbounds.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
+import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:equatable/equatable.dart';
@@ -30,7 +38,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     : fetcher = fetcher ?? _defaultFetcher,
       super(const SubscriptionItemsState());
 
-  /// 实际抓取入口；默认实现与直接调用 [ProfileService.fetchAndParse] 等价。
+  /// 实际抓取入口；默认实现与直接调用 [fetchSubscription] 等价。
   /// 后台更新在外面包一层，让下载可以中途停下。
   ProfileFetcher fetcher;
 
@@ -41,10 +49,11 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   ) {
     return withDownloadPolicy(
       profile: profile,
-      download: () => ProfileService().fetchAndParse(
+      download: () async => fetchSubscription(
         link: Uri.parse(profile.url),
         name: profile.name,
         userAgent: resolveUserAgent(profile),
+        selected: await selectedOutboundsFor(profile.id),
       ),
     );
   }
@@ -56,7 +65,8 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 选中订阅的新内容马上要写进数据库时调用。后台更新用它记下「内核还没有用上」。
   void Function()? beforeSelectedChange;
 
-  final Set<int> _loading = {};
+  /// 正在读的条目：每个订阅正在进行的那一次读取。
+  final Map<int, Future<void>> _loading = {};
 
   /// 添加订阅时跳过的节点，条目还没加载时先放在这里，加载完记到条目上。
   final Map<int, List<SkippedOutbound>> _pendingSkipped = {};
@@ -78,16 +88,21 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
     }
   }
 
-  /// 首次需要时加载；已加载或加载中的 profileId 直接跳过。
+  /// 首次需要时加载，返回时条目已经读好（或读失败）：已经读过的直接返回，不重读；正在读的等那一次读完，
+  /// 不读第二遍。
   Future<void> ensureLoaded(int profileId) async {
-    if (state.entryOf(profileId) != null || _loading.contains(profileId)) {
-      return;
-    }
-    await _load(profileId);
+    // 先看是不是正在读：这时条目已经在，但还是加载中的
+    final loading = _loading[profileId];
+    if (loading != null) return loading;
+    if (state.entryOf(profileId) != null) return;
+    // 登记和移除放在一处：读取可能在第一个 await 以前就结束，在 _load 里移除会早于登记
+    await (_loading[profileId] = _load(profileId).whenComplete(() {
+      // 不返回 remove 的结果：它就是这个 future，返回了会自己等自己
+      _loading.remove(profileId);
+    }));
   }
 
   Future<void> _load(int profileId) async {
-    _loading.add(profileId);
     _put(
       profileId,
       SubscriptionItemEntry(
@@ -122,7 +137,6 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
         ),
       );
     } finally {
-      _loading.remove(profileId);
       _pendingSkipped.remove(profileId);
     }
   }
@@ -131,7 +145,7 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
   /// 这里收不到通知。先由调用方刷新 [ProfileRepository]。正在加载、正在更新的条目不动。
   /// 后台那一次跳过了哪些节点这里不知道，重读出来的条目上不留上一次的。
   Future<void> reloadChanged() async {
-    bool busy(int id) => _loading.contains(id) || _syncing.containsKey(id);
+    bool busy(int id) => _loading.containsKey(id) || _syncing.containsKey(id);
     for (final id in state.items.keys.toList()) {
       final latest = sl<ProfileRepository>().getProfile(id);
       if (latest == null || busy(id) || latest == state.entryOf(id)?.profile) continue;
@@ -370,11 +384,12 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
           profile: updatedProfile,
           singBox: result.singBox,
           syncStatus: SyncStatus.success,
-          skipped: result.skippedOutbounds,
+          skipped: MergeSingboxConfig.skippedNodes(result),
         ),
       );
       final profileCubit = sl<ProfileCubit>();
       if (configChanged && updatedProfile.id == profileCubit.state.profileId) {
+        _tellIfSelectedNodeGone(profileId, before: entry?.singBox, after: result.singBox);
         // fire-and-forget：select 内的落库/配置合并失败不能冒泡到全局
         // PlatformDispatcher.onError（否则会额外弹「Unhandled ...」SnackBar），
         // 也不影响本次同步结果——仅记日志。
@@ -422,12 +437,41 @@ class SubscriptionItemCubit extends Cubit<SubscriptionItemsState> {
       if (!silent && toast && !_quietRun.contains(profileId)) {
         // 提示条用下载错误自己的那句话（连接超时、接收超时、HTTP 状态码各不相同），
         // TV、桌面、手机都一样。条目里留的那一行才用类别
-        SnackBarUtil.showError(
-          e is DioException ? translateSubscriptionError(e) : e.toString(),
-        );
+        SnackBarUtil.showError(_failureToast(e));
       }
       return false;
     }
+  }
+
+  /// 正在用的节点原来在，更新后的内容里没有了：说一句。换成哪个由写配置的那一步定，这里不改选择。
+  static void _tellIfSelectedNodeGone(int profileId, {required SingBox? before, required SingBox after}) {
+    final context = SnackBarUtil.messengerContext;
+    final selected = SettingsStorage().everSelectedOutboundsFor(profileId);
+    if (before == null || context == null || selected == null) return;
+    List<String>? membersOf(SingBox config, String group) =>
+        config.outbounds.whereType<SelectorOutbound>().firstWhereOrNull((s) => s.tag == group)?.outbounds;
+    // 从主页显示的那个组一层一层往里看，直到选着的不是手动选择组
+    final seen = <String>{};
+    String? group = before.groups.isEmpty ? null : before.defaultGroup;
+    while (group != null && seen.add(group)) {
+      final node = selected[group];
+      if (node == null || membersOf(before, group)?.contains(node) != true) return;
+      if (membersOf(after, group)?.contains(node) != true) {
+        SnackBarUtil.show(S.of(context).selectedNodeGone(shortName(displayNodeName(node))));
+        return;
+      }
+      group = node;
+    }
+  }
+
+  static String _failureToast(Object error) {
+    if (error is DioException) return translateSubscriptionError(error);
+    final failure = classifySyncFailure(error);
+    final context = SnackBarUtil.messengerContext;
+    if (failure != SyncFailure.other && context != null) {
+      return syncFailedText(S.of(context), failure, nodes: rejectedNodesOf(error));
+    }
+    return error.toString();
   }
 
   /// 删除订阅后清理缓存（避免已删除 profile 的条目残留）。

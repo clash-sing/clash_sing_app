@@ -3,10 +3,14 @@ import FlutterMacOS
 import ServiceManagement
 
 @main
-class AppDelegate: FlutterAppDelegate {
+class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   private static let desktopChannelName = "com.clashsing.desktop"
 
   private var mainWindowCloseObserver: NSObjectProtocol?
+  private var scrollerStyleObserver: NSObjectProtocol?
+  private lazy var menuTitles = NSApp.mainMenu.map(MainMenuTitles.init)
+  /// 菜单里应用自己的命令，现在哪些能点（名字见 Dart 的 `DesktopCommand`）。
+  private var menuCommands: Set<String> = []
   private var desktopChannel: FlutterMethodChannel?
   private var launchedAsLoginItem = false
   private var readyToTerminate = false
@@ -15,6 +19,8 @@ class AppDelegate: FlutterAppDelegate {
 
   override func applicationWillFinishLaunching(_ notification: Notification) {
     detectLoginItemLaunch()
+    // 趁系统还没往菜单里加自己的项，先记下每一项的原文
+    _ = menuTitles
     super.applicationWillFinishLaunching(notification)
   }
 
@@ -103,6 +109,39 @@ class AppDelegate: FlutterAppDelegate {
     desktopChannel?.invokeMethod("onOpenSettings", arguments: nil)
   }
 
+  /// 响应顶部菜单栏「文件 → 添加订阅…」。
+  @IBAction func addSubscription(_ sender: Any?) {
+    revealMainWindow()
+    desktopChannel?.invokeMethod("onAddSubscription", arguments: nil)
+  }
+
+  /// 菜单里应用自己的命令（换页、连接、搜索、测延迟）：叫什么写在菜单项的 identifier 里，由 Dart 层执行。
+  @IBAction func runCommand(_ sender: NSMenuItem) {
+    // 界面已经决定不响应的按键（例如在输入框里按 ⌘↩）：不从菜单再执行一次。
+    // 窗口收起、最小化时按键不经过界面，直接到这里，照常执行
+    if (mainFlutterWindow as? MainFlutterWindow)?.isReturningKey == true { return }
+    // 一直按着时只算第一下。用鼠标点菜单时不是按键事件，读 isARepeat 会抛异常：先看类型
+    if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
+    guard let command = sender.identifier?.rawValue else { return }
+    revealMainWindow()
+    desktopChannel?.invokeMethod("onMenuCommand", arguments: command)
+  }
+
+  /// 「编辑」菜单里的一项，由 Dart 层作用在正在编辑的输入框上（见 ClashSingApplication）。
+  func runEditCommand(_ command: String) {
+    desktopChannel?.invokeMethod("onEditMenu", arguments: command)
+  }
+
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    guard menuItem.action == #selector(runCommand(_:)) else { return true }
+    return menuItem.identifier.map { menuCommands.contains($0.rawValue) } ?? false
+  }
+
+  /// 响应顶部菜单栏「帮助 → Clash Sing 帮助」：用浏览器打开官网，窗口不动。
+  @IBAction func openHelp(_ sender: Any?) {
+    desktopChannel?.invokeMethod("onOpenHelp", arguments: nil)
+  }
+
   private func revealMainWindow() {
     guard let window = mainFlutterWindow else { return }
     if window.isMiniaturized {
@@ -147,6 +186,17 @@ class AppDelegate: FlutterAppDelegate {
       self.handleDesktopMethodCall(call, result: result)
     }
     desktopChannel = channel
+    // 「自动」时插拔鼠标也会变
+    scrollerStyleObserver = NotificationCenter.default.addObserver(
+      forName: NSScroller.preferredScrollerStyleDidChangeNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      self?.desktopChannel?.invokeMethod(
+        "onScrollbarsAlwaysShown",
+        arguments: NSScroller.preferredScrollerStyle == .legacy
+      )
+    }
   }
 
   private func handleDesktopMethodCall(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -162,6 +212,21 @@ class AppDelegate: FlutterAppDelegate {
       ])
     case "showWindow":
       revealMainWindow()
+      result(nil)
+    case "getReduceMotion":
+      result(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    case "getScrollbarsAlwaysShown":
+      result(NSScroller.preferredScrollerStyle == .legacy)
+    case "setTitleBarDark":
+      (mainFlutterWindow as? MainFlutterWindow)?.setTitleBarDark(call.arguments as? Bool == true)
+      result(nil)
+    case "setMenuTitles":
+      if let titles = call.arguments as? [String: String] {
+        menuTitles?.apply(titles)
+      }
+      result(nil)
+    case "setMenuCommands":
+      menuCommands = Set(call.arguments as? [String] ?? [])
       result(nil)
     case "getAutoStartEnabled":
       result(SMAppService.mainApp.status == .enabled)

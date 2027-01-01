@@ -64,7 +64,7 @@ void main() {
       ),
       textScale: 2,
     );
-    expect(tester.getSize(find.byKey(body)).height, closeTo(32 * 1.6, 0.01));
+    expect(tester.getSize(find.byKey(body)).height, (32 * 1.6).roundToDouble());
     expect(tester.takeException(), isNull);
   });
 

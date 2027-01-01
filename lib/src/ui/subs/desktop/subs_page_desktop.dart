@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
@@ -9,6 +8,7 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/bottom_fade.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
@@ -23,14 +23,43 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 鼠标操作的平台上的订阅页：一张表，名称、剩余流量、到期、上次更新各一列，几个订阅可以直接比。
-class SubsPageDesktop extends StatelessWidget {
+class SubsPageDesktop extends StatefulWidget {
   const SubsPageDesktop({super.key});
 
-  /// 表格最宽多少：窗口变宽时多出来的给名称那一列；再宽的留在右边，一行太宽，名字和后面几列对不上。
-  static const double maxWidth = DesktopLook.wideTableMaxWidth;
+  @override
+  State<SubsPageDesktop> createState() => _SubsPageDesktopState();
+}
+
+class _SubsPageDesktopState extends State<SubsPageDesktop> {
+  /// 每一行的焦点，按订阅的编号。
+  final Map<int, FocusNode> _nodes = {};
+
+  @override
+  void dispose() {
+    for (final node in _nodes.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  FocusNode _nodeOf(int id) => _nodes.putIfAbsent(id, FocusNode.new);
+
+  /// 删掉 [id]。键盘焦点在这一行上时，删完给同一个位置的那一行，后面没有了就给上一行。
+  /// 用鼠标点的行没有焦点，不动。
+  Future<void> _delete(int id) async {
+    final subs = context.read<SubsCubit>();
+    final ids = subs.state.profileIds;
+    final node = _nodeOf(id);
+    // 确认的那一层刚关，焦点还没回来：看这一页记着的是哪一行
+    final focused = node.enclosingScope?.focusedChild == node;
+    final at = ids.indexOf(id);
+    final next = ids.elementAtOrNull(at + 1) ?? (at > 0 ? ids[at - 1] : null);
+    await subs.delete(id);
+    if (mounted && focused && next != null) _nodeOf(next).requestFocus();
+  }
 
   /// 内容到窗口边（或侧栏）的距离。
-  static const double _edge = 14;
+  static const double _edge = DesktopLook.blockEdge;
 
   @override
   Widget build(BuildContext context) {
@@ -43,19 +72,18 @@ class SubsPageDesktop extends StatelessWidget {
         bottom: false,
         child: LayoutBuilder(
           builder: (context, box) {
-            final extraEnd = math.max(0.0, box.maxWidth - maxWidth - _edge * 2);
-            final width = box.maxWidth - _edge * 2 - extraEnd;
+            final width = box.maxWidth - _edge * 2;
             final columns = SubscriptionColumns.of(context, width);
-            final inset = EdgeInsetsDirectional.only(start: _edge, end: _edge + extraEnd);
+            const inset = EdgeInsets.symmetric(horizontal: _edge);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
                   // 标题和表头之间：和规则页的层间距一样
-                  padding: EdgeInsetsDirectional.fromSTEB(
+                  padding: const EdgeInsets.fromLTRB(
                     _edge - PageTitle.edgeInset,
                     12,
-                    _edge - PageTitle.edgeInset + extraEnd,
+                    _edge - PageTitle.edgeInset,
                     DesktopLook.layerGap,
                   ),
                   child: PageTitle(
@@ -91,22 +119,26 @@ class SubsPageDesktop extends StatelessWidget {
                     // 换当前订阅时选中的底色从旧的一行滑到新的一行
                     child: SelectionSlide(
                       selectedId: currentId,
-                      child: ListView.separated(
-                        key: const PageStorageKey('subs-list'),
-                        padding: inset.add(const EdgeInsets.only(bottom: 16)),
-                        itemCount: ids.length,
-                        separatorBuilder: (_, _) => SizedBox(height: PointerDensity.gap),
-                        itemBuilder: (context, i) => SubscriptionTableRow(
-                          key: ValueKey('subscription-row-${ids[i]}'),
-                          profileId: ids[i],
-                          columns: columns,
-                          onTap: (name) => requestSwitchSubscription(
-                            context,
-                            id: ids[i],
-                            currentId: currentId,
-                            name: name,
-                            proxyState: context.read<VpnBloc>().state.proxyState,
-                            select: context.read<SubsCubit>().select,
+                      child: BottomFade.onMac(
+                        child: ListView.separated(
+                          key: const PageStorageKey('subs-list'),
+                          padding: inset.add(const EdgeInsets.only(bottom: 16)),
+                          itemCount: ids.length,
+                          separatorBuilder: (_, _) => SizedBox(height: PointerDensity.gap),
+                          itemBuilder: (context, i) => SubscriptionTableRow(
+                            key: ValueKey('subscription-row-${ids[i]}'),
+                            profileId: ids[i],
+                            columns: columns,
+                            focusNode: _nodeOf(ids[i]),
+                            onDelete: () => _delete(ids[i]),
+                            onTap: (name) => requestSwitchSubscription(
+                              context,
+                              id: ids[i],
+                              currentId: currentId,
+                              name: name,
+                              proxyState: context.read<VpnBloc>().state.proxyState,
+                              select: context.read<SubsCubit>().select,
+                            ),
                           ),
                         ),
                       ),
@@ -121,7 +153,7 @@ class SubsPageDesktop extends StatelessWidget {
     );
   }
 
-  /// 「全部更新」和「添加订阅」。窄得放不下字时是两颗圆形的图标按钮。
+  /// 「更新全部」和「添加订阅」。窄得放不下字时是两颗圆形的图标按钮。
   List<Widget> _actions(BuildContext context, S l10n, {required bool labelled}) {
     final tone = AppTone.of(context);
     void updateAll() => syncAllFromSubscriptionsPage(context, context.read<SubsCubit>(), l10n);

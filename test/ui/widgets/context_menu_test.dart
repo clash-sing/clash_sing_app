@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/common/rule_definition.dart';
@@ -148,7 +149,7 @@ void main() {
     expect(contextMenuSemanticsActions(const []), isNull);
   });
 
-  group('导航器上面还有一条（Windows 自己画的标题栏，32 高）：菜单仍出在鼠标或这一块的位置', () {
+  group('导航器上面还有一条（Windows 和 macOS 的窗口顶条，32 高）：菜单仍出在鼠标或这一块的位置', () {
     Widget barApp() => MaterialApp(
       theme: lightTheme,
       locale: const Locale('zh'),
@@ -195,6 +196,40 @@ void main() {
       expect(menuTopLeft(tester).dy - at.dy, inInclusiveRange(0, 12));
     });
   });
+
+  testWidgets('比窗口还高的菜单：一打开，打勾的那一项就看得见；没有打勾的从头列起', (tester) async {
+    var checked = 50;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showMenuBelow(context, [
+                for (var i = 0; i < 60; i++) ContextMenuItem(label: '示例组$i', checked: i == checked, onSelected: () {}),
+              ]),
+              child: const Text('target'),
+            ),
+          ),
+        ),
+      ),
+    );
+    final screen = tester.getRect(find.byType(Scaffold));
+    bool shown(int i) {
+      final item = tester.getRect(find.text('示例组$i'));
+      return screen.contains(item.topLeft) && screen.contains(item.bottomRight);
+    }
+
+    for (final (at, first) in [(50, false), (59, false), (1, true), (-1, true)]) {
+      checked = at;
+      await tester.tap(find.text('target'));
+      await tester.pumpAndSettle();
+      expect(shown(math.max(at, 0)), isTrue, reason: '打勾的是第 $at 项');
+      expect(shown(0), first, reason: '打勾的是第 $at 项');
+      await tester.tapAt(const Offset(790, 5));
+      await tester.pumpAndSettle();
+    }
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.android}));
 
   testWidgets('没有菜单项（内容被遮蔽、还没取到）：右键什么都不出', (tester) async {
     await tester.pumpWidget(app(withItems: false));
@@ -319,17 +354,16 @@ void main() {
       expectFull(tester, item.$2);
     }, variant: windows);
 
-    testWidgets('说明是常规字重：和旁边的名字分得开', (tester) async {
+    testWidgets('说明小一号、颜色淡：和旁边的名字分得开', (tester) async {
       final (label, note) = (await open(tester, width: 856)).first;
-      FontWeight? weight(String text) => tester
+      TextStyle style(String text) => tester
           .renderObject<RenderParagraph>(
             find.descendant(of: find.byType(PopupMenuItem<int>), matching: find.text(text)).first,
           )
           .text
-          .style!
-          .fontWeight;
-      expect(weight(note), FontWeight.w400);
-      expect(weight(label)!.value, greaterThan(400));
+          .style!;
+      expect(style(note).fontSize, lessThan(style(label).fontSize!));
+      expect(style(note).color, isNot(style(label).color));
     }, variant: windows);
 
     testWidgets('字号 1.5 倍：菜单跟着变宽，名字看得全', (tester) async {
@@ -352,5 +386,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byType(PopupMenuItem<int>)).width, 280);
     });
+  });
+
+  testWidgets('菜单开着时那一项换了位置、被重建：关上时照样通知', (tester) async {
+    final seen = <bool>[];
+    Widget page(Key key) => MaterialApp(
+      theme: lightTheme,
+      home: Scaffold(
+        body: Center(
+          child: ContextMenuRegion(
+            key: key,
+            items: [ContextMenuItem(label: '复制名称', onSelected: () {})],
+            onOpenChanged: seen.add,
+            child: const Text('target'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(page(const ValueKey(1)));
+    await tester.tap(find.text('target'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(page(const ValueKey(2)));
+    expect(seen, [true]);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(seen, [true, false]);
   });
 }

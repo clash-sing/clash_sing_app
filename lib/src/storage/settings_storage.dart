@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
@@ -111,6 +113,58 @@ class SettingsStorage {
     storage.setString(_Keys.lastMode, mode);
   }
 
+  /// 上次连着时，各个手动选择的代理组选着的节点（代理组 → 节点）。更新订阅时要用，见 `fetchSubscription`；
+  /// 没有连接时读不到内核里的，用这一份。只给最后记的那个订阅的，问别的订阅时为空：内核里的不是它的。
+  /// [releaseSelectedOutbounds] 以后、下一次记下之前，问哪个订阅都为空。
+  Map<String, String> selectedOutboundsFor(int profileId) =>
+      (_selectedOutbounds?.profile == profileId ? everSelectedOutboundsFor(profileId) : null) ?? const {};
+
+  /// 同上，不是最后记的那个订阅也给：换回来时要接着用原来选着的。没有记过时为 null。
+  Map<String, String>? everSelectedOutboundsFor(int profileId) => _selectedOutbounds?.selected[profileId];
+
+  void rememberSelectedOutbounds(int profileId, Map<String, String> selected) =>
+      _saveSelectedOutbounds(profileId, {...?_selectedOutbounds?.selected, profileId: selected});
+
+  /// 更新订阅时不再看选着的节点，各个订阅的记录留着。
+  void releaseSelectedOutbounds() => _saveSelectedOutbounds(0, _selectedOutbounds?.selected ?? const {});
+
+  /// 删掉订阅时调用。
+  void forgetSelectedOutbounds(int profileId) {
+    if (_selectedOutbounds case (:final profile, :final selected)) {
+      _saveSelectedOutbounds(profile, {...selected}..remove(profileId));
+    }
+  }
+
+  /// [profile] 是最后记的那个订阅，0 是没有。
+  ({int profile, Map<int, Map<String, String>> selected})? get _selectedOutbounds {
+    final saved = storage.getString(_Keys.selectedOutbounds);
+    if (saved == null) return null;
+    final json = jsonDecode(saved) as Map<String, dynamic>;
+    return (
+      profile: json['profile'] as int,
+      selected: {
+        for (final MapEntry(:key, :value) in (json['selected'] as Map<String, dynamic>).entries)
+          int.parse(key): (value as Map).cast<String, String>(),
+      },
+    );
+  }
+
+  void _saveSelectedOutbounds(int profile, Map<int, Map<String, String>> selected) {
+    final json = jsonEncode({
+      'profile': profile,
+      'selected': {for (final MapEntry(:key, :value) in selected.entries) '$key': value},
+    });
+    if (json != storage.getString(_Keys.selectedOutbounds)) storage.setString(_Keys.selectedOutbounds, json);
+  }
+
+  /// 从旧版本升级时已有的订阅：接着共用内核原来那一份缓存，后加的各有各的（见 `MergeSingboxConfig`）。
+  /// 没有记过时为 null。
+  Set<int>? get sharedCacheProfiles => switch (storage.getString(_Keys.sharedCacheProfiles)) {
+    final String saved => (jsonDecode(saved) as List).cast<int>().toSet(),
+    null => null,
+  };
+  set sharedCacheProfiles(Set<int> ids) => storage.setString(_Keys.sharedCacheProfiles, jsonEncode([...ids]));
+
   /// 0 是多列（手机上是双列），1 是单列。没设过时：手机和平板默认多列；鼠标操作的平台默认单列
   /// （一行里有名字、类型、延迟，是桌面上列表的样子）。
   int get proxiesViewMode => storage.getInt(_Keys.proxiesViewMode, defaultValue: isDesktopPlatform ? 1 : 0);
@@ -182,8 +236,8 @@ class SettingsStorage {
   String? get lastAutoUpdateCheckDay => storage.getString(_Keys.lastAutoUpdateCheckDay);
   set lastAutoUpdateCheckDay(String day) => storage.setString(_Keys.lastAutoUpdateCheckDay, day);
 
-  /// 安卓：后台更新写进了新的订阅内容，内核还没有用上。内核用上以后清掉；进程中途被系统结束时
-  /// 留着，由下一次后台更新或打开 App 时补做（见 background_subscription_update.dart）。
+  /// 安卓：后台更新写进了新的订阅内容，内核还没有用上。打开 App 时让内核用上，再清掉
+  /// （见 background_subscription_update.dart）。
   bool get backgroundUpdateUnapplied => storage.getBool(_Keys.backgroundUpdateUnapplied);
   set backgroundUpdateUnapplied(bool value) => storage.setBool(_Keys.backgroundUpdateUnapplied, value);
 
@@ -229,6 +283,8 @@ class _Keys {
   static const String lastNode = 'last_node';
   static const String lastGroup = 'last_group';
   static const String lastMode = 'last_mode';
+  static const String selectedOutbounds = 'selected_outbounds_by_profile';
+  static const String sharedCacheProfiles = 'shared_cache_profiles';
   static const String windowBounds = 'window_bounds';
   static const String windowMaximized = 'window_maximized';
   // static const String appVersion = 'app_version';

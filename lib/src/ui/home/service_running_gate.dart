@@ -5,6 +5,7 @@ import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/ui/home/service_install_dialog.dart';
+import 'package:clash_sing_app/src/ui/widgets/admin_prompt_waiting.dart';
 import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -89,7 +90,7 @@ Future<void> ensureServiceRunning({bool Function()? isWindows, Future<void> Func
 }
 
 /// 服务恢复启动对话框：确认态（启动服务 / 取消）→ 点「启动服务」后
-/// **保持打开**切换等待态（按钮消失、文案换为启动中，UAC 与服务启动轮询
+/// **保持打开**切换等待态（按钮消失，标题换为正在启动，说明换为点「是」后稍等，UAC 与服务启动轮询
 /// 窗口期内给用户明确反馈）→ 启动完成（成败都）自动关闭。
 class _ServiceRestoreDialog extends StatefulWidget {
   const _ServiceRestoreDialog({required this.onStart});
@@ -122,24 +123,9 @@ class _ServiceRestoreDialogState extends State<_ServiceRestoreDialog> {
     return DesktopPanel(
       name: 'service',
       maxWidth: 400,
-      title: s.serviceRestoreDialogTitle,
+      title: _starting ? s.serviceRestoreStarting : s.serviceRestoreDialogTitle,
       message: _starting ? null : s.serviceRestoreDialogMessage,
-      content: _starting
-          // 按钮收起、换成这一行：读屏要播报，不然不知道状态变了
-          ? Semantics(
-              liveRegion: true,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 4),
-                child: Row(
-                  children: [
-                    const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                    const SizedBox(width: 12),
-                    Flexible(child: Text(s.serviceRestoreStarting, style: const TextStyle(fontSize: 13, height: 1.5))),
-                  ],
-                ),
-              ),
-            )
-          : null,
+      content: _starting ? AdminPromptWaiting(s.adminPromptWaiting, title: s.serviceRestoreStarting) : null,
       actions: [
         if (!_starting) ...[
           DesktopPanelButton(

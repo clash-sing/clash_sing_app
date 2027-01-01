@@ -1,9 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:logger/logger.dart';
 
 abstract final class AppLogger {
   static final Logger _logger = Logger(
     printer: PrettyPrinter(dateTimeFormat: DateTimeFormat.onlyTimeAndSinceStart),
   );
+
+  /// 正式包里让 [debugPrint] 不写系统日志：它在正式包里照样输出，插件用它打印导入、连接的过程，
+  /// 里面可能有订阅地址、节点地址和密码。每个入口（界面、后台更新）一开始就调一次。
+  static void muteDebugPrint({bool release = kReleaseMode}) {
+    if (release) debugPrint = (message, {wrapWidth}) {};
+  }
 
   static void d(Object? message, {String? tag}) {
     _logger.d(tag != null ? '[$tag] ${_getMessageString(message)}' : _getMessageString(message));

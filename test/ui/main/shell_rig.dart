@@ -1,7 +1,9 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
+import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
-import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc_provider.dart';
+import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/main/main_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -29,9 +31,17 @@ class ShellRig {
   }
 
   /// [builder] 是 `MaterialApp.builder`：要看窗口最外层的东西时给（见 main.dart）。
-  Future<void> pump(WidgetTester tester, {required double width, TransitionBuilder? builder}) async {
+  /// [proxies]：连着时侧栏写当前节点，要给它。[theme] 不给就是浅色、没连上的那一份。
+  Future<void> pump(
+    WidgetTester tester, {
+    required double width,
+    double height = 700,
+    TransitionBuilder? builder,
+    HomeProxiesCubit? proxies,
+    ThemeData? theme,
+  }) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = Size(width, 700);
+    tester.view.physicalSize = Size(width, height);
     addTearDown(tester.view.reset);
     final router = GoRouter(
       navigatorKey: navigatorKey,
@@ -54,17 +64,24 @@ class ShellRig {
               ),
           ],
         ),
+        GoRoute(
+          path: AppRouter.editSub,
+          builder: (c, s) => Scaffold(
+            body: Text(int.tryParse(s.pathParameters['id'] ?? '') == null ? '添加订阅的页' : '编辑订阅的页'),
+          ),
+        ),
       ],
     );
     addTearDown(router.dispose);
     await tester.pumpWidget(
       MultiBlocProvider(
         providers: [
-          BlocProvider<VpnBloc>.value(value: vpn),
+          VpnBlocProvider.value(value: vpn),
           BlocProvider<ProfileCubit>.value(value: profile),
+          if (proxies != null) BlocProvider<HomeProxiesCubit>.value(value: proxies),
         ],
         child: MaterialApp.router(
-          theme: lightTheme,
+          theme: theme ?? lightTheme,
           scaffoldMessengerKey: scaffoldMessengerKey,
           routerConfig: router,
           builder: builder,

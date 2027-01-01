@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_page_mobile.dart' show desktopHomeShowsFailure;
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -34,11 +35,12 @@ void main() {
     return rig;
   }
 
-  testWidgets('「看日志」和「重试」并排，点了去日志；窗口最窄时也在', (tester) async {
+  testWidgets('「看日志」和「重试」并排，一样大，点了去日志；窗口最窄时也在', (tester) async {
     var opened = 0;
     for (final size in const [Size(638, 660), Size(448, 560)]) {
       await open(tester, size: size, onLogs: () => opened++);
       expect(tester.getCenter(find.byKey(logs)).dy, tester.getCenter(find.byKey(retry)).dy);
+      expect(tester.getSize(find.byKey(logs)), tester.getSize(find.byKey(retry)));
       expect(tester.getRect(find.byKey(logs)).left, greaterThan(tester.getRect(find.byKey(retry)).right));
       await tester.tap(find.byKey(logs));
       await tester.pump();
@@ -78,7 +80,7 @@ void main() {
     expect(copied, 'start service: node-a: invalid uuid');
   }, variant: TargetPlatformVariant.desktop());
 
-  testWidgets('右键：菜单和应用里别的右键菜单是一个样子，「复制」复制整条原因，不用先选中', (tester) async {
+  testWidgets('右键：菜单和应用里别的右键菜单是一个样子，「复制」（Mac 上写「拷贝」）复制整条原因，不用先选中', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
@@ -92,7 +94,8 @@ void main() {
     final menu = find.byKey(const ValueKey('text-menu'));
     expect(menu, findsOneWidget);
     expect(tester.widget<Material>(menu).shape, Theme.of(tester.element(menu)).popupMenuTheme.shape);
-    await tester.tap(find.descendant(of: menu, matching: find.text('复制')));
+    final copy = defaultTargetPlatform == TargetPlatform.macOS ? '拷贝' : '复制';
+    await tester.tap(find.descendant(of: menu, matching: find.text(copy)));
     await tester.pumpAndSettle();
     expect(copied, 'start service: node-a: invalid uuid');
     expect(menu, findsNothing);
@@ -109,4 +112,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('desktop-status-logs')), findsOneWidget);
   }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('主页露在外面时记着「原因看得见」：切到别的页、主页拆掉、还没有订阅时不算', (tester) async {
+    final rig = await open(tester);
+    await tester.pumpWidget(TickerMode(enabled: true, child: rig.page()));
+    await tester.pump();
+    await tester.pumpWidget(TickerMode(enabled: true, child: rig.page()));
+    expect(desktopHomeShowsFailure.value, isTrue);
+    // 别的页在前面时，主页所在的那一支动画停掉（和主框架的做法一样）
+    await tester.pumpWidget(TickerMode(enabled: false, child: rig.page()));
+    await tester.pump();
+    expect(desktopHomeShowsFailure.value, isFalse);
+    await tester.pumpWidget(TickerMode(enabled: true, child: rig.page()));
+    await tester.pump();
+    expect(desktopHomeShowsFailure.value, isTrue);
+    await tester.pumpWidget(const SizedBox());
+    expect(desktopHomeShowsFailure.value, isFalse);
+
+    final empty = DesktopHomeRig(profileId: 0);
+    addTearDown(empty.dispose);
+    await tester.pumpWidget(empty.page());
+    await tester.pumpAndSettle();
+    expect(desktopHomeShowsFailure.value, isFalse);
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('触控的平台上不算：那里的原因写在别处', (tester) async {
+    await open(tester);
+    expect(desktopHomeShowsFailure.value, isFalse);
+  });
 }

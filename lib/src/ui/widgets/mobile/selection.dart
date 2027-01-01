@@ -33,12 +33,19 @@ class SlideGrid extends StatefulWidget {
     this.slabColor,
     this.slabLine,
     this.slabInk,
+    this.slabShader,
+    this.slabRepaint,
   });
 
   /// 选中那一块的底、细边、上面的字：不给就是深蓝、没有边、反白。画在窗口外框上时给。
   final Color? slabColor;
   final Color? slabLine;
   final Color? slabInk;
+
+  /// 选中那一块的底（line 是细边）此刻不是一种颜色时用的渐变，坐标是整组自己的；返回 null 就用
+  /// [slabColor]、[slabLine]。[slabRepaint] 通知时重画。
+  final Shader? Function(RenderBox grid, {required bool line})? slabShader;
+  final Listenable? slabRepaint;
 
   /// 块与块之间的空隙。
   final double gap;
@@ -94,6 +101,9 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
   /// 鼠标停在第几块上（只在 [SlideGrid.flat] 时记）。
   int _hover = -1;
 
+  /// 停留的底色还看得见的那几块：鼠标停着的，加上刚离开、还没褪完的。
+  final _lit = <int>{};
+
   bool _valid(int i) => i >= 0 && i < widget.count;
 
   @override
@@ -121,15 +131,12 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
   /// 没选中的只有字，深蓝在字之间滑动。
   bool get _flat => widget.flat || isDesktopPlatform;
 
-  Widget _hoverable(int i, Widget child) => !_flat
-      ? child
-      : MouseRegion(
-          onEnter: (_) => setState(() => _hover = i),
-          onExit: (_) {
-            if (_hover == i) setState(() => _hover = -1);
-          },
-          child: child,
-        );
+  void _setHover(int i) => setState(() {
+    // 系统关了动画：离开的那一块没有褪色的过程，当场撤掉
+    if (MediaQuery.disableAnimationsOf(context)) _lit.clear();
+    _hover = i;
+    if (i >= 0) _lit.add(i);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -200,19 +207,27 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
           child: Stack(
             children: [
               for (var i = first; i < end; i++)
-                // 平的一组：只有鼠标停着的那一块画底色
-                if (!_flat || i == _hover)
-                Positioned.fromRect(
-                  key: ValueKey('slide-grid-card-$i'),
-                  rect: rectOf(i),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      // 平的一组里这是鼠标停着的底：用内容面上分得开的那一种
-                      color: _flat ? DesktopLook.fill(tone) : tone.card,
+                if (!_flat)
+                  Positioned.fromRect(
+                    key: ValueKey('slide-grid-card-$i'),
+                    rect: rectOf(i),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: tone.card, borderRadius: radiusOf(i)),
+                    ),
+                  )
+                // 平的一组：只有鼠标停着的（和刚离开的）那一块画底色
+                else if (_lit.contains(i))
+                  Positioned.fromRect(
+                    key: ValueKey('slide-grid-card-$i'),
+                    rect: rectOf(i),
+                    child: _HoverFill(
+                      on: i == _hover,
+                      // 用内容面上分得开的那一种
+                      color: DesktopLook.fill(tone),
                       borderRadius: radiusOf(i),
+                      onGone: () => setState(() => _lit.remove(i)),
                     ),
                   ),
-                ),
               // 深蓝是画出来的，跟着动画重画，不重建也不重新排版。这一组在 LayoutBuilder 里面：
               // 里面只要有东西逐帧重建，LayoutBuilder 就要重新排版，一路传到外面的一列，
               // 外面跟着重画——下面设的重画范围就白设了
@@ -222,7 +237,17 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
                   key: const ValueKey('slide-grid-slab-layer'),
                   child: CustomPaint(
                     key: const ValueKey('slide-grid-slab'),
-                    painter: SlideSlabPainter(_t, slab, widget.slabColor ?? tone.sel, widget.slabLine),
+                    painter: SlideSlabPainter(
+                      _t,
+                      slab,
+                      widget.slabColor ?? tone.sel,
+                      line: widget.slabLine,
+                      repaint: widget.slabRepaint,
+                      shader: switch (widget.slabShader) {
+                        null => null,
+                        final of => ({required line}) => of(this.context.findRenderObject()! as RenderBox, line: line),
+                      },
+                    ),
                   ),
                 ),
               // 能点的那一层。滑动期间全部是没选中的样子（选中的样子在上面那一层里）
@@ -231,19 +256,32 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
                   // 按序号挂着：滚动时换了要建的行，留下来的块还是原来那一个（焦点、按下的状态不丢）
                   key: ValueKey('slide-grid-item-$i'),
                   rect: rectOf(i),
-                  child: _hoverable(
-                    i,
-                    Pressable(
-                      focusRadius: radiusOf(i),
-                      // 选中的底不是深蓝（画在窗口外框上）时，焦点框用选中块上的字色：反白在浅底上看不见
-                      focusColor: i == selected ? widget.slabInk : null,
-                      onTap: () => widget.onSelect(i),
-                      selected: i == selected,
-                      semanticLabel: widget.labelOf?.call(i),
-                      child: content(i, i == selected && !sliding),
-                    ),
+                  child: Pressable(
+                    focusRadius: radiusOf(i),
+                    // 选中的底不是深蓝（画在窗口外框上）时，焦点框用选中块上的字色：反白在浅底上看不见
+                    focusColor: i == selected ? widget.slabInk : null,
+                    onTap: () => widget.onSelect(i),
+                    selected: i == selected,
+                    semanticLabel: widget.labelOf?.call(i),
+                    child: content(i, i == selected && !sliding),
                   ),
                 ),
+              // 看鼠标停在哪一块的那一层：块与块之间的空隙一边一半也算进去，移过去的时候底色不断。
+              // 盖在最上面、什么都不挡：点、按、右键都落到下面那一层
+              if (_flat)
+                for (var i = first; i < end; i++)
+                  Positioned.fromRect(
+                    key: ValueKey('slide-grid-hover-$i'),
+                    rect: rectOf(i).inflate(gap / 2).intersect(Offset.zero & Size(box.maxWidth, height)),
+                    child: MouseRegion(
+                      opaque: false,
+                      hitTestBehavior: HitTestBehavior.translucent,
+                      onEnter: (_) => _setHover(i),
+                      onExit: (_) {
+                        if (_hover == i) _setHover(-1);
+                      },
+                    ),
+                  ),
               // 滑动期间：深蓝盖着的那一部分露出选中的样子。只是一层画，不接点击、不进读屏
               if (sliding)
                 Positioned.fill(
@@ -273,9 +311,59 @@ class _SlideGridState extends State<SlideGrid> with SingleTickerProviderStateMix
   }
 }
 
+/// 鼠标停着的底色：移上来渐渐出现，移开渐渐褪掉，褪完叫 [onGone]。
+///
+/// 只有透明度在动，不重建也不重新排版（[SlideGrid] 在 LayoutBuilder 里面，理由见那里）。
+class _HoverFill extends StatefulWidget {
+  const _HoverFill({required this.on, required this.color, required this.borderRadius, required this.onGone});
+
+  final bool on;
+  final Color color;
+  final BorderRadius borderRadius;
+  final VoidCallback onGone;
+
+  @override
+  State<_HoverFill> createState() => _HoverFillState();
+}
+
+class _HoverFillState extends State<_HoverFill> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: Motion.hover)
+    ..addStatusListener((status) {
+      if (status == AnimationStatus.dismissed && mounted) widget.onGone();
+    });
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _c.duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.hover;
+    if (widget.on && _c.isDismissed) _c.forward();
+  }
+
+  @override
+  void didUpdateWidget(_HoverFill old) {
+    super.didUpdateWidget(old);
+    if (old.on != widget.on) widget.on ? _c.forward() : _c.reverse();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _c,
+    child: DecoratedBox(
+      decoration: BoxDecoration(color: widget.color, borderRadius: widget.borderRadius),
+    ),
+  );
+}
+
 /// 画 [SlideGrid] 的深蓝块：位置和圆角每一帧现算。
 class SlideSlabPainter extends CustomPainter {
-  SlideSlabPainter(Animation<double> t, this.shape, this.color, [this.line]) : super(repaint: t);
+  SlideSlabPainter(Animation<double> t, this.shape, this.color, {this.line, this.shader, Listenable? repaint})
+    : super(repaint: Listenable.merge([t, repaint]));
 
   /// 深蓝此刻的位置和圆角（这一组自己的坐标）。
   final RRect Function() shape;
@@ -284,15 +372,24 @@ class SlideSlabPainter extends CustomPainter {
   /// 里面一圈 1 像素的细边；没有就不画。
   final Color? line;
 
+  /// 见 [SlideGrid.slabShader]。
+  final Shader? Function({required bool line})? shader;
+
   @override
   void paint(Canvas canvas, Size size) {
     final slab = shape();
-    canvas.drawRRect(slab, Paint()..color = color);
+    final fill = shader?.call(line: false);
+    // 有着色时颜色只留不透明的：画的时候它的透明度会再乘到着色上，半透明的块就更淡了
+    canvas.drawRRect(slab, Paint()
+      ..color = fill == null ? color : const Color(0xFF000000)
+      ..shader = fill);
     if (line case final line?) {
+      final edge = shader?.call(line: true);
       canvas.drawRRect(
         slab.deflate(0.5),
         Paint()
-          ..color = line
+          ..color = edge == null ? line : const Color(0xFF000000)
+          ..shader = edge
           ..style = PaintingStyle.stroke,
       );
     }
@@ -590,10 +687,15 @@ class _SlideStripState extends State<SlideStrip>
                               widthFactor: 1,
                               heightFactor: 1,
                               // 胶囊的高度取内容的高度
-                              child: KeyedSubtree(
+                              child: DecoratedBox(
                                 key: _inner[i],
+                                // 第一帧还没量过位置，滑动的那一块画不出来：选中的这一项先自己带底
+                                decoration: ShapeDecoration(
+                                  color: rect == null && i == widget.selected ? tone.sel : null,
+                                  shape: const StadiumBorder(),
+                                ),
                                 child: AnimatedDefaultTextStyle(
-                                  duration: Motion.fade,
+                                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
                                   style: Theme.of(context).textTheme.labelLarge!
                                       .copyWith(
                                         color: i == widget.selected
@@ -627,9 +729,9 @@ class _SlideStripState extends State<SlideStrip>
   }
 }
 
-/// 一项里的图标颜色：换选中状态时 200ms 渐变过去，和文字同一拍。
+/// 一项里的图标颜色：换选中状态时渐变过去，和文字同一拍。
 ///
-/// 深蓝滑过去要 320ms：图标一下子换成选中的颜色的话，深蓝还没到，是浅色图标压在浅底上。
+/// 深蓝滑过去要一小会儿：图标一下子换成选中的颜色的话，深蓝还没到，是浅色图标压在浅底上。
 /// 渐变的是「选中的程度」，两头的颜色每一帧都取当时的主题，所以连接 / 断开时整套配色
 /// 在变也不会落在后面。
 class _SelectedIconTheme extends StatelessWidget {
@@ -658,11 +760,11 @@ class _SelectedIconTheme extends StatelessWidget {
 /// （把字号调到 2 倍的人，看到的字只大了一成多）。到这个比例还放不下就换排法。
 const double kMinFitScale = 0.85;
 
-double _textWidth(BuildContext context, String text, TextStyle? style) {
+double _textWidth(BuildContext context, String text, TextStyle? style, {double maxScale = double.infinity}) {
   final painter = TextPainter(
     text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
     textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
+    textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: maxScale),
     maxLines: 1,
   )..layout();
   final width = painter.width;
@@ -670,20 +772,39 @@ double _textWidth(BuildContext context, String text, TextStyle? style) {
   return width;
 }
 
-/// 一行字按此处的字体、系统字号排出来有多宽。
-double textLineWidth(BuildContext context, String text, TextStyle? style) => _textWidth(context, text, style);
+/// 一行字按此处的字体、系统字号（最多放大到 [maxScale] 倍）排出来有多宽。
+double textLineWidth(BuildContext context, String text, TextStyle? style, {double maxScale = double.infinity}) =>
+    _textWidth(context, text, style, maxScale: maxScale);
 
-/// 几个词放进一排等宽的格子（[SlideGrid]，格子之间隔 [gap]），每个都用 [FitLabel] 写成一行
-/// （最多缩到 [kMinFitScale]）时，这一排至少要多宽。字用格子里的那一档（labelLarge）。
-double fitLabelsMinWidth(BuildContext context, List<String> texts, {double gap = Tiles.gap}) {
+/// 鼠标操作的平台上 [SlideStrip] 的一格：高 [PointerDensity.segment]，字左右各空 14。
+class SegmentCell extends StatelessWidget {
+  const SegmentCell({super.key, required this.child});
+
+  static const double pad = 14;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: deskExtent(context, PointerDensity.segment),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: pad),
+      child: Center(widthFactor: 1, child: child),
+    ),
+  );
+}
+
+/// 几个词放进一排等宽的格子（[SlideGrid]，格子之间隔 [gap]），字不缩、每个词左右各空 [pad] 时这一排
+/// 多宽。字用格子里的那一档（labelLarge），[style] 是另外改的。
+double labelsWidth(BuildContext context, List<String> texts, {double gap = Tiles.gap, TextStyle? style, required double pad}) {
   if (texts.isEmpty) return 0;
-  final style = Theme.of(context).textTheme.labelLarge;
+  style = Theme.of(context).textTheme.labelLarge?.merge(style);
   var widest = 0.0;
   for (final t in texts) {
     widest = math.max(widest, _textWidth(context, t, style));
   }
   // 多留一个像素：量出来正好等于时，排版的取整不至于把它挤成两行
-  return texts.length * (widest * kMinFitScale + 1) + gap * (texts.length - 1);
+  return texts.length * (widest + pad * 2 + 1) + gap * (texts.length - 1);
 }
 
 /// 一行放不下的标题怎么排：先整行缩小（不低于 [kMinFitScale]）；还放不下，[twoLines] 时折成

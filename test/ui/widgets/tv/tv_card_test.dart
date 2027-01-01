@@ -48,7 +48,7 @@ void main() {
     return (fill, ring, fillColor);
   }
 
-  testWidgets('TvCard 可获得焦点，聚焦后块里面出现正文色的焦点框，底色略深一点', (tester) async {
+  testWidgets('TvCard 可获得焦点，聚焦后块里面出现正文色的焦点框，底色不变', (tester) async {
     // 提供 onActivate：卡片可聚焦性与 onActivate 联动（enabled 跟随回调非空），
     // 实际使用中可聚焦卡片必有激活回调
     await pumpCard(
@@ -69,7 +69,7 @@ void main() {
       reason: 'tap 后 TvCard 应持有焦点',
     );
     expect(tester.renderObject(find.byType(TvCard)), focusRing(tone.ink));
-    expect(painted(tester).$3?.toARGB32(), tone.bar.toARGB32());
+    expect(painted(tester).$3?.toARGB32(), tone.card.toARGB32());
   });
 
   testWidgets('选中的块是深蓝底；它拿到焦点时深蓝底还在，焦点框换成深蓝上的字色', (tester) async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clash_sing_app/src/blocs/split_tunneling/split_tunneling_cubit.dart';
 import 'package:clash_sing_app/src/constants/app_constants.dart';
 import 'package:flutter/services.dart';
@@ -45,6 +47,33 @@ void main() {
     return cubit;
   }
 
+  for (final fails in [false, true]) {
+    test('应用列表读取中就离开这一页，读${fails ? '失败' : '完'}以后不再改状态', () async {
+      final reply = Completer<List<Object?>>();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) => reply.future,
+      );
+      final cubit = SplitTunnelingCubit();
+      final loaded = cubit.load();
+      await cubit.close();
+      fails ? reply.completeError(PlatformException(code: 'x')) : reply.complete(const []);
+      await expectLater(loaded, completes);
+    });
+  }
+
+  test('重试读取期间「清空」不起作用：读完以后名单和看到的一样', () async {
+    final cubit = await createLoaded();
+    cubit.updateMode(SplitTunnelingMode.values.last);
+    cubit.selectAll(['com.example.a']);
+    final loading = cubit.load();
+    expect(cubit.state.isLoading, isTrue);
+    cubit.clearSelection();
+    expect(cubit.state.selectedPackages, {'com.example.a'}, reason: '读取中不能清空');
+    await loading;
+    expect(cubit.state.selectedPackages, {'com.example.a'});
+  });
+
   test('load 读取应用列表与持久化模式', () async {
     final cubit = await createLoaded();
 
@@ -63,7 +92,7 @@ void main() {
     final cubit = SplitTunnelingCubit();
     await cubit.load();
     expect(cubit.state.isLoading, isFalse);
-    expect(cubit.state.error, isNotNull);
+    expect(cubit.state.failed, isTrue);
     expect(cubit.state.mode, SplitTunnelingMode.whitelist);
     expect(cubit.state.selectedPackages, {'com.example.a'});
     await cubit.close();
@@ -185,5 +214,47 @@ void main() {
     expect(cubit.state.selectedPackages, {'com.example.x', 'com.example.a', 'com.example.b'});
     cubit.clearSelection();
     expect(cubit.state.selectedPackages, isEmpty);
+  });
+
+  test('来一个图标只更新那一行：不动页面的状态，同一个应用只读一次', () async {
+    var asked = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'getAppIcon') return <Object?>[];
+      asked++;
+      return Uint8List.fromList([(call.arguments as Map)['package'] == 'com.example.a' ? 1 : 2]);
+    });
+    final cubit = await createLoaded();
+    final states = <SplitTunnelingState>[];
+    final sub = cubit.stream.listen(states.add);
+    addTearDown(sub.cancel);
+    final a = cubit.iconOf('com.example.a');
+    final b = cubit.iconOf('com.example.b');
+    cubit.iconOf('com.example.a');
+    expect(a.value, isNull);
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    expect(a.value, [1]);
+    expect(b.value, [2]);
+    expect(asked, 2);
+    expect(states, isEmpty);
+  });
+
+  test('没读到以后重试：先回到正在读，读到了就列出来；这中间改过的方式留着', () async {
+    var broken = true;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (broken) throw PlatformException(code: 'unavailable');
+      return [
+        {'appName': '应用A', 'packageName': 'com.example.a', 'firstInstallTime': 1, 'isSystemApp': false},
+      ];
+    });
+    final cubit = await createLoaded();
+    expect(cubit.state.failed, isTrue);
+    cubit.updateMode(SplitTunnelingMode.blacklist);
+    broken = false;
+    final retry = cubit.load();
+    expect(cubit.state.isLoading, isTrue);
+    expect(cubit.state.failed, isFalse);
+    await retry;
+    expect(cubit.state.appList.single.packageName, 'com.example.a');
+    expect(cubit.state.mode, SplitTunnelingMode.blacklist);
   });
 }

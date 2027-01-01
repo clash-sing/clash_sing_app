@@ -138,6 +138,65 @@ void main() {
     expect(emitted.length, countAfterFirst);
   });
 
+  test('正在读时再调 ensureLoaded：等这一次读完再返回，不读第二遍', () async {
+    final aId = await repo.addProfile(
+      entry: _entryOf('A'),
+      configJson: kMinimalConfigJson,
+    );
+    final cubit = SubscriptionItemCubit();
+    addTearDown(cubit.close);
+    final emitted = <SubscriptionItemsState>[];
+    final sub = cubit.stream.listen(emitted.add);
+    addTearDown(sub.cancel);
+
+    final first = cubit.ensureLoaded(aId);
+    await cubit.ensureLoaded(aId);
+
+    final entry = cubit.state.entryOf(aId);
+    expect(entry?.isLoading, isFalse, reason: '返回时条目已经读好');
+    expect(entry?.singBox?.outbounds, hasLength(3));
+    await first;
+    await pumpEventQueue();
+    expect(emitted, hasLength(2), reason: '加载中、读好各一次');
+  });
+
+  test('库里没有这个订阅：读取结束后不卡住，之后有了这个订阅照常读', () async {
+    final cubit = SubscriptionItemCubit();
+    addTearDown(cubit.close);
+    const limit = Duration(seconds: 5);
+
+    await Future.wait([cubit.ensureLoaded(1), cubit.ensureLoaded(1)]).timeout(limit);
+    await cubit.ensureLoaded(1).timeout(limit);
+    expect(await cubit.sync(1, silent: true).timeout(limit), isFalse);
+    expect(cubit.state.entryOf(1)?.syncStatus, SyncStatus.error);
+
+    final id = await repo.addProfile(entry: _entryOf('A'), configJson: kMinimalConfigJson);
+    expect(id, 1);
+    cubit.invalidate(id);
+    await cubit.ensureLoaded(id).timeout(limit);
+    expect(cubit.state.entryOf(id)?.syncStatus, SyncStatus.success);
+  });
+
+  test('订阅文件不在：同时等着的都结束，之后的更新照常能用', () async {
+    final aId = await repo.addProfile(entry: _entryOf('A'), configJson: kMinimalConfigJson);
+    await File(testProfilePath(tmpDir.path, aId)).delete();
+    final profileCubit = _ThrowingSelectProfileCubit(aId);
+    addTearDown(profileCubit.close);
+    sl.registerLazySingleton<ProfileCubit>(() => profileCubit);
+    final cubit = SubscriptionItemCubit(
+      fetcher: (profile) async => _fetchResultOf(subscribeUrl: profile.url),
+    );
+    addTearDown(cubit.close);
+    const limit = Duration(seconds: 5);
+
+    await Future.wait([cubit.ensureLoaded(aId), cubit.ensureLoaded(aId)]).timeout(limit);
+    expect(cubit.state.entryOf(aId)?.syncStatus, SyncStatus.error);
+
+    expect(await cubit.sync(aId, silent: true).timeout(limit), isTrue);
+    expect(cubit.state.entryOf(aId)?.syncStatus, SyncStatus.success);
+    expect(cubit.state.entryOf(aId)?.singBox, isNotNull);
+  });
+
   test('invalidate 清理已删除订阅的缓存', () async {
     final cubit = SubscriptionItemCubit();
     addTearDown(cubit.close);
@@ -784,6 +843,20 @@ void main() {
       await cubit.ensureLoaded(id);
       cubit.noteSkipped(id, [skippedA]);
 
+      expect(cubit.state.entryOf(id)?.skipped.map((s) => s.tag), ['node-a']);
+    });
+
+    test('添加订阅时跳过的节点：正在读时记下，读完就有；期间 reloadChanged 不动这个条目', () async {
+      final id = await repo.addProfile(entry: _entryOf('L'), configJson: kMinimalConfigJson);
+      final cubit = SubscriptionItemCubit();
+      addTearDown(cubit.close);
+
+      final loading = cubit.ensureLoaded(id);
+      cubit.noteSkipped(id, [skippedA]);
+      await cubit.reloadChanged();
+      await loading;
+
+      expect(cubit.state.entryOf(id)?.syncStatus, SyncStatus.success);
       expect(cubit.state.entryOf(id)?.skipped.map((s) => s.tag), ['node-a']);
     });
 

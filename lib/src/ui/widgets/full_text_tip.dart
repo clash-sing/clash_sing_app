@@ -4,7 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show KeyEvent, KeyUpEvent;
 import 'package:material_ui/material_ui.dart';
 
-/// 写不全的一行字（[child] 里的那段文字被省略号截断）：鼠标停着时显示 [message]。写得全时不出。
+/// 写不全的一行字（[child] 里的那段文字被省略号截断，或者 [partial]）：鼠标停着时显示 [message]。写得全时不出。
 ///
 /// 用键盘把焦点移到它所在的那一行（离它最近的那个能拿焦点的祖先）时也显示，焦点离开时收起；
 /// 用鼠标点了那一行拿到的焦点不算（鼠标移开后提示不留着）。
@@ -12,10 +12,13 @@ import 'package:material_ui/material_ui.dart';
 /// 写没写全在鼠标移上来、或那一行拿到焦点的那一刻才看，列表里有几百行也不多花排版。只在鼠标操作的平台上有；
 /// 读屏读的是整行自己的名称，这里不重复。
 class FullTextTip extends StatefulWidget {
-  const FullTextTip({super.key, required this.message, required this.child, this.focusNode});
+  const FullTextTip({super.key, required this.message, required this.child, this.focusNode, this.partial = false});
 
   final String message;
   final Widget child;
+
+  /// [child] 里本来就只写了 [message] 的一部分（例如节点名只写「|」前面那一半）：没有被截断也显示。
+  final bool partial;
 
   /// 那一行的焦点。不给就用离它最近的那个能拿焦点的祖先；那一行的焦点在 [child] 里面
   /// （输入框自己的焦点）、外面最近的祖先拿不到焦点时给。
@@ -98,6 +101,7 @@ class _FullTextTipState extends State<FullTextTip> {
 
   /// [child] 里有没有一段文字没写全。
   bool _isCut() {
+    if (widget.partial) return true;
     var cut = false;
     void visit(RenderObject node) {
       if (cut) return;

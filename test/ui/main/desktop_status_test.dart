@@ -1,3 +1,4 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_status.dart';
@@ -26,9 +27,11 @@ void main() {
       width: 400,
     );
     expect(find.text('node-a'), findsOneWidget);
-    expect(find.text('出站模式 规则'), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const ValueKey('desktop-status-mode'))).data, '出站模式 规则');
-    expect(find.text('↓ 3.4 MB/s   ↑ 1.2 KB/s'), findsOneWidget);
+    expect(
+      tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('desktop-status-mode'))).text.toPlainText(),
+      '出站模式 规则',
+    );
+    expect(find.text(isDesktopPlatform ? '↓ 3.4 MB/s   ↑ 1.2 KB/s' : '↑ 1.2 KB/s   ↓ 3.4 MB/s'), findsOneWidget);
   });
 
   testWidgets('英文：出站模式写成「Outbound mode: Rule」', (tester) async {
@@ -58,18 +61,18 @@ void main() {
     await pump(tester, const DesktopStatus(node: 'node-a', mode: '全局'));
     expect(find.text('出站模式 全局'), findsOneWidget);
     // 测试字体每个字一样宽、比真机宽：176 宽里网速排成两行
-    expect(find.text('↓ --\n↑ --'), findsOneWidget);
+    expect(find.text('↑ --\n↓ --'), findsOneWidget);
     final before = tester.getSize(find.byType(DesktopStatus)).height;
     await pump(tester, const DesktopStatus(node: 'node-a', mode: '全局', uplink: '1.2 KB/s', downlink: '3.4 MB/s'));
     expect(tester.getSize(find.byType(DesktopStatus)).height, before);
   });
 
-  testWidgets('网速一行放不下：下行、上行各占一行，都写全', (tester) async {
+  testWidgets('网速一行放不下：上行、下行各占一行，都写全；触屏上顺序和主页那一行一样', (tester) async {
     await pump(tester, const DesktopStatus(node: 'node-a', mode: '规则', uplink: '1.2 KB/s', downlink: '3.4 MB/s'));
     final speed = tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('desktop-status-speed')));
     expect(speed.didExceedMaxLines, isFalse, reason: '网速被省略号截断了');
-    expect(speed.text.toPlainText(), '↓ 3.4 MB/s\n↑ 1.2 KB/s');
-  });
+    expect(speed.text.toPlainText(), isDesktopPlatform ? '↓ 3.4 MB/s\n↑ 1.2 KB/s' : '↑ 1.2 KB/s\n↓ 3.4 MB/s');
+  }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.windows}));
 
   testWidgets('网速一行放得下：仍是一行', (tester) async {
     await pump(
@@ -78,8 +81,8 @@ void main() {
       width: 400,
     );
     final speed = tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('desktop-status-speed')));
-    expect(speed.text.toPlainText(), '↓ 3.4 MB/s   ↑ 1.2 KB/s');
-  });
+    expect(speed.text.toPlainText(), isDesktopPlatform ? '↓ 3.4 MB/s   ↑ 1.2 KB/s' : '↑ 1.2 KB/s   ↓ 3.4 MB/s');
+  }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.windows}));
 
   testWidgets('排成一行还是两行只看宽度和字号，不看数：数变长变短时这一块不跳', (tester) async {
     await pump(tester, const DesktopStatus(node: 'node-a', mode: '规则', uplink: '0 B/s', downlink: '0 B/s'), width: 340);
@@ -178,7 +181,7 @@ void main() {
 
   testWidgets('网速：下行在前（放不下时被省略的是上行）', (tester) async {
     await pump(tester, const DesktopStatus(node: 'node-a', mode: '规则', uplink: '1.2 KB/s', downlink: '3.4 MB/s'));
-    expect(find.text('↓ 3.4 MB/s\n↑ 1.2 KB/s'), findsOneWidget);
+    expect(find.text(isDesktopPlatform ? '↓ 3.4 MB/s\n↑ 1.2 KB/s' : '↑ 1.2 KB/s\n↓ 3.4 MB/s'), findsOneWidget);
     expect(find.text('出站模式 规则'), findsOneWidget);
   });
 

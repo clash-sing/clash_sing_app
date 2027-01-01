@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/append_rules/append_rules_cubit.dart';
@@ -22,12 +21,16 @@ import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/theme/design_scale.dart' show kDesktopTextScale;
+import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart' show SegmentCell;
 import 'package:clash_sing_app/src/ui/append_rules/append_rules_page.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
 import 'package:clash_sing_app/src/utils/rule_source.dart';
 import 'package:drift/native.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:clash_sing_app/src/ui/widgets/pixel_border.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -174,6 +177,12 @@ void main() {
 
   Finder key(String k) => find.byKey(ValueKey(k));
   final input = key('rule-value');
+
+  /// 点「添加」。先走一帧：刚输入的内容让这颗键能点了。
+  Future<void> add(WidgetTester tester) async {
+    await tester.pump();
+    await tester.tap(key('rule-confirm'));
+  }
   TextEditingController text(WidgetTester tester) => tester.widget<TextField>(input).controller!;
   List<String> stored({int? profileId}) => [
     for (final r in profileId == null ? rules.globalRules() : rules.rulesOf(profileId))
@@ -226,10 +235,37 @@ void main() {
 
 
   group('工具行', () {
+  testWidgets('填到一半换范围：填的内容、匹配方式还在，加到换过去的那一层；去向里的代理组换回默认', (tester) async {
+    await pump(tester, groups: ['节点选择', '备用组']);
+    await tester.enterText(input, 'example');
+    await tester.pump();
+    await pick(tester, 'rule-type', '域名关键字');
+    await pick(tester, 'rule-target', '备用组');
+
+    await tester.tap(inside('rule-scope', '全局规则'));
+    await settle(tester);
+    expect(text(tester).text, 'example');
+    await add(tester);
+    await settle(tester);
+    expect(stored(), ['domain_keyword=example>match']);
+    expect(stored(profileId: 1), isEmpty);
+  }, variant: windows);
+
   testWidgets('在侧栏的框架里：标题是「规则」，和侧栏那一项同一个词', (tester) async {
     await pump(tester);
     expect(find.text('规则'), findsOneWidget);
     expect(find.text('附加规则'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: both);
+
+  testWidgets('「类型」「目标」两个下拉框和输入框一样，外面有一圈 1 宽的灰线', (tester) async {
+    await pump(tester);
+    for (final name in ['rule-type', 'rule-target']) {
+      final box = tester.widget<PixelBorder>(find.descendant(of: key(name), matching: find.byType(PixelBorder)));
+      final side = ((box.decoration as BoxDecoration).border! as Border).top;
+      expect(side.width, 1, reason: name);
+      expect(side.color, DesktopLook.fieldLine(AppTone.of(tester.element(key(name)))), reason: name);
+    }
     await tester.pumpWidget(const SizedBox());
   }, variant: both);
 
@@ -253,6 +289,19 @@ void main() {
   }, variant: both);
 
   // 有几个订阅时要知道「本订阅」是哪一个
+  for (final (size, scale, label) in [(const Size(900, 668), 1.0, '同一排时右边停在'), (const Size(446, 568), 1.5, '写到下一行时左边从')]) {
+    testWidgets('先后说明和别的字对齐：$label字的边线', (tester) async {
+      await pump(tester, groups: ['节点选择'], size: size, textScale: scale);
+      final note = tester.getRect(find.text('排在订阅自带规则前面，先匹配的先生效'));
+      if (scale == 1) {
+        expect(note.right, closeTo(size.width - DesktopLook.textEdge, 0.5));
+      } else {
+        expect(note.left, closeTo(DesktopLook.textEdge, 0.5));
+      }
+      await tester.pumpWidget(const SizedBox());
+    }, variant: both);
+  }
+
   testWidgets('「本订阅规则」带着当前订阅的名字', (tester) async {
     await pump(tester, groups: ['节点选择']);
     expect(inside('rule-scope', '本订阅规则 · 示例订阅'), findsOneWidget);
@@ -293,7 +342,7 @@ void main() {
   // 英文的标签叫「Subscription rules」：说明里写的是订阅自带的那些规则，不能读成排在这个标签前面
   testWidgets('英文：先后说明写的是订阅自带的规则', (tester) async {
     await pump(tester, groups: ['节点选择'], locale: const Locale('en'));
-    expect(find.text("Apply before the subscription's built-in rules; first match wins"), findsOneWidget);
+    expect(find.text("Apply before the subscription’s built-in rules; first match wins"), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   }, variant: windows);
 
@@ -337,7 +386,7 @@ void main() {
       await pick(tester, 'rule-target', '阻断');
       await pick(tester, 'rule-type', '域名关键字');
       await tester.enterText(input, 'adservice');
-      await tester.tap(key('rule-confirm'));
+      await add(tester);
       await settle(tester);
       expect(stored(), ['domain_keyword=adservice>reject']);
       expect(inside('rule-target', '阻断'), findsOneWidget);
@@ -356,7 +405,9 @@ void main() {
     testWidgets('没填、认不出、格式不对：红框，下面写原因，不存；改了内容红框就撤掉', (tester) async {
       await pump(tester);
       FieldFrame frame() => tester.widget(find.ancestor(of: input, matching: find.byType(FieldFrame)));
-      await tester.tap(key('rule-confirm'));
+      // 没填时「添加」不能点：按回车
+      await tester.tap(input);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(frame().error, isTrue);
       expect(inside('rule-hint', '请输入规则'), findsOneWidget);
@@ -364,12 +415,12 @@ void main() {
       await tester.enterText(input, '999999');
       await tester.pumpAndSettle();
       expect(frame().error, isFalse);
-      await tester.tap(key('rule-confirm'));
+      await add(tester);
       await tester.pumpAndSettle();
       expect(inside('rule-hint', '认不出这是什么，选一个匹配方式'), findsOneWidget);
 
       await pick(tester, 'rule-type', '端口');
-      await tester.tap(key('rule-confirm'));
+      await add(tester);
       await tester.pumpAndSettle();
       expect(frame().error, isTrue);
       expect(inside('rule-hint', '规则格式错误'), findsOneWidget);
@@ -383,7 +434,12 @@ void main() {
       bool typeError() => find
           .descendant(
             of: key('rule-type'),
-            matching: find.byWidgetPredicate((w) => w is Container && w.foregroundDecoration != null),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is PixelBorder &&
+                  ((w.decoration as BoxDecoration).border! as Border).top.color ==
+                      AppTone.of(tester.element(input)).bad,
+            ),
           )
           .evaluate()
           .isNotEmpty;
@@ -402,7 +458,7 @@ void main() {
       expect(inside('rule-hint', '认不出这是什么，选一个匹配方式'), findsOneWidget);
       final inputX = tester.getTopLeft(input).dx;
       final typeX = tester.getTopLeft(key('rule-type')).dx;
-      await tester.tap(key('rule-confirm'));
+      await add(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 70));
       expect(tester.getTopLeft(input).dx, inputX);
@@ -434,20 +490,20 @@ void main() {
       };
 
       await tester.enterText(input, '999999');
-      await tester.tap(key('rule-confirm'));
+      await add(tester);
       await tester.pumpAndSettle();
       expect(frameColors(), isNotEmpty);
       expect(frameColors(), {tone.bad});
     }, variant: windows);
 
     for (final (locale, reason) in const [
-      (Locale('en'), "Can't tell what this is. Choose how to match it."),
+      (Locale('en'), "Can’t tell what this is. Choose how to match it."),
       (Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '認不出這是什麼，選一個匹配方式'),
     ]) {
       testWidgets('认不出内容的原因（$locale）', (tester) async {
         await pump(tester, locale: locale);
         await tester.enterText(input, '999999');
-        await tester.tap(key('rule-confirm'));
+        await add(tester);
         await tester.pumpAndSettle();
         expect(inside('rule-hint', reason), findsOneWidget);
       }, variant: windows);
@@ -471,8 +527,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(top(), before);
       await tester.enterText(input, '');
-      await tester.tap(key('rule-confirm'));
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
+      expect(inside('rule-hint', '请输入规则'), findsOneWidget);
       expect(top(), before);
     }, variant: windows);
 
@@ -501,8 +558,9 @@ void main() {
       }
       tester.view.physicalSize = const Size(448, 568);
       await tester.pumpAndSettle();
-      expect(y('rule-type'), greaterThan(y('rule-confirm')));
+      expect(y('rule-type'), greaterThan(tester.getCenter(input).dy));
       expect(y('rule-target'), y('rule-type'));
+      expect(y('rule-confirm'), y('rule-type'));
     }, variant: windows);
 
     testWidgets('1.5 倍字号、最窄的窗口不溢出', (tester) async {
@@ -609,7 +667,7 @@ void main() {
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(inside('rule-type', '进程名'), findsOneWidget);
-      await tester.tap(key('rule-confirm'));
+      await add(tester);
       await settle(tester);
       expect(stored(), ['process_name=example.exe>direct']);
     }, variant: windows);
@@ -627,7 +685,7 @@ void main() {
     testWidgets('macOS：沙盒不支持进程规则，不展示选择程序及应用分组，占位不含进程路径，粘贴路径不识别为进程规则', (tester) async {
       await pump(tester);
       expect(button, findsNothing);
-      expect(tester.widget<TextField>(input).decoration!.hintText, '域名、IP 或端口');
+      expect((tester.widget<TextField>(input).decoration!.hint! as FieldHint).text, '域名、IP 或端口');
 
       await tester.tap(key('rule-type'));
       await tester.pumpAndSettle();
@@ -646,18 +704,18 @@ void main() {
       await pump(tester);
       await pick(tester, 'rule-type', '进程名');
       await tester.enterText(input, '""');
-      await tester.tap(key('rule-confirm'));
+      await add(tester);
       await settle(tester);
       expect(inside('rule-hint', '请输入规则'), findsOneWidget);
       await pick(tester, 'rule-type', '进程路径');
       await tester.enterText(input, 'example.exe');
-      await tester.tap(key('rule-confirm'));
+      await add(tester);
       await settle(tester);
       expect(inside('rule-hint', '规则格式错误'), findsOneWidget);
       expect(stored(), isEmpty);
       await pick(tester, 'rule-type', '进程名');
       await tester.enterText(input, ' "example" ');
-      await tester.tap(key('rule-confirm'));
+      await add(tester);
       await settle(tester);
       expect(stored(), ['process_name=example.exe>direct']);
     }, variant: windows);
@@ -694,7 +752,7 @@ void main() {
           x(find.descendant(of: header, matching: find.text('去向'))),
         );
       }
-      expect(tester.getSize(row('a.example.com')).height, 38);
+      expect(tester.getSize(row('a.example.com')).height, 42);
     }, variant: windows);
 
     testWidgets('点去向直接换，不用先展开；立即落库并生效一次', (tester) async {
@@ -742,7 +800,7 @@ void main() {
       // 添加时用的是同一个菜单
       await pick(tester, 'rule-target', '流媒体');
       await tester.enterText(input, 'c.example.com');
-      await tester.tap(key('rule-confirm'));
+      await add(tester);
       await settle(tester);
       expect(stored(profileId: id).last, 'domain_suffix=c.example.com>match:流媒体');
     }, variant: windows);
@@ -777,7 +835,7 @@ void main() {
     }, variant: windows);
 
     // 字号调大、窗口小时最后一行被下沿切开：滚动条一直在，看得出下面还有
-    testWidgets('规则放不下：滚动条一直看得到，不只在滚动、悬停时', (tester) async {
+    testWidgets('规则放不下：滚动条一直看得到，不只在滚动、悬停时（Mac 上照系统的设置）', (tester) async {
       await pump(tester, seed: three, size: const Size(640, 520), textScale: 1.5);
       final list = find.byWidgetPredicate((w) => w is CustomScrollView && '${w.key}'.contains('rules-'));
       final scrollable = find.descendant(of: list, matching: find.byType(Scrollable)).first;
@@ -791,10 +849,20 @@ void main() {
         return (tester.widget<CustomPaint>(paint.first).foregroundPainter! as ScrollbarPainter).fadeoutOpacityAnimation.value;
       }
 
-      // 停着不动、不悬停：滚动条也画着
+      // 停着不动、不悬停：Windows 上滚动条也画着；Mac 上照系统的设置，默认只在滚动时出现
       await tester.pump(const Duration(seconds: 3));
-      expect(thumb(), 1);
-    }, variant: windows);
+      expect(thumb(), defaultTargetPlatform == TargetPlatform.macOS ? 0 : 1);
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
+
+    // Mac 上滚动条平时不出现，要有别的样子看得出下面还有
+    testWidgets('规则放不下，macOS：下沿渐隐；Windows 有滚动条，不渐隐', (tester) async {
+      await pump(tester, seed: three, size: const Size(640, 520), textScale: 1.5);
+      final list = find.byWidgetPredicate((w) => w is CustomScrollView && '${w.key}'.contains('rules-'));
+      expect(
+        find.ancestor(of: list, matching: find.byType(ShaderMask)),
+        defaultTargetPlatform == TargetPlatform.macOS ? findsOneWidget : findsNothing,
+      );
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
     testWidgets('读屏：右键菜单的几项挂在每一行自己身上', (tester) async {
       final handle = tester.ensureSemantics();
@@ -862,7 +930,7 @@ void main() {
       final many = [for (var i = 0; i < 30; i++) ('domain_suffix', 'site$i.example.com', 'direct')];
       await pump(tester, seed: many);
       await tester.enterText(input, 'new.example.com');
-      await tester.tap(key('rule-confirm'));
+      await add(tester);
       await settle(tester);
 
       final viewport = tester.getRect(find.byType(CustomScrollView));
@@ -881,7 +949,7 @@ void main() {
     testWidgets('加了一条：这一行用选中的底色亮一下，约 1 秒后褪掉；不算选中', (tester) async {
       await pump(tester, seed: three);
       await tester.enterText(input, 'new.example.com');
-      await tester.tap(key('rule-confirm'));
+      await add(tester);
       for (var i = 0; i < 4; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 15)));
         await tester.pump();
@@ -903,7 +971,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
       await pump(tester, seed: three);
       await tester.enterText(input, 'new.example.com');
-      await tester.tap(key('rule-confirm'));
+      await add(tester);
       await settle(tester);
       final flash = find.descendant(of: row('new.example.com'), matching: key('rule-row-flash'));
       expect(tester.widget<AnimatedContainer>(flash).duration, Duration.zero);
@@ -913,7 +981,7 @@ void main() {
       await pump(tester);
       expect(key('rules-empty'), findsOneWidget);
       await tester.enterText(input, 'example.com');
-      await tester.tap(key('rule-confirm'));
+      await add(tester);
       await settle(tester);
       expect(key('rules-empty'), findsNothing);
     }, variant: windows);
@@ -977,6 +1045,116 @@ void main() {
       expect(find.bySemanticsLabel(RegExp('a.example.com.*域名后缀.*去向 直连')), findsOneWidget);
       handle.dispose();
     }, variant: windows);
+  });
+
+  group('尺寸表', () {
+    const size = Size(624, 668);
+    final body = find.descendant(of: key('rule-value'), matching: find.byType(EditableText));
+
+    testWidgets('范围切换 32，输入框、下拉框和「添加」36，表头 33，一行 42；框从 14 起，字从 24 起', (tester) async {
+      await pump(tester, seed: three, groups: ['节点选择'], size: size, textScale: kDesktopTextScale);
+      expect(tester.getSize(find.byType(SegmentCell).first).height, 32);
+      expect(tester.getTopLeft(find.byType(SegmentCell).first).dx, 14);
+      for (final k in ['rule-type', 'rule-target', 'rule-confirm']) {
+        expect(tester.getSize(key(k)).height, 36, reason: k);
+      }
+      final field = find.ancestor(of: key('rule-value'), matching: find.byType(FieldFrame));
+      expect(tester.getSize(field).height, 36);
+      expect(tester.getSize(find.byType(RuleTableHeader)).height, 33);
+      expect(tester.getSize(find.byType(RuleTableRow).first).height, 42);
+
+      expect(tester.getTopLeft(field).dx, 14);
+      expect(tester.getTopLeft(key('rule-type')).dx, 14);
+      expect(tester.getTopRight(key('rule-confirm')).dx, size.width - 14);
+      expect(tester.getTopLeft(find.byType(PageTitle)).dx, lessThanOrEqualTo(14));
+      expect(tester.getTopLeft(body).dx, 24);
+      Finder said(Finder of) => find.descendant(of: of, matching: find.byType(Text)).first;
+      expect(tester.getTopLeft(said(key('rule-type'))).dx, 24);
+      expect(tester.getTopLeft(said(key('rule-hint'))).dx, 24);
+      expect(tester.getTopLeft(said(find.byType(RuleTableHeader))).dx, 24);
+      expect(tester.getTopLeft(said(find.byType(RuleTableRow).first)).dx, 24);
+    }, variant: both);
+
+    testWidgets('占位、填好的字、下拉框里的字：字号、字重、字距一样，只有颜色不同', (tester) async {
+      await pump(tester, size: size, textScale: kDesktopTextScale);
+      final tone = AppTone.of(tester.element(input));
+      (double?, FontWeight?, double?) shape(TextStyle s) => (s.fontSize, s.fontWeight, s.letterSpacing);
+      final field = tester.widget<TextField>(input);
+      final drop = tester
+          .widget<Text>(find.descendant(of: key('rule-type'), matching: find.byType(Text)).first)
+          .style!;
+      final hint = tester.widget<Text>(find.descendant(of: find.byType(FieldHint), matching: find.byType(Text)).first).style!;
+      expect(shape(field.style!), shape(hint));
+      expect(shape(field.style!), shape(drop));
+      expect(field.style!.letterSpacing, 0);
+      expect(field.style!.color, tone.ink);
+      expect(hint.color, tone.mut);
+    }, variant: both);
+
+    testWidgets('「添加」在内容、匹配方式、去向后面：窄窗口在第二行的末尾，宽窗口在这一行的末尾；Tab 也按这个先后', (tester) async {
+      for (final width in [448.0, 624.0, 1000.0]) {
+        await pump(tester, size: Size(width, 668), textScale: kDesktopTextScale);
+        double y(String k) => tester.getCenter(key(k)).dy;
+        double x(String k) => tester.getCenter(key(k)).dx;
+        expect(y('rule-confirm'), y('rule-target'), reason: '$width');
+        expect(y('rule-type'), y('rule-target'), reason: '$width');
+        expect([x('rule-type'), x('rule-target'), x('rule-confirm')], orderedEquals([
+          x('rule-type'),
+          x('rule-target'),
+          x('rule-confirm'),
+        ]..sort()), reason: '$width');
+        await tester.tap(input);
+        await tester.enterText(input, 'example.com');
+        await tester.pumpAndSettle();
+        bool on(String k) {
+          final at = FocusManager.instance.primaryFocus?.context;
+          final want = tester.element(key(k));
+          var hit = at == want;
+          at?.visitAncestorElements((e) {
+            hit = hit || e == want;
+            return !hit;
+          });
+          return hit;
+        }
+
+        final seen = <String>[];
+        for (var i = 0; i < 6 && !seen.contains('rule-confirm'); i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pumpAndSettle();
+          for (final k in ['rule-type', 'rule-target', 'rule-confirm']) {
+            if (on(k)) seen.add(k);
+          }
+        }
+        expect(seen, ['rule-type', 'rule-target', 'rule-confirm'], reason: '$width');
+        await tester.pumpWidget(const SizedBox());
+        await tester.runAsync(() async => sl.reset());
+      }
+    }, variant: windows);
+
+    testWidgets('没内容时「添加」不能点，样子也和次要按钮分得开', (tester) async {
+      await pump(tester, size: size, textScale: kDesktopTextScale);
+      final tone = AppTone.of(tester.element(input));
+      (Color, Color) look() {
+        final box = tester
+            .widgetList<DecoratedBox>(find.descendant(of: key('rule-confirm'), matching: find.byType(DecoratedBox)))
+            .map((b) => b.decoration)
+            .whereType<ShapeDecoration>()
+            .single;
+        final label = tester.widget<Text>(find.descendant(of: key('rule-confirm'), matching: find.byType(Text)));
+        return (box.color!, label.style!.color!);
+      }
+
+      expect(look(), (DesktopLook.disabledFill(tone), tone.mut));
+      expect(DesktopLook.disabledFill(tone), isNot(DesktopLook.fill(tone)));
+      await add(tester);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FieldFrame>(find.ancestor(of: input, matching: find.byType(FieldFrame))).error, isFalse);
+      // 有内容、但眼下更要紧的是「重新连接」：是次要按钮
+      await tester.enterText(input, 'example.com');
+      RuleApplier.of(profile, null).pending.value = true;
+      await tester.pumpAndSettle();
+      expect(look(), (DesktopLook.fill(tone), tone.ink));
+    }, variant: both);
   });
 
   group('选中', () {
@@ -1060,6 +1238,58 @@ void main() {
       await tester.pumpAndSettle();
       expect(key('rules-selection'), findsNothing);
     }, variant: windows);
+
+    testWidgets('选中一行以后把它滚出去：Delete、上下键、全选、Esc 照样有效', (tester) async {
+      await pump(tester, seed: [for (var i = 100; i < 300; i++) ('domain_suffix', 'r$i.example.com', 'direct')]);
+      final list = tester
+          .state<ScrollableState>(find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)))
+          .position;
+      Future<void> press(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(find.text('r103.example.com'));
+      await tester.pumpAndSettle();
+      list.jumpTo(4000);
+      await tester.pumpAndSettle();
+      expect(find.text('已选 1 条'), findsOneWidget);
+      // 取消以后再按一次还有效：确认框关掉，焦点回到表格
+      for (var i = 0; i < 2; i++) {
+        await press(LogicalKeyboardKey.delete);
+        expect(find.text('确认删除'), findsOneWidget, reason: '第 ${i + 1} 次');
+        await press(LogicalKeyboardKey.escape);
+        expect(find.text('确认删除'), findsNothing);
+        expect(list.pixels, 4000);
+      }
+      // 向下：选中下一条，滚回来看得见
+      await press(LogicalKeyboardKey.arrowDown);
+      final next = tester.getRect(row('r104.example.com'));
+      expect(tester.getRect(find.byType(CustomScrollView)).expandToInclude(next), tester.getRect(find.byType(CustomScrollView)));
+      list.jumpTo(4000);
+      await tester.pumpAndSettle();
+      await press(LogicalKeyboardKey.delete);
+      await tester.tap(find.text('删除').last);
+      await settle(tester);
+      expect(stored(), isNot(contains('domain_suffix=r104.example.com>direct')));
+      expect(stored(), hasLength(199));
+
+      list.jumpTo(0);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('r103.example.com'));
+      await tester.pumpAndSettle();
+      list.jumpTo(4000);
+      await tester.pumpAndSettle();
+      final held = defaultTargetPlatform == TargetPlatform.macOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
+      await tester.sendKeyDownEvent(held);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(held);
+      await tester.pumpAndSettle();
+      expect(find.text('已选 199 条'), findsOneWidget);
+      await press(LogicalKeyboardKey.escape);
+      expect(key('rules-selection'), findsNothing);
+      expect(list.pixels, 4000);
+    }, variant: both);
 
     testWidgets('只用键盘：Tab 到一行，Delete 删的是这一行；一行只停一次', (tester) async {
       await pump(tester, seed: three);
@@ -1191,20 +1421,30 @@ void main() {
     expect(gap, DesktopLook.layerGap);
   }, variant: windows);
 
-  testWidgets('表格跟着窗口变宽，最宽 1280，靠着侧栏；滚动条仍在窗口边上', (tester) async {
-    await pump(tester, seed: three, size: const Size(1320, 784));
+  testWidgets('表格铺满窗口，左右各留 14；多出来的宽几列按比例分，规则内容分得最多；滚动条在窗口边上', (tester) async {
+    await pump(tester, seed: three, size: const Size(1000, 784));
+    double left(String header) =>
+        tester.getRect(find.descendant(of: key('rules-header'), matching: find.text(header))).left;
+    final before = (type: left('匹配方式'), target: left('去向'));
+    var last = 1000.0;
     for (final width in [1320.0, 1536.0, 1920.0]) {
       tester.view.physicalSize = Size(width, 784);
       await tester.pumpAndSettle();
-      final table = math.min(width - 28, 1280.0);
-      expect(
-        tester.getRect(row('a.example.com')),
-        isA<Rect>().having((r) => r.left, 'left', 14).having((r) => r.width, 'width', table),
-        reason: '$width',
-      );
-      expect(tester.getRect(key('rule-confirm')).right, 14 + table, reason: '$width');
+      final table = tester.getRect(row('a.example.com'));
+      expect((table.left, table.right), (14.0, width - 14), reason: '$width');
+      expect(tester.getRect(key('rule-confirm')).right, width - 14, reason: '$width');
       expect(tester.getSize(find.byType(CustomScrollView)).width, width, reason: '$width');
+      // 每一行的去向仍对着表头
+      final target = find.descendant(of: row('a.example.com'), matching: key('rule-row-target'));
+      expect(tester.getRect(target).left + RuleColumns.targetInset, closeTo(left('去向'), 0.5), reason: '$width');
+      last = width;
     }
+    final extra = last - 1000;
+    final content = left('匹配方式') - before.type;
+    final type = left('去向') - before.target - content;
+    expect(type, greaterThan(0));
+    expect(extra - content - type, greaterThan(0), reason: '去向那一列也变宽');
+    expect(content, greaterThan(extra / 2));
   }, variant: windows);
 
   testWidgets('订阅自带的规则：平时一行，点开是同样的三列，只能看', (tester) async {
@@ -1234,6 +1474,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('z.example.com'), findsOneWidget);
     expect(key('rules-selection'), findsNothing);
+  }, variant: windows);
+
+  testWidgets('订阅自带的规则：点开看全部值的那一条，滚远再回来还是开着', (tester) async {
+    await pump(
+      tester,
+      groups: ['节点选择'],
+      builtIn: [
+        for (var i = 100; i < 300; i++)
+          {
+            'domain_suffix': [for (final part in ['x', 'y', 'z']) '$part$i.example.com'],
+            'outbound': '节点选择',
+          },
+      ],
+    );
+    await tester.tap(key('original-rules'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('x102.example.com, y102.example.com 等 3 个'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('z102.example.com'), findsOneWidget);
+    final list = tester
+        .state<ScrollableState>(find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)))
+        .position;
+    list.jumpTo(3000);
+    await tester.pumpAndSettle();
+    list.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('z102.example.com'), findsOneWidget);
+    expect(find.textContaining('z103.example.com'), findsNothing);
+    // 整组收起再点开：每一条都是合着的
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(key('original-rules'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.textContaining('z102.example.com'), findsNothing);
   }, variant: windows);
 
   testWidgets('触控的平台不变：仍是原来的添加入口', (tester) async {

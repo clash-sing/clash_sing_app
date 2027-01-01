@@ -117,4 +117,21 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  testWidgets('没有订阅、默认大小的窗口：说明写成一行，最后一个字不单独折到下一行', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(624, 668);
+      addTearDown(tester.view.reset);
+      final rig = DesktopHomeRig(profileId: 0);
+      addTearDown(rig.dispose);
+      await tester.pumpWidget(rig.page(textScale: 1.1));
+      await tester.pumpAndSettle();
+      final hint = find.text('添加一个订阅以后就能连接。订阅链接由你的服务商提供。');
+      expect(tester.getSize(hint).height, lessThan(13 * 1.1 * 1.5 * 1.5));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 }

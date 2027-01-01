@@ -69,8 +69,8 @@ void main() {
     test('cs_icons.dart 里写的每个码位，字体里都有（加了图标忘了重新裁剪字体会在这里失败）', () {
       expect(filledAt, greaterThan(0));
       final outline = declared(source.substring(0, filledAt)), filled = declared(source.substring(filledAt));
-      expect(outline.length, greaterThanOrEqualTo(36));
-      expect(filled.length, 5);
+      expect(outline.length, greaterThanOrEqualTo(35));
+      expect(filled.length, 7);
       final inOutline = codepointsOf('assets/fonts/CsSymbols-Outline.ttf').where((c) => c >= 0xe000).toSet();
       final inFilled = codepointsOf('assets/fonts/CsSymbols-Filled.ttf').where((c) => c >= 0xe000).toSet();
       expect(inOutline.containsAll(outline), isTrue, reason: '线框字体里缺 ${outline.difference(inOutline)}');

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/tv/web_import_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,6 +24,9 @@ void main() {
     expect(resp.statusCode, 200);
     final body = await resp.transform(utf8.decoder).join();
     expect(body, contains('<form'));
+    // 这一页开在手机浏览器里，按钮也用品牌蓝
+    final brand = AppTone.brand.toARGB32().toRadixString(16).substring(2).toUpperCase();
+    expect(body, contains('button{background:#$brand;'));
   });
 
   test('POST 有效 url 触发 onSubmit 且回 200', () async {

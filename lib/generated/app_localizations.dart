@@ -104,7 +104,7 @@ abstract class S {
   /// No description provided for @homepage.
   ///
   /// In zh, this message translates to:
-  /// **'主页'**
+  /// **'项目主页'**
   String get homepage;
 
   /// No description provided for @subscriptions.
@@ -188,7 +188,7 @@ abstract class S {
   /// No description provided for @disabled.
   ///
   /// In zh, this message translates to:
-  /// **'已禁用'**
+  /// **'不自动更新'**
   String get disabled;
 
   /// No description provided for @subscriptionUpdating.
@@ -407,11 +407,17 @@ abstract class S {
   /// **'确认删除'**
   String get confirmDelete;
 
-  /// No description provided for @confirmDeleteMsg.
+  /// 删除一个订阅前的确认框：标题写着删哪一个，说明接 cannotUndo
   ///
   /// In zh, this message translates to:
-  /// **'确定要删除订阅 \"{profileName}\" 吗？此操作不可撤销。'**
-  String confirmDeleteMsg(String profileName);
+  /// **'删除「{name}」？'**
+  String deleteNamedTitle(String name);
+
+  /// 确认框的说明：标题已经写了删什么
+  ///
+  /// In zh, this message translates to:
+  /// **'此操作不可撤销。'**
+  String get cannotUndo;
 
   /// No description provided for @cancel.
   ///
@@ -446,7 +452,7 @@ abstract class S {
   /// No description provided for @logLevel.
   ///
   /// In zh, this message translates to:
-  /// **'日志等级'**
+  /// **'日志级别'**
   String get logLevel;
 
   /// No description provided for @userAgent.
@@ -887,6 +893,12 @@ abstract class S {
   /// **'已连接'**
   String get connected;
 
+  /// 连着、出站模式是直连时，代替「已连接」写在主页、侧栏、托盘提示里：流量不走代理
+  ///
+  /// In zh, this message translates to:
+  /// **'直连中'**
+  String get connectedDirect;
+
   /// No description provided for @disconnecting.
   ///
   /// In zh, this message translates to:
@@ -917,12 +929,6 @@ abstract class S {
   /// **'代理组'**
   String get proxyGroup;
 
-  /// No description provided for @proxyManagement.
-  ///
-  /// In zh, this message translates to:
-  /// **'节点管理'**
-  String get proxyManagement;
-
   /// No description provided for @expandAll.
   ///
   /// In zh, this message translates to:
@@ -934,12 +940,6 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'全部折叠'**
   String get collapseAll;
-
-  /// No description provided for @subscriptionManagement.
-  ///
-  /// In zh, this message translates to:
-  /// **'订阅管理'**
-  String get subscriptionManagement;
 
   /// No description provided for @proxyLogs.
   ///
@@ -1061,6 +1061,42 @@ abstract class S {
   /// **'已换到 {name}'**
   String switchedToNode(String name);
 
+  /// No description provided for @notificationChannelName.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接状态'**
+  String get notificationChannelName;
+
+  /// 安卓的通知：连着时后台重新连接（例如订阅更新了内容）没有成功，界面又不在前台。不写「连接已断开」，会以为是断网
+  ///
+  /// In zh, this message translates to:
+  /// **'VPN 已断开'**
+  String get lostNoticeTitle;
+
+  /// No description provided for @lostNoticeText.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新连接时出错，现在没有走代理。点这里打开 App。'**
+  String get lostNoticeText;
+
+  /// Windows 的系统通知：连着时内核或服务意外停下，窗口又不在前台。Windows 有系统代理和 Tun 两种模式，所以不写 VPN
+  ///
+  /// In zh, this message translates to:
+  /// **'代理已断开'**
+  String get stoppedNoticeTitle;
+
+  /// No description provided for @stoppedNoticeText.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接意外停止，现在没有走代理。点这里打开 App。'**
+  String get stoppedNoticeText;
+
+  /// 系统通知设置里这一类通知的名字
+  ///
+  /// In zh, this message translates to:
+  /// **'意外断开提醒'**
+  String get lostNoticeChannel;
+
   /// No description provided for @trayShowWindow.
   ///
   /// In zh, this message translates to:
@@ -1072,6 +1108,174 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'退出'**
   String get trayExit;
+
+  /// 菜单栏：关于这个应用
+  ///
+  /// In zh, this message translates to:
+  /// **'关于 Clash Sing'**
+  String get menuAbout;
+
+  /// 菜单栏：打开设置
+  ///
+  /// In zh, this message translates to:
+  /// **'设置…'**
+  String get menuSettings;
+
+  /// 菜单栏：系统的「服务」子菜单
+  ///
+  /// In zh, this message translates to:
+  /// **'服务'**
+  String get menuServices;
+
+  /// 菜单栏：隐藏这个应用
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏 Clash Sing'**
+  String get menuHide;
+
+  /// 菜单栏：隐藏别的应用
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏其他'**
+  String get menuHideOthers;
+
+  /// 菜单栏：显示所有应用
+  ///
+  /// In zh, this message translates to:
+  /// **'全部显示'**
+  String get menuShowAll;
+
+  /// 菜单栏：退出这个应用
+  ///
+  /// In zh, this message translates to:
+  /// **'退出 Clash Sing'**
+  String get menuQuit;
+
+  /// 菜单栏：「文件」菜单
+  ///
+  /// In zh, this message translates to:
+  /// **'文件'**
+  String get menuFile;
+
+  /// 菜单栏「文件」里：添加订阅
+  ///
+  /// In zh, this message translates to:
+  /// **'添加订阅…'**
+  String get menuAddSubscription;
+
+  /// 菜单栏「文件」里：关闭窗口
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get menuClose;
+
+  /// 菜单栏：「编辑」菜单
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑'**
+  String get menuEdit;
+
+  /// 菜单栏「编辑」里：撤销
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销'**
+  String get menuUndo;
+
+  /// 菜单栏「编辑」里：重做
+  ///
+  /// In zh, this message translates to:
+  /// **'重做'**
+  String get menuRedo;
+
+  /// 菜单栏「编辑」里：剪切
+  ///
+  /// In zh, this message translates to:
+  /// **'剪切'**
+  String get menuCut;
+
+  /// 菜单栏「编辑」里：拷贝（macOS 的叫法）
+  ///
+  /// In zh, this message translates to:
+  /// **'拷贝'**
+  String get menuCopy;
+
+  /// 菜单栏「编辑」里：粘贴
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴'**
+  String get menuPaste;
+
+  /// 菜单栏「编辑」里：粘贴并匹配样式
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴并匹配样式'**
+  String get menuPasteAndMatchStyle;
+
+  /// 菜单栏「编辑」里：删除
+  ///
+  /// In zh, this message translates to:
+  /// **'删除'**
+  String get menuDelete;
+
+  /// 菜单栏「编辑」里：全选
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get menuSelectAll;
+
+  /// 菜单栏「编辑」里：打开节点页或日志页的搜索
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索节点或日志'**
+  String get menuSearch;
+
+  /// 菜单栏：「显示」菜单
+  ///
+  /// In zh, this message translates to:
+  /// **'显示'**
+  String get menuView;
+
+  /// 菜单栏「显示」里：给列着的节点测延迟
+  ///
+  /// In zh, this message translates to:
+  /// **'测试延迟'**
+  String get menuTestLatency;
+
+  /// 菜单栏：「窗口」菜单
+  ///
+  /// In zh, this message translates to:
+  /// **'窗口'**
+  String get menuWindow;
+
+  /// 菜单栏「窗口」里：最小化
+  ///
+  /// In zh, this message translates to:
+  /// **'最小化'**
+  String get menuMinimize;
+
+  /// 菜单栏「窗口」里：缩放窗口
+  ///
+  /// In zh, this message translates to:
+  /// **'缩放'**
+  String get menuZoom;
+
+  /// 菜单栏「窗口」里：把这个应用的窗口都移到最前
+  ///
+  /// In zh, this message translates to:
+  /// **'前置全部窗口'**
+  String get menuBringAllToFront;
+
+  /// 菜单栏：「帮助」菜单
+  ///
+  /// In zh, this message translates to:
+  /// **'帮助'**
+  String get menuHelp;
+
+  /// 菜单栏「帮助」里：打开官网的使用帮助
+  ///
+  /// In zh, this message translates to:
+  /// **'Clash Sing 帮助'**
+  String get menuHelpDocs;
 
   /// No description provided for @optionalInput.
   ///
@@ -1220,7 +1424,7 @@ abstract class S {
   /// 同上，Windows 上写
   ///
   /// In zh, this message translates to:
-  /// **'安装时 App 会关闭，连接会断开。装好后 App 自动打开，再重新连接。'**
+  /// **'安装时 App 会关闭，连接会断开。\n装好后 App 自动打开，再重新连接。'**
   String get updateInstallNoteWindows;
 
   /// 同上，Windows 上打开了「退出时保持代理开启」时写：连接不断
@@ -1270,6 +1474,24 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'可以重试，或到下载页下载安装包，再手动安装。'**
   String get updateFailedMessageWindows;
+
+  /// App 内更新没有完成的原因，写在 updateFailedMessageWindows 前面：下载时断网或收不到数据
+  ///
+  /// In zh, this message translates to:
+  /// **'下载中断了。'**
+  String get updateFailedInterrupted;
+
+  /// App 内更新没有完成的原因，写在 updateFailedMessageWindows 前面：下载的安装包和签过名的清单不一样
+  ///
+  /// In zh, this message translates to:
+  /// **'安装包校验不符。'**
+  String get updateFailedMismatch;
+
+  /// App 内更新没有完成的原因，写在 updateFailedMessageWindows 前面：系统不让写或不让运行安装包
+  ///
+  /// In zh, this message translates to:
+  /// **'没有权限打开安装包。'**
+  String get updateFailedNoPermission;
 
   /// No description provided for @webImport.
   ///
@@ -1373,10 +1595,16 @@ abstract class S {
   /// **'本次跳过'**
   String get helperUpdateSkip;
 
+  /// 点了「立即更新」但没有更新成（在 Windows 的提示里点了「否」、或者更新出错）：接着照常连接，提示条说一声
+  ///
+  /// In zh, this message translates to:
+  /// **'系统服务没有更新，这次先用原来的版本连接'**
+  String get helperUpdateNotDone;
+
   /// No description provided for @helperUpdateRestarting.
   ///
   /// In zh, this message translates to:
-  /// **'正在更新服务，请稍候…'**
+  /// **'正在更新系统服务'**
   String get helperUpdateRestarting;
 
   /// No description provided for @serviceRestoreDialogTitle.
@@ -1406,7 +1634,7 @@ abstract class S {
   /// No description provided for @serviceRestoreStarting.
   ///
   /// In zh, this message translates to:
-  /// **'正在启动服务，请稍候…'**
+  /// **'正在启动系统服务'**
   String get serviceRestoreStarting;
 
   /// No description provided for @serviceInstallNow.
@@ -1421,11 +1649,11 @@ abstract class S {
   /// **'以后再说'**
   String get serviceInstallLater;
 
-  /// No description provided for @serviceInstalling.
+  /// No description provided for @adminPromptWaiting.
   ///
   /// In zh, this message translates to:
-  /// **'接下来会弹出管理员权限确认，同意后继续安装。'**
-  String get serviceInstalling;
+  /// **'请在系统弹出的窗口里点「是」，然后稍等。'**
+  String get adminPromptWaiting;
 
   /// No description provided for @serviceInstallingTitle.
   ///
@@ -1595,12 +1823,6 @@ abstract class S {
   /// **'规则'**
   String get navRules;
 
-  /// No description provided for @exitShort.
-  ///
-  /// In zh, this message translates to:
-  /// **'出口'**
-  String get exitShort;
-
   /// No description provided for @ipUnavailable.
   ///
   /// In zh, this message translates to:
@@ -1643,23 +1865,53 @@ abstract class S {
   /// **'读不到当前订阅的配置文件，请更新这个订阅或换一个订阅'**
   String get connectFailNoConfig;
 
+  /// Windows：连不上系统服务（没有安装、停着没有启动、刚启动还没准备好）时的原因和怎么办（侧栏、主页、托盘提示、提示条、窄窗口的电源键上方）
+  ///
+  /// In zh, this message translates to:
+  /// **'连不上系统服务。请重试，有提示时按提示安装或启动。'**
+  String get connectFailNoService;
+
+  /// Windows：启动 App 时内核或系统服务的程序文件写不进磁盘（磁盘满、文件被占用、目录不可写）时的原因和怎么办（主页、侧栏、托盘提示、提示条、窄窗口的电源键上方）。点「重试」会再写一次。不要写成让人关掉安全软件
+  ///
+  /// In zh, this message translates to:
+  /// **'内核文件写不进去，现在不能连接。请检查磁盘空间和安全软件，然后重试。'**
+  String get connectFailKernelFiles;
+
+  /// 桌面端：Windows 的系统服务启动内核时出错、又认不出是哪一类时写的一句。主页和侧栏在下面接内核的原文，提示条和托盘提示只写这一句（订阅配置有误时也写它）
+  ///
+  /// In zh, this message translates to:
+  /// **'启动内核时出错，全部原因在日志里。'**
+  String get connectFailKernel;
+
   /// 桌面端：规则集下载失败时写的一句（下一步），下面接内核的原文
   ///
   /// In zh, this message translates to:
   /// **'首次连接要下载分流规则，没有下载下来：检查网络后重试。'**
   String get connectFailRuleSetHint;
 
-  /// 桌面端：连接失败的原因认出是本机端口被占用时写的一句，下面接内核的原文
+  /// 连接失败的原因认出是本机端口被占用时写的一句。桌面端的主页和侧栏在下面接内核的原文，提示条和托盘提示只写这一句
   ///
   /// In zh, this message translates to:
   /// **'本机的端口被别的程序占用了：关掉占用它的程序再连接。'**
   String get connectFailPortInUseCloseApp;
+
+  /// 同上一句，原因里认得出是哪个端口时用
+  ///
+  /// In zh, this message translates to:
+  /// **'本机的端口 {port} 被别的程序占用了：关掉占用它的程序再连接。'**
+  String connectFailPortInUseAt(String port);
 
   /// 桌面端：连接失败的原因认出是这一类时写的一句，下面接内核的原文
   ///
   /// In zh, this message translates to:
   /// **'订阅有内核读不了的配置。先更新订阅，不行再把下面这行发给服务商。'**
   String get connectFailBadConfig;
+
+  /// 手机、平板、电视的提示条：订阅的配置内核读不了
+  ///
+  /// In zh, this message translates to:
+  /// **'连接失败：订阅的配置有问题，先更新订阅，还不行就联系服务商'**
+  String get connectFailBadConfigTouch;
 
   /// No description provided for @daysUnit.
   ///
@@ -1727,6 +1979,12 @@ abstract class S {
   /// **'直连，不经过节点'**
   String get directNoProxy;
 
+  /// No description provided for @directNodesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换到规则或全局后，在这里选节点'**
+  String get directNodesHint;
+
   /// No description provided for @noSubscriptionsYet.
   ///
   /// In zh, this message translates to:
@@ -1778,7 +2036,7 @@ abstract class S {
   /// No description provided for @addOneToConnect.
   ///
   /// In zh, this message translates to:
-  /// **'添加一个订阅，才能连接'**
+  /// **'粘贴服务商给你的订阅链接，就能连接'**
   String get addOneToConnect;
 
   /// No description provided for @connectToSeeProxies.
@@ -1856,7 +2114,7 @@ abstract class S {
   /// No description provided for @updateAll.
   ///
   /// In zh, this message translates to:
-  /// **'全部更新'**
+  /// **'更新全部'**
   String get updateAll;
 
   /// No description provided for @columnName.
@@ -1919,6 +2177,12 @@ abstract class S {
   /// **'更新失败'**
   String get syncFailed;
 
+  /// No description provided for @selectedNodeGone.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点「{node}」不在更新后的订阅里，已换成别的节点'**
+  String selectedNodeGone(String node);
+
   /// No description provided for @configFileMissing.
   ///
   /// In zh, this message translates to:
@@ -1966,6 +2230,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'服务器出错'**
   String get syncFailureServerError;
+
+  /// 订阅更新失败的原因：请求太频繁（服务器返回 429）
+  ///
+  /// In zh, this message translates to:
+  /// **'请求太频繁'**
+  String get syncFailureTooManyRequests;
 
   /// No description provided for @syncFailureCertificate.
   ///
@@ -2102,26 +2372,44 @@ abstract class S {
   /// No description provided for @syncFailureNodeRejected.
   ///
   /// In zh, this message translates to:
-  /// **'节点 {name} 不能用'**
+  /// **'节点 {name} 配置有错或不支持'**
   String syncFailureNodeRejected(String name);
 
   /// No description provided for @syncFailureNodesRejected.
   ///
   /// In zh, this message translates to:
-  /// **'节点 {names} 不能用'**
+  /// **'节点 {names} 配置有错或不支持'**
   String syncFailureNodesRejected(String names);
 
   /// No description provided for @syncFailureNodesRejectedUnnamed.
   ///
   /// In zh, this message translates to:
-  /// **'订阅里有不能用的节点'**
+  /// **'部分节点配置有错'**
   String get syncFailureNodesRejectedUnnamed;
 
   /// No description provided for @syncFailureNodesRejectedMore.
   ///
   /// In zh, this message translates to:
-  /// **'节点 {names} 等 {count} 个不能用'**
+  /// **'节点 {names} 等 {count} 个配置有错或不支持'**
   String syncFailureNodesRejectedMore(String names, int count);
+
+  /// 导入时内核检查没有通过、又不是某个节点的错。前面接「更新失败：」或「保存失败：」
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅的配置有错'**
+  String get syncFailureConfigRejected;
+
+  /// 更新时用户选着的节点配置有错：跳过它，流量会改走直连，所以不保存。前面接「更新失败：」
+  ///
+  /// In zh, this message translates to:
+  /// **'选中的节点配置有错，原来的内容还在。换一个节点后再更新'**
+  String get syncFailureSelectedNodeRejected;
+
+  /// No description provided for @syncFailureSelectedNodeRejectedIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理组「{group}」选中的节点配置有错，原来的内容还在。换一个节点后再更新'**
+  String syncFailureSelectedNodeRejectedIn(String group);
 
   /// No description provided for @nodeNameSeparator.
   ///
@@ -2132,7 +2420,7 @@ abstract class S {
   /// No description provided for @skippedNodesRow.
   ///
   /// In zh, this message translates to:
-  /// **'跳过 {count} 个不能用的节点'**
+  /// **'跳过 {count} 个配置有错或不支持的节点'**
   String skippedNodesRow(int count);
 
   /// No description provided for @skippedNodesView.
@@ -2150,7 +2438,7 @@ abstract class S {
   /// No description provided for @skippedNodesNote.
   ///
   /// In zh, this message translates to:
-  /// **'这些节点内核用不了，导入时去掉了，其余节点照常可用。原因是导入检查给出的原文。'**
+  /// **'这些节点的配置有错，或者内核不支持，和节点能不能连上无关。其余节点照常可用。订阅里的配置改好以后，更新或重新导入就会恢复。原因是导入检查给出的原文。'**
   String get skippedNodesNote;
 
   /// No description provided for @a11ySyncAllDone.
@@ -2207,6 +2495,18 @@ abstract class S {
   /// **'对准订阅的二维码'**
   String get scanHint;
 
+  /// 扫码层：没有相机权限（下面一颗「去设置」）
+  ///
+  /// In zh, this message translates to:
+  /// **'没有相机权限，扫不了二维码'**
+  String get cameraNotAllowed;
+
+  /// 扫码层：相机打不开（不是权限的原因）
+  ///
+  /// In zh, this message translates to:
+  /// **'打不开相机，可以改用粘贴'**
+  String get cameraFailed;
+
   /// No description provided for @autoGroupHint.
   ///
   /// In zh, this message translates to:
@@ -2236,6 +2536,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'没有找到应用'**
   String get noMatchingApps;
+
+  /// 分应用代理：读应用列表没有成功，下面有「重试」
+  ///
+  /// In zh, this message translates to:
+  /// **'读不到应用列表'**
+  String get appsLoadFailed;
+
+  /// 分应用代理：读应用列表时那个圈的读屏名字
+  ///
+  /// In zh, this message translates to:
+  /// **'正在读取应用列表'**
+  String get a11yLoadingApps;
 
   /// No description provided for @ruleTargetProxy.
   ///
@@ -2603,6 +2915,12 @@ abstract class S {
   /// **'这不像订阅链接'**
   String get notALinkHint;
 
+  /// 点「保存」时链接开头不对：少写了 https://，或冒号是全角的
+  ///
+  /// In zh, this message translates to:
+  /// **'这不像订阅链接，要以 http:// 或 https:// 开头'**
+  String get linkNeedsScheme;
+
   /// 失败说明下面的胶囊：用浏览器打开官网上对应的帮助页
   ///
   /// In zh, this message translates to:
@@ -2662,6 +2980,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'还没保存的修改会丢失。'**
   String get discardChangesMessage;
+
+  /// 添加订阅时填了没保存就返回：确认框的标题（编辑时用 discardChangesTitle）
+  ///
+  /// In zh, this message translates to:
+  /// **'放弃添加？'**
+  String get discardAddTitle;
+
+  /// 同上，确认框的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'填的内容会丢失。'**
+  String get discardAddMessage;
 
   /// No description provided for @keepEditing.
   ///
@@ -2774,7 +3104,7 @@ abstract class S {
   /// No description provided for @filterLogLevel.
   ///
   /// In zh, this message translates to:
-  /// **'筛选日志等级'**
+  /// **'筛选日志级别'**
   String get filterLogLevel;
 
   /// No description provided for @noProxies.
@@ -3011,11 +3341,11 @@ abstract class S {
   /// **'快速切换'**
   String get quickSwitch;
 
-  /// No description provided for @quickSwitchFastest.
+  /// No description provided for @quickSwitchShown.
   ///
   /// In zh, this message translates to:
-  /// **'当前的和最快的 8 个 · 共 {count} 个'**
-  String quickSwitchFastest(int count);
+  /// **'显示 {shown} 个，共 {count} 个'**
+  String quickSwitchShown(int shown, int count);
 
   /// No description provided for @quickSwitchUntested.
   ///
@@ -3215,16 +3545,16 @@ abstract class S {
   /// **'更新中'**
   String get tvSubUpdating;
 
-  /// 电视日志页：筛选对话框标题下的说明（筛选决定显示哪些行，关掉的等级也不再收新行；对话框没有「确定」，按返回键关）
+  /// 电视日志页：筛选对话框标题下的说明（筛选决定显示哪些行，关掉的级别也不再收新行；对话框没有「确定」，按返回键关）
   ///
   /// In zh, this message translates to:
-  /// **'关掉的等级不显示也不再收，重新勾上后关掉前的行回来；按返回键关闭'**
+  /// **'关掉的级别不显示也不再收，重新勾上后关掉前的行回来；按返回键关闭'**
   String get tvLogFilterNote;
 
-  /// 电视设置页：「日志」组里选日志等级的那一行（行里还有 9 个选项；英文写短，960 宽的画布上一行才排得下）
+  /// 电视设置页：「日志」组里选日志级别的那一行（行里还有 9 个选项；英文写短，960 宽的画布上一行才排得下）
   ///
   /// In zh, this message translates to:
-  /// **'日志等级'**
+  /// **'日志级别'**
   String get tvLogLevel;
 
   /// 电视「用手机添加订阅」页：第一步
@@ -3292,6 +3622,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'导入失败：{reason}'**
   String tvImportFailedBecause(String reason);
+
+  /// 电视的导入失败页、提示条：订阅自己有错时在原因后面说怎么办
+  ///
+  /// In zh, this message translates to:
+  /// **'{reason}，请联系服务商'**
+  String tvImportReasonAskProvider(String reason);
 
   /// 电视：通知权限被拒时的提示条（电视上的提示条不带按钮）
   ///
@@ -3377,6 +3713,12 @@ abstract class S {
   /// **'官网'**
   String get officialSite;
 
+  /// 桌面设置页：打开官网上的使用帮助
+  ///
+  /// In zh, this message translates to:
+  /// **'使用帮助'**
+  String get helpDocs;
+
   /// 快捷键清单里换页那一栏的小标题
   ///
   /// In zh, this message translates to:
@@ -3400,6 +3742,12 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'测节点延迟时访问的网址'**
   String get testUrlNote;
+
+  /// 测试 URL 填的不是网址：输入框的标签（手机）或名字下面那一行（桌面）换成这一句
+  ///
+  /// In zh, this message translates to:
+  /// **'要以 http:// 或 https:// 开头'**
+  String get testUrlInvalid;
 
   /// 桌面规则页：附加规则排在哪里
   ///

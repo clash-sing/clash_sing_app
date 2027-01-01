@@ -18,20 +18,24 @@ class PowerButton extends StatefulWidget {
     required this.phase,
     required this.onTap,
     this.enabled = true,
+    this.direct = false,
   });
 
   final ConnectionPhase phase;
 
-  /// 点按。连接中 / 断开中不会回调。
+  /// 点按。断开中不会回调。
   final VoidCallback onTap;
 
   /// 没有订阅时为 false：看起来是灰的，但仍然可以点（点了去添加订阅）。
   final bool enabled;
 
+  /// 连着、出站模式是直连：读屏名称是「直连中」。
+  final bool direct;
+
   static const double size = 56;
 
   /// 没有订阅时整键变淡到这个程度（它这时是「添加订阅」，仍然能点）。
-  /// 不能再淡：圆环对底部栏要有 3:1（0.45 时浅色 2.74、深色 2.89，不够）。
+  /// 不能再淡：圆环对底部栏要有 3:1（0.45 时浅色 2.73、深色 2.81，不够）。
   static const double disabledOpacity = 0.5;
 
   @override
@@ -89,6 +93,9 @@ class _PowerButtonState extends State<PowerButton> with TickerProviderStateMixin
   bool get _busy =>
       widget.phase == ConnectionPhase.connecting || widget.phase == ConnectionPhase.disconnecting;
 
+  /// 连接中能点（取消这一次连接），断开中不能。
+  bool get _blocked => widget.phase == ConnectionPhase.disconnecting;
+
   @override
   void dispose() {
     powerNudge.removeListener(_onNudge);
@@ -104,8 +111,9 @@ class _PowerButtonState extends State<PowerButton> with TickerProviderStateMixin
     final connected = widget.phase == ConnectionPhase.connected;
     final label = switch (widget.phase) {
       ConnectionPhase.idle => widget.enabled ? l10n.notConnected : l10n.addSubscription,
-      ConnectionPhase.connecting => l10n.connecting,
-      ConnectionPhase.connected => l10n.connected,
+      // 点了是取消，读动作；「连接中」由 PhaseAnnouncer 播报
+      ConnectionPhase.connecting => l10n.actionCancelConnect,
+      ConnectionPhase.connected => widget.direct ? l10n.connectedDirect : l10n.connected,
       // 读屏名称：「断开连接」听起来像一颗停用的按钮，读状态
       ConnectionPhase.disconnecting => l10n.a11yDisconnecting,
       ConnectionPhase.failed => l10n.connectFailed,
@@ -117,11 +125,11 @@ class _PowerButtonState extends State<PowerButton> with TickerProviderStateMixin
       container: true,
       button: true,
       focusable: true,
-      enabled: !_busy,
+      enabled: !_blocked,
       // 没有订阅时它是「添加订阅」按钮，不是开关
       toggled: widget.enabled ? (connected || widget.phase == ConnectionPhase.connecting) : null,
       label: label,
-      onTap: _busy ? null : widget.onTap,
+      onTap: _blocked ? null : widget.onTap,
       excludeSemantics: true,
       child: AnimatedOpacity(
         opacity: widget.enabled ? 1 : PowerButton.disabledOpacity,
@@ -170,9 +178,9 @@ class _PowerButtonState extends State<PowerButton> with TickerProviderStateMixin
                 Pressable(
                   focusRadius: const BorderRadius.all(Radius.circular(999)),
                   scale: 0.94,
-                  onTap: _busy ? null : widget.onTap,
+                  onTap: _blocked ? null : widget.onTap,
                   // 填充、描边、图标直接取当时主题里的颜色。连接 / 断开时整套配色由根部的
-                  // AnimatedTheme 用 400ms 渐变；这里再套一层隐式动画去追一个每一帧都在变的
+                  // AnimatedTheme 自己在渐变；这里再套一层隐式动画去追一个每一帧都在变的
                   // 目标，会拖到一秒以后才到位，四周都蓝了它还是白的。
                   // 自己做动画的只有两样：失败时变红的程度，连着时光晕的深浅
                   child: TweenAnimationBuilder<double>(

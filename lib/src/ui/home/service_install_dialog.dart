@@ -1,6 +1,6 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/admin_prompt_waiting.dart';
 import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,17 +17,7 @@ Future<void> showServiceInstallDialog(BuildContext context, {required Future<boo
   final showing = _showing;
   if (showing != null) return showing;
   late final Future<void> future;
-  var settled = false;
-  void release({required bool popped}) {
-    if (!settled) {
-      settled = true;
-      // 所在的 Navigator 被拆掉时对话框没有 pop、showDesktopDialog 的 finally 不会跑，这里补扣回去
-      if (!popped && DesktopDialogRoute.open.value > 0) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (DesktopDialogRoute.open.value > 0) DesktopDialogRoute.open.value--;
-        });
-      }
-    }
+  void release() {
     if (identical(_showing, future)) _showing = null;
   }
 
@@ -36,10 +26,10 @@ Future<void> showServiceInstallDialog(BuildContext context, {required Future<boo
     // 装的过程中误点外面关掉，就看不到结果了
     barrierDismissible: false,
     // 所在的 Navigator 被拆掉时对话框没有 pop、Future 不会结束，也要放开
-    builder: (_) => _ServiceInstallDialog(install: install, onDispose: () => release(popped: false)),
+    builder: (_) => _ServiceInstallDialog(install: install, onDispose: release),
   );
   _showing = future;
-  future.whenComplete(() => release(popped: true));
+  future.whenComplete(release);
   return future;
 }
 
@@ -80,6 +70,9 @@ class _ServiceInstallDialogState extends State<_ServiceInstallDialog> {
       Navigator.of(context).pop();
     } else {
       setState(() => _step = _Step.failed);
+      // 标题和说明原地换掉，读屏不会自己读：不播报的话只听得到按钮，不知道没装上的后果
+      final s = S.of(context);
+      announceInDialog(context, '${s.serviceInstallFailedTitle}\n${s.serviceInstallFailed}');
     }
   }
 
@@ -98,27 +91,10 @@ class _ServiceInstallDialogState extends State<_ServiceInstallDialog> {
       message: _step == _Step.ask ? s.serviceNotInstalledMessage : null,
       content: switch (_step) {
         _Step.ask => null,
-        // 按钮收起、换成这一行：读屏要播报，不然不知道状态变了
-        _Step.installing => Semantics(
-          liveRegion: true,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
-            child: Row(
-              children: [
-                const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                const SizedBox(width: 12),
-                Flexible(child: Text(s.serviceInstalling, style: const TextStyle(fontSize: 13, height: 1.5))),
-              ],
-            ),
-          ),
-        ),
-        // 标题和说明原地换掉，读屏不会自己读：播报说明，不然只听得到按钮，不知道没装上的后果
+        _Step.installing => AdminPromptWaiting(s.adminPromptWaiting, title: s.serviceInstallingTitle),
         _Step.failed => Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Semantics(
-            liveRegion: true,
-            child: Text(s.serviceInstallFailed, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
-          ),
+          child: Text(s.serviceInstallFailed, style: TextStyle(fontSize: 13, height: 1.5, color: tone.mut)),
         ),
       },
       actions: [

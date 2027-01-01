@@ -285,6 +285,18 @@ void main() {
       expect(cancel.right, greaterThan(520 - 40));
       expect(save.right, lessThanOrEqualTo(cancel.left));
       expect((cancel.center.dy - save.center.dy).abs(), lessThan(2));
+      // 两颗键看得见的底一样大
+      Size body(String key) => tester.getSize(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                (w is Material && w.shape is StadiumBorder) ||
+                (w is Container && w.decoration is ShapeDecoration && (w.decoration! as ShapeDecoration).shape is StadiumBorder),
+          ),
+        ),
+      );
+      expect(body('save-subscription'), body('cancel-subscription'));
       expect(find.byIcon(CsIcons.arrowBack), findsNothing);
       // 读屏：输入框的名称里有它的标签（标签在框的外面，也要读得到），填了字以后也在
       await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https://example.com/sub');
@@ -296,6 +308,34 @@ void main() {
       final paste = tester.getRect(find.byKey(const ValueKey('paste-link')));
       expect(paste.width, lessThan(140));
       expect(paste.height, lessThanOrEqualTo(40));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('鼠标操作的平台、字号 1、1.3、2 倍：给提示条在底下空出的那一截和按钮栏一样高', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    // 窗口矮，表单要滚：按钮栏贴着页面底边
+    tester.view.physicalSize = const Size(800, 240);
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpAddPage(tester);
+      for (final scale in [1.0, 1.3, 2.0]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await tester.pumpAndSettle();
+        final page = tester.getRect(find.byType(SubscriptionPage));
+        final save = tester.getRect(find.byKey(const ValueKey('save-subscription')));
+        expect(save.bottom, moreOrLessEquals(page.bottom - 24, epsilon: 0.01), reason: '$scale 倍：按钮栏离页面底边不是 24');
+        // 提示条出现在透明的那一层 Scaffold 里，落在它底下空出的那一截上面
+        final layer = tester.widget<Scaffold>(
+          find.byWidgetPredicate((w) => w is Scaffold && w.backgroundColor == Colors.transparent),
+        );
+        final reserved = tester.getSize(find.byWidget(layer.bottomNavigationBar!)).height;
+        // 按钮栏：那一排键的上面还有 6
+        expect(reserved, moreOrLessEquals(page.bottom - save.top + 6, epsilon: 0.01), reason: '$scale 倍：空出的高度和按钮栏不一样');
+      }
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -596,6 +636,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('这不像订阅链接'), findsOneWidget);
         expect(help, findsNothing);
+        // 说明是红字：框也是红的，不是聚焦的深蓝；改对了框变回深蓝
+        FieldFrame frame() =>
+            tester.widget(find.ancestor(of: find.byType(TextField).first, matching: find.byType(FieldFrame)));
+        expect(frame().error, isTrue);
+        await tester.enterText(find.byType(TextField).first, 'https://example.com/sub');
+        await tester.pumpAndSettle();
+        expect(frame().error, isFalse);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
@@ -649,7 +696,7 @@ void main() {
     expect(tester.takeAnnouncements().map((a) => a.message), ['请输入订阅链接']);
   });
 
-  testWidgets('输入时就写着「这不像订阅链接」：第一次点「保存」，读屏播报一次', (tester) async {
+  testWidgets('输入时就写着「这不像订阅链接」：第一次点「保存」换上的那一句自己播报，再点一次才替它说', (tester) async {
     await pumpAddPage(tester);
     await tester.enterText(linkField(), '1.2.3.4:8080/sub');
     await tester.pumpAndSettle();
@@ -659,10 +706,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.takeAnnouncements().map((a) => a.message),
-      ['这不像订阅链接'],
-      reason: '那一句已经在页面上，点「保存」没过时要替读屏说一遍',
+      isEmpty,
+      reason: '换上的那一句自己播报（liveRegion），不重复',
     );
+    // 没改内容再点一次：那一句没变，替读屏说一遍
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(tester.takeAnnouncements().map((a) => a.message), ['这不像订阅链接，要以 http:// 或 https:// 开头']);
   });
+
+  testWidgets('点「保存」以后写的还是输入时提醒的那一句：第一次点就替读屏说一遍', (tester) async {
+    await pumpAddPage(tester);
+    await tester.enterText(linkField(), 'vless://id@2001:db8::1:443');
+    await tester.pumpAndSettle();
+    expect(find.text('这不像订阅链接'), findsOneWidget);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('这不像订阅链接'), findsOneWidget);
+    expect(tester.takeAnnouncements().map((a) => a.message), ['这不像订阅链接']);
+  });
+
+  for (final typed in ['example.com/sub', 'https：//example.com/sub']) {
+    testWidgets('链接「$typed」点「保存」：不去下载，说清楚要怎么开头；一改对就撤掉', (tester) async {
+      await pumpAddPage(tester);
+      await tester.enterText(linkField(), typed);
+      await tester.pumpAndSettle();
+      expect(find.text('这不像订阅链接'), findsOneWidget);
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('这不像订阅链接，要以 http:// 或 https:// 开头'), findsOneWidget);
+      expect(find.byKey(const ValueKey('save-failure')), findsNothing, reason: '没有提交，就没有「保存失败」');
+      expect(find.byKey(const ValueKey('link-note-help')), findsOneWidget);
+
+      await tester.enterText(linkField(), 'https://example.com/sub');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('这不像订阅链接').hitTestable(), findsNothing);
+    });
+  }
 
   testWidgets('填的是单个节点、没改内容再点一次「保存」：读屏再播报一次页面上的那一句', (tester) async {
     // 过得了校验的链接，保存时会先看有没有别的订阅

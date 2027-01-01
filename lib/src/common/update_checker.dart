@@ -26,11 +26,11 @@ String get releasesPageUrl => '$_repoBaseUrl/releases';
 /// /releases/tag/版本号,从 Location 头即可解析最新 tag。
 String get _latestReleasePageUrl => '$_repoBaseUrl/releases/latest';
 
-/// 官网上的最新版本号（`{"tag":"v1.4.1"}`），官网构建时从 GitHub 的最新 Release 同步。
+/// 下载站上的最新版本号（`{"tag":"v1.4.1"}`），和安装包清单 manifest.json 一起更新，清单先换。
 /// 国内访问 GitHub 不稳定，检查更新先读这里，读不到再读 GitHub。
-const String siteVersionUrl = 'https://clashsing.com/version.json';
+const String siteVersionUrl = 'https://dl.clashsing.com/version.json';
 
-/// 最新版本号，以及它是从官网还是从 GitHub 读到的。
+/// 最新版本号，以及它是从下载站还是从 GitHub 读到的。
 class LatestRelease {
   const LatestRelease(this.tag, {required this.fromSite});
 
@@ -39,8 +39,8 @@ class LatestRelease {
 
   final bool fromSite;
 
-  /// 引导用户去哪个页面下载：能读到官网的去官网下载页（安装包不经过 GitHub），
-  /// 读不到官网、从 GitHub 读到的去 [releasesPageUrl]。官网下载页只有中文和英文，[localeName] 是界面语言。
+  /// 引导用户去哪个页面下载：能读到下载站的去官网下载页（安装包不经过 GitHub），
+  /// 读不到下载站、从 GitHub 读到的去 [releasesPageUrl]。官网下载页只有中文和英文，[localeName] 是界面语言。
   String downloadPageUrl(String localeName) {
     if (!fromSite) return releasesPageUrl;
     return localeName.startsWith('en')
@@ -86,14 +86,14 @@ class UpdateChecker {
   /// 当前 App 版本号(来自 pubspec.yaml,形如 "1.4.1",不含 build 号)。
   String get currentVersion => PubspecReader().version;
 
-  /// 拉取最新 Release：先读官网的 [siteVersionUrl]，
+  /// 拉取最新 Release：先读下载站的 [siteVersionUrl]，
   /// 读不到、不是 200 或内容不对时，再读 GitHub releases/latest 的跳转。
   /// 两边都失败时抛出异常,由调用方决定提示方式。
   Future<LatestRelease> fetchLatestRelease() async {
     try {
       return LatestRelease(await _fetchSiteTag(), fromSite: true);
     } catch (e) {
-      AppLogger.w('官网 version.json 读取失败，改查 GitHub', error: e);
+      AppLogger.w('下载站的 version.json 读取失败，改查 GitHub', error: e);
       return LatestRelease(await _fetchGitHubTag(), fromSite: false);
     }
   }

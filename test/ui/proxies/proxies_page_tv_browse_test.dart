@@ -136,4 +136,12 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     }
   });
+
+  testWidgets('左右两栏对齐：第一个组和测速胶囊同高，第二个组和第一排节点同高', (tester) async {
+    await TvProxiesRig.pump(tester, groups: groups());
+    double top(Finder f) => tester.getRect(f).top;
+    Finder key(String k) => find.byKey(ValueKey(k));
+    expect(top(key('tv-proxies-test')), top(key('tv-group-item-0')));
+    expect(top(key('tv-proxy-card-n0')), top(key('tv-group-item-1')));
+  });
 }

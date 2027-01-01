@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
@@ -55,10 +56,18 @@ abstract final class AppType {
   /// 标题：应用名、状态词、页内标题。
   static const double s16 = 16;
 
+  /// 比常规重一档、又不到粗体的字（没选中的节点名）。Windows 上汉字只有常规和粗体两档：写 500 时汉字
+  /// 落到 400、数字是 500，同一个名字里数字比汉字粗，所以用 400。
+  static FontWeight get medium =>
+      defaultTargetPlatform == TargetPlatform.windows ? FontWeight.w400 : FontWeight.w500;
+
+  /// [tabular]：每个数字一样宽，读数在变的时候不左右晃。不常变的大读数传 false：等宽时「1」的
+  /// 左边留着一截空，和下面的说明字对不齐。
   static TextStyle numerals({
     required double fontSize,
     Color? color,
     double height = 1.05,
+    bool tabular = true,
   }) {
     return TextStyle(
       fontSize: fontSize,
@@ -67,8 +76,8 @@ abstract final class AppType {
       // 加宽的特粗数字（Roboto Flex，宽度 112）
       fontFamily: 'RobotoFlexWide',
       fontWeight: FontWeight.w800,
-      letterSpacing: fontSize >= 28 ? -fontSize * 0.02 : 0,
-      fontFeatures: const [FontFeature.tabularFigures()],
+      letterSpacing: 0,
+      fontFeatures: [if (tabular) const FontFeature.tabularFigures() else const FontFeature.proportionalFigures()],
     );
   }
 }
@@ -153,6 +162,7 @@ TextTheme _textTheme(ColorScheme scheme, {bool traditional = false}) {
 }
 
 ThemeData _buildTheme(Brightness brightness, AppTone tone, DesktopTone desktop, {bool traditional = false}) {
+  final sheet = isDesktopPlatform ? tone : tone.sheet(brightness);
   final scheme = _scheme(brightness, tone);
   final textTheme = _textTheme(scheme, traditional: traditional);
   final fallback = traditional ? _emojiFallbackHant : _emojiFallback;
@@ -322,7 +332,7 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, DesktopTone desktop, 
       labelColor: tone.ink,
       unselectedLabelColor: tone.mut,
       labelStyle: textTheme.titleSmall,
-      unselectedLabelStyle: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w500),
+      unselectedLabelStyle: textTheme.titleSmall?.copyWith(fontWeight: AppType.medium),
       indicatorColor: tone.sel,
       indicatorSize: TabBarIndicatorSize.label,
       dividerColor: Colors.transparent,
@@ -339,13 +349,13 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, DesktopTone desktop, 
     ),
     dialogTheme: DialogThemeData(
       elevation: 0,
-      backgroundColor: tone.page,
+      backgroundColor: sheet.page,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       titleTextStyle: textTheme.titleLarge,
     ),
     bottomSheetTheme: BottomSheetThemeData(
       elevation: 0,
-      backgroundColor: tone.page,
+      backgroundColor: sheet.page,
       modalBarrierColor: tone.scrim,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
@@ -354,10 +364,24 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, DesktopTone desktop, 
     ),
     // 鼠标操作的平台：鼠标停一会儿才出提示，扫过一排图标键时不逐个弹出来
     tooltipTheme: isDesktopPlatform ? const TooltipThemeData(waitDuration: Duration(milliseconds: 500)) : null,
+    // 鼠标操作的平台：滚动条平时也看得见，鼠标停在上面、拖着时更深（默认的平时只有一成，几乎看不出）
+    scrollbarTheme: isDesktopPlatform
+        ? ScrollbarThemeData(
+            thumbColor: WidgetStateProperty.resolveWith(
+              (states) => tone.ink.withValues(
+                alpha: states.contains(WidgetState.dragged)
+                    ? 0.65
+                    : states.contains(WidgetState.hovered)
+                    ? 0.55
+                    : 0.3,
+              ),
+            ),
+          )
+        : null,
     popupMenuTheme: PopupMenuThemeData(
       elevation: 2,
-      color: tone.page,
-      // 鼠标操作的平台、深色：菜单的面和后面的内容面几乎同色，加一圈细边
+      // 鼠标操作的平台、深色：菜单的面比后面的内容面亮一档，再加一圈细边
+      color: isDesktopPlatform && tone.page.computeLuminance() < 0.2 ? DesktopLook.group(tone) : tone.page,
       shape: isDesktopPlatform ? rounded.copyWith(side: DesktopLook.edge(tone)) : rounded,
     ),
     snackBarTheme: SnackBarThemeData(

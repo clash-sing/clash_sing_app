@@ -24,6 +24,25 @@ void main() {
     return null;
   }
 
+  String? section(String name) =>
+      RegExp('^\\[$name\\]\\s*\$(.*?)(?=^\\[)', multiLine: true, dotAll: true).firstMatch(iss)?.group(1);
+
+  test('Windows 10 以前的系统、32 位系统：安装程序不往下装，说明需要什么系统', () {
+    // 不写时安装程序放行到 Windows 7，装完打不开
+    expect(section('Setup'), contains(RegExp(r'^MinVersion=10\.0$', multiLine: true)));
+    expect(section('Setup'), contains(RegExp(r'^ArchitecturesAllowed=x64compatible$', multiLine: true)));
+    // 系统太旧和处理器不对用的是同一条提示，自带的那句不说需要什么
+    expect(
+      section('Messages'),
+      contains(
+        RegExp(
+          r'^WindowsVersionNotSupported=Clash Sing 需要 x64 的 Windows 10 或 11，或 ARM 的 Windows 11。$',
+          multiLine: true,
+        ),
+      ),
+    );
+  });
+
   for (final scheme in schemes) {
     test('$scheme:// 注册成 URL 协议，打开命令把整条链接作为一个参数交给 App', () {
       final key = 'Software\\Classes\\$scheme';
@@ -80,6 +99,47 @@ void main() {
     });
   });
 
+  test('别的客户端卸载后留在 HKCU 里的死链接，安装时删掉：系统优先用 HKCU 的，留着就打不开本程序', () {
+    String body(String header) => RegExp('$header.*?\\nend;', dotAll: true).firstMatch(iss)?.group(0) ?? '';
+    expect(body(r'procedure CurStepChanged\('), contains('RemoveDeadImportLinkProtocols();'));
+    final remove = body(r'procedure RemoveDeadImportLinkProtocols\(\);');
+    expect(remove, contains("RegQueryStringValue(HKCU, Key + '\\shell\\open\\command', '', Command)"));
+    // 程序还在的，是用户装着的另一个客户端，不动；认不出程序路径的（没有 .exe、带环境变量）也不动
+    expect(remove, contains('if (P = 0) or (Pos(\'%\', Exe) > 0) or FileExists(Exe) then Continue;'));
+    expect(remove, contains('RegDeleteKeyIncludingSubkeys(HKCU, Key)'));
+    expect(RegExp('RegDelete').allMatches(remove), hasLength(1));
+    for (final scheme in schemes) {
+      expect(remove, contains("'$scheme'"));
+    }
+  });
+
+  test('VC++ 运行库放在程序目录里：全新的 Windows 没有它，缺了 App 打不开；构建时找不到就报错，不打出缺文件的包', () {
+    final cmake = File('windows/CMakeLists.txt').readAsStringSync();
+    final block = RegExp(r'string\(REGEX REPLACE "/Tools/MSVC/.*?endforeach\(\)', dotAll: true).firstMatch(cmake)?.group(0);
+    expect(block, isNotNull);
+    expect(block, contains('foreach(VC_DLL msvcp140 vcruntime140 vcruntime140_1)'));
+    expect(block, contains('FATAL_ERROR'));
+    expect(block, contains(r'DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"'));
+    // CMake 自带的模块认不出比它新的 Visual Studio，还会记住升级前的目录
+    expect(cmake, isNot(contains('include(InstallRequiredSystemLibraries)')));
+  });
+
+  test('x64 电脑不装 ARM 的内核，升级时删掉上一版装的；ARM 电脑两种都装', () {
+    String section(String name) =>
+        RegExp('^\\[$name\\]\\s*\$(.*?)(?=^\\[)', multiLine: true, dotAll: true).firstMatch(iss)?.group(1) ?? '';
+    const arm = r'data\flutter_assets\packages\flutter_sing_box\assets\windows\arm64';
+    expect(iss, contains('#define ArmKernelDir   "$arm"'));
+    Iterable<String> entries(String name, String key) =>
+        section(name).replaceAll('{#ArmKernelDir}', arm).split('\n').map((l) => l.trim()).where((l) => l.startsWith('$key:'));
+    // App 是 x64 程序，在 ARM 电脑上模拟运行，插件不一定认得出是 ARM，会去用 amd64 那套；只装 arm64 时 App 打不开
+    expect(entries('Files', 'Source').first, contains('Excludes: "\\$arm";'));
+    expect(
+      entries('Files', 'Source').where((l) => l.contains('Release\\$arm\\*"')).single,
+      allOf(contains('DestDir: "{app}\\$arm";'), endsWith('Check: IsArm64')),
+    );
+    expect(entries('InstallDelete', 'Type'), ['Type: filesandordirs; Name: "{app}\\$arm"; Check: not IsArm64']);
+  });
+
   test('协议的键卸载时不整键删除：别的客户端之后改注册成它们自己的，卸载不能把它们的也删掉', () {
     for (final scheme in schemes) {
       for (final l in registry.where((l) => l.contains('Subkey: "Software\\Classes\\$scheme'))) {
@@ -103,6 +163,20 @@ void main() {
     expect(uninstall, contains(r"'\AppData\Roaming\com.clashsing'"));
   });
 
+  test('卸载确认窗口说明所有账户的订阅和设置会一起删除、更新不用卸载，中英文都有', () {
+    // [Messages] 里 %n 是换行
+    final shown = RegExp(r'^ConfirmUninstall=(.*)$', multiLine: true).firstMatch(section('Messages') ?? '')?.group(1)?.split('%n');
+    expect(shown, [
+      '确定要卸载 Clash Sing 吗？',
+      '这台电脑上所有账户的 Clash Sing 订阅和设置会一起删除，不能恢复。',
+      '只是更新的话，点「否」，直接安装新版本，订阅会保留。',
+      '',
+      'Uninstall Clash Sing?',
+      'This also deletes the Clash Sing subscriptions and settings of every account on this PC. This can’t be undone.',
+      'To update, click No and install the new version. Your subscriptions will be kept.',
+    ]);
+  });
+
   test('系统代理模式下没断开就卸载：关掉 App 开的系统代理，别的代理不动', () {
     final uninstall =
         RegExp(r'procedure CurUninstallStepChanged\(.*?\nend;', dotAll: true).firstMatch(iss)?.group(0) ?? '';
@@ -122,6 +196,21 @@ void main() {
     final notify = disable.substring(disable.indexOf('RegWriteDWordValue'));
     expect(notify, contains('InternetSetOption(0, 39, 0, 0)'));
     expect(notify, contains('InternetSetOption(0, 37, 0, 0)'));
+  });
+
+  test('开着开机自启卸载：删掉指向本程序的自启项，指向别处的不动', () {
+    final uninstall =
+        RegExp(r'procedure CurUninstallStepChanged\(.*?\nend;', dotAll: true).firstMatch(iss)?.group(0) ?? '';
+    expect(uninstall, contains('RemoveAutoStart();'));
+    final remove = RegExp(r'procedure RemoveAutoStart\(\);.*?\nend;', dotAll: true).firstMatch(iss)?.group(0) ?? '';
+    // 键和值名与 auto_start_service.dart 写的一致
+    final service = File('lib/src/desktop/auto_start_service.dart').readAsStringSync();
+    expect(service, contains("_valueName = 'ClashSing'"));
+    expect(remove, contains(r"'Software\Microsoft\Windows\CurrentVersion\Run'"));
+    expect(remove, contains("RegDeleteValue(HKCU, Key, 'ClashSing')"));
+    // App 写的是「"<路径>" --autostart」：带引号的路径在最前面
+    expect(remove, contains(r"""'"' + ExpandConstant('{app}\{#MyAppExeName}') + '"'"""));
+    expect(remove, contains('Pos(Lowercase(Expected), Lowercase(Command)) <> 1'));
   });
 
   group('App 内更新：App 用 /INAPPUPDATE=<进程号> 启动安装程序', () {

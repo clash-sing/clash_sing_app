@@ -177,6 +177,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
   flutter::DartProject project(L"data");
+  // 用 Skia 画界面。没有显卡加速的电脑（虚拟机、远程桌面、缺显卡驱动）上，Impeller 每画
+  // 一帧用的 CPU 是 Skia 的十倍左右。这个开关以后会被 Flutter 去掉：升级 Flutter 时重新
+  // 比一次，Impeller 不再更费就删掉这一行。
+  project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 

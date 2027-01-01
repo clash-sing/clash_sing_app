@@ -201,7 +201,7 @@ Future<bool> confirmSwitchSubscription(
   );
 }
 
-/// 「全部更新」：点一下图标转一圈（900ms），告诉人已经开始了。
+/// 「更新全部」：点一下图标转一圈（900ms），告诉人已经开始了。
 class SyncAllButton extends StatefulWidget {
   const SyncAllButton({super.key, required this.tooltip, required this.onTap, this.iconSize = 20, this.builder});
 

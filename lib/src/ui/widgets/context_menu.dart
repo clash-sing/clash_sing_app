@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,8 +44,8 @@ class ContextMenuItem {
 /// 在 [position]（窗口坐标，例如鼠标事件的 globalPosition）弹出一个菜单；选了哪一项就调它的回调。
 Future<void> showContextMenuAt(BuildContext context, Offset position, List<ContextMenuItem> items) {
   final overlay = _rootOverlay(context);
-  // 菜单的位置按这一层算。这一层不一定从窗口的左上角开始：Windows 上导航器在自己画的
-  // 标题栏下面，不换算的话菜单会往下偏一个标题栏的高度
+  // 菜单的位置按这一层算。这一层不一定从窗口的左上角开始：Windows 和 macOS 上导航器
+  // 在窗口顶条（WindowCaptionBar）下面，不换算的话菜单会往下偏一个顶条的高度
   final at = overlay.globalToLocal(position);
   return _show(context, RelativeRect.fromRect(at & Size.zero, Offset.zero & overlay.size), items);
 }
@@ -50,21 +54,37 @@ Future<void> showContextMenuAt(BuildContext context, Offset position, List<Conte
 RenderBox _rootOverlay(BuildContext context) =>
     Navigator.of(context, rootNavigator: true).overlay!.context.findRenderObject()! as RenderBox;
 
-Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenuItem> items) async {
+///
+/// [minWidth]、[maxHeight]：菜单最窄多宽、最高多高（项多时自己滚动）。
+Future<void> _show(
+  BuildContext context,
+  RelativeRect position,
+  List<ContextMenuItem> items, {
+  double minWidth = 0,
+  double maxHeight = double.infinity,
+}) async {
   final tone = AppTone.of(context);
   // 有打勾的项时，别的项也空出那个位置：整个菜单的字从同一条线开始
   final marks = items.any((item) => item.checked != null);
+  // 菜单比窗口高时从头列起，打勾的那一项可能在下面看不见：打开后把它滚到中间
+  final checked = GlobalKey();
+  final checkedIndex = items.indexWhere((item) => item.checked == true);
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (checked.currentContext case final item?) Scrollable.ensureVisible(item, alignment: 0.5);
+  });
+  // 框架默认的宽度：112 到 280
+  final width = math.max(112.0, minWidth);
+  // 名字后面带说明时，框架默认的最大宽度放不下两段字：放宽，字号放大时跟着放大。比窗口宽时框架会收住
+  final widest = items.any((item) => item.note != null) ? 420 * MediaQuery.textScalerOf(context).scale(1) : 280.0;
   final picked = await showMenu<int>(
     context: context,
     // 开在最外层的导航器上：菜单开着的时候，下面的页面不再是最上面的一页，
     // 页面级的快捷键（连接、换页、测速）就不会在菜单背后生效
     useRootNavigator: true,
     position: position,
-    // 名字后面带说明时，框架默认的最大宽度（280）放不下两段字：放宽，字号放大时跟着放大。
-    // 比窗口宽时框架会收住。最小宽度是框架的默认值
-    constraints: items.any((item) => item.note != null)
-        ? BoxConstraints(minWidth: 112, maxWidth: 420 * MediaQuery.textScalerOf(context).scale(1))
-        : null,
+    // 鼠标操作的平台：点一下菜单就完整地在那里，和系统自己的菜单一样。框架默认用 300 毫秒从一角展开
+    popUpAnimationStyle: isDesktopPlatform ? AnimationStyle.noAnimation : null,
+    constraints: BoxConstraints(minWidth: width, maxWidth: math.max(width, widest), maxHeight: maxHeight),
     items: [
       for (final (i, item) in items.indexed) ...[
         if (item.divider) const PopupMenuDivider(height: 9),
@@ -92,6 +112,7 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
             children: [
               if (marks)
                 SizedBox(
+                  key: i == checkedIndex ? checked : null,
                   width: 26,
                   child: item.checked == true ? Icon(CsIcons.check, size: 18, color: tone.ink) : null,
                 ),
@@ -106,7 +127,12 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: AppType.s13,
-                    fontWeight: FontWeight.w600,
+                    // 鼠标操作的平台：平时常规，选中的那一项粗体，不只靠前面的勾
+                    fontWeight: !isDesktopPlatform
+                        ? FontWeight.w600
+                        : item.checked == true
+                        ? FontWeight.w700
+                        : FontWeight.w400,
                     color: item.destructive ? tone.bad : tone.ink,
                   ),
                 ),
@@ -133,7 +159,10 @@ Future<void> _show(BuildContext context, RelativeRect position, List<ContextMenu
 }
 
 /// 在 [anchor] 这个部件的下沿弹出菜单（按钮点开的菜单用）：菜单的一条边和按钮对齐。
-Future<void> showMenuBelow(BuildContext anchor, List<ContextMenuItem> items, {bool alignEnd = false}) {
+///
+/// [field]：[anchor] 是一个下拉框。菜单从框下 4 开始、左边对齐、不比框窄；下面放不下时菜单自己滚动，
+/// 不往上移盖住框。
+Future<void> showMenuBelow(BuildContext anchor, List<ContextMenuItem> items, {bool alignEnd = false, bool field = false}) {
   final box = anchor.findRenderObject()! as RenderBox;
   final overlay = _rootOverlay(anchor);
   final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
@@ -147,6 +176,17 @@ Future<void> showMenuBelow(BuildContext anchor, List<ContextMenuItem> items, {bo
       anchor,
       RelativeRect.fromLTRB(overlay.size.width, top + 2, right, overlay.size.height - top - 2),
       items,
+    );
+  }
+  if (field) {
+    // 右边距比左边距大时，框架把菜单的左边放在左边距上（和上面反过来）
+    return _show(
+      anchor,
+      RelativeRect.fromLTRB(topLeft.dx, top + 4, topLeft.dx + 1, 0),
+      items,
+      minWidth: box.size.width,
+      // 框架给窗口四边留 8
+      maxHeight: overlay.size.height - top - 4 - 8,
     );
   }
   final rect = Rect.fromLTWH(topLeft.dx, top + 4, box.size.width, 0);
@@ -173,13 +213,14 @@ class ContextMenuRegion extends StatelessWidget {
   final List<ContextMenuItem> items;
 
   /// 菜单打开、关上时各叫一次：菜单开着时 [child] 可以一直画成鼠标停着的样子，看得出是对哪一项的。
+  /// 关上时这一块可能已经不在了（列表重新排过）：接的一方自己看还在不在。
   final ValueChanged<bool>? onOpenChanged;
   final Widget child;
 
   Future<void> _open(BuildContext context, Offset position) async {
     onOpenChanged?.call(true);
     await showContextMenuAt(context, position, items);
-    if (context.mounted) onOpenChanged?.call(false);
+    onOpenChanged?.call(false);
   }
 
   @override
@@ -258,11 +299,14 @@ Widget buildTextMenu(BuildContext context, TextSelectionToolbarAnchors anchors, 
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(
-                        AdaptiveTextSelectionToolbar.getButtonLabel(context, item),
+                        // Mac 上系统的词是「拷贝」，和菜单栏「编辑」里一样
+                        defaultTargetPlatform == TargetPlatform.macOS && item.type == ContextMenuButtonType.copy
+                            ? S.of(context).menuCopy
+                            : AdaptiveTextSelectionToolbar.getButtonLabel(context, item),
                         maxLines: 1,
                         style: theme.textTheme.labelLarge!.copyWith(
                           fontSize: AppType.s13,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w400,
                           color: tone.ink,
                         ),
                       ),

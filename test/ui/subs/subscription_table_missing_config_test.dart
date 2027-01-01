@@ -11,8 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../widgets/subscription_row_harness.dart';
 
 /// 库里有这条订阅、配置文件却不在（例如重装时配置文件被删了、数据库留着）：
-/// 鼠标操作的平台的订阅表里照样有这一行，能更新、能删；更新成功后恢复成平常的样子。
-/// 触控的平台不变。
+/// 订阅页里照样有这一项，能更新、能删；更新成功后恢复成平常的样子。
 void main() {
   const name = '示例订阅';
   const note = '配置文件读不到，更新后可用';
@@ -52,7 +51,7 @@ void main() {
   testWidgets('桌面：英文说明里不说 node', (tester) async {
     await pumpSubscriptionRow(tester, entry: entry, configMissing: true, locale: const Locale('en'));
     await tester.pumpAndSettle();
-    expect(find.text("Can't read the config file. Update to use it."), findsOneWidget);
+    expect(find.text("Can’t read the config file. Update to use it."), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('桌面：右键菜单里有更新和删除', (tester) async {
@@ -166,10 +165,58 @@ void main() {
     await tester.pumpAndSettle();
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets('手机：仍然不显示这种订阅', (tester) async {
-    await pumpSubscriptionRow(tester, entry: entry, configMissing: true);
+  testWidgets('手机：这一块有名字和说明；点它先更新，不换成当前订阅；菜单里能更新、编辑、删除', (tester) async {
+    var switched = 0;
+    var fetched = 0;
+    final (:cubit, :id) = await pumpSubscriptionRow(
+      tester,
+      entry: entry,
+      configMissing: true,
+      onTap: () => switched++,
+      fetcher: (profile) async {
+        fetched++;
+        throw Exception('fetch failed');
+      },
+    );
     await tester.pumpAndSettle();
-    expect(find.text(name), findsNothing);
+    expect(find.text(name), findsOneWidget);
+    expect(find.text(note), findsOneWidget);
+    // 读不出来不是更新失败
+    expect(find.byKey(const ValueKey('subscription_failure_action')).hitTestable(), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('$name.*$note')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('subscription_more')));
+    await tester.pumpAndSettle();
+    expect(find.text('更新订阅'), findsOneWidget);
+    expect(find.text('编辑订阅'), findsOneWidget);
+    expect(find.text('删除订阅'), findsOneWidget);
+    Navigator.of(tester.element(find.text('更新订阅'))).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(name));
+    await tester.pump();
+    expect(switched, 0);
+    expect(fetched, 1);
+    await waitUntil(tester, () => cubit.state.entryOf(id)?.failure != null);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('subscription_failure_action')).hitTestable(), findsOneWidget);
+    expect(find.text(note), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('手机：更新成功后说明消失，点它换成当前订阅', (tester) async {
+    var switched = 0;
+    final (:cubit, :id) = await pumpSubscriptionRow(
+      tester,
+      entry: entry,
+      configMissing: true,
+      onTap: () => switched++,
+      fetcher: (profile) async => ok(profile.url),
+    );
+    await tester.runAsync(() => cubit.sync(id, toast: false));
+    await tester.pumpAndSettle();
     expect(find.text(note), findsNothing);
+    await tester.tap(find.text(name));
+    await tester.pump();
+    expect(switched, 1);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

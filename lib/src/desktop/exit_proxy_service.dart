@@ -10,7 +10,7 @@ abstract class ExitProxyApplier {
   /// 读取当前内核代理状态（取缓存的最近状态）。
   Future<ProxyState> currentState();
 
-  /// 停止代理（与页面手动关闭代理同一路径，含系统代理清理）。
+  /// 停止代理（与页面手动关闭代理同一路径，含把系统代理写回打开前的设置）。
   Future<void> stop();
 }
 

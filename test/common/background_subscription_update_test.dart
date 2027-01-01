@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/background_subscription_update.dart';
 import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
 import 'package:clash_sing_app/src/injection.dart';
@@ -16,11 +17,13 @@ import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/fake_path_provider.dart';
 import '../helpers/noop_flutter_sing_box.dart';
+import '../helpers/recording_vpn_bloc.dart';
 
 Map<String, dynamic> _config(String node) => {
       'dns': <String, dynamic>{},
@@ -36,15 +39,9 @@ Map<String, dynamic> _config(String node) => {
 class _KernelSpy extends NoopFlutterSingBox {
   final List<String> configAtReload = [];
   Object? error;
-  void Function()? onReload;
-
-  /// 进程在通知内核之前被结束：这一次调用不再往下走，也不返回。
-  bool killedBeforeReload = false;
 
   @override
   Future<void> serviceReload() async {
-    if (killedBeforeReload) return Completer<void>().future;
-    onReload?.call();
     if (error != null) throw error!;
     configAtReload.add(await (await CoreStorage().getUsingConfig()).readAsString());
   }
@@ -61,6 +58,19 @@ class _KilledAfterSave extends ProfileRepository {
     await super.updateProfile(entry, configJson: configJson);
     saved.complete();
     return Completer<void>().future;
+  }
+}
+
+/// 合并配置读到附加规则时调用 [onMerging]：这时合并还没有写完。
+class _MergeHook extends AppendRuleRepository {
+  _MergeHook({super.db});
+
+  void Function()? onMerging;
+
+  @override
+  List<AppendRuleEntry> effectiveRules(int profileId) {
+    onMerging?.call();
+    return super.effectiveRules(profileId);
   }
 }
 
@@ -137,28 +147,62 @@ void main() {
 
   SubscriptionAutoUpdater updater() => SubscriptionAutoUpdater(now: () => now);
 
-  test('内容变了：写好新配置以后重载内核，重载时读到的是新节点', () async {
+  test('内容变了：只写好新配置，不断开正在用的连接；打开 App 时重载一次，读到的是新节点', () async {
     await add();
     final next = await updateDueInBackground(updater());
+    expect(next, now.add(const Duration(hours: 1)));
+    expect(kernel.configAtReload, isEmpty, reason: '界面不在，不能断开连接');
 
+    await catchUpWithBackground();
+    await catchUpWithBackground();
     expect(kernel.configAtReload, hasLength(1));
     expect(kernel.configAtReload.single, contains('node-b'));
     expect(kernel.configAtReload.single, isNot(contains('node-a')));
-    expect(next, now.add(const Duration(hours: 1)));
   });
+
+  // 连着时，当前订阅的新内容会让内核重启，这时正在下载的那一个会中断。没连着时不会，仍是最旧的先：
+  // 当前订阅排在后面的话，接着点连接要先等前面几个
+  for (final connected in [true, false]) {
+    test('App 打开着时自动更新：${connected ? '连着，当前订阅最后' : '没连着，仍是最旧的先'}', () async {
+      final vpn = RecordingVpnBloc();
+      addTearDown(vpn.close);
+      if (connected) vpn.push(const VpnState(proxyState: ProxyStarted()));
+      sl.registerSingleton<VpnBloc>(vpn);
+      final current = await add(lastUpdated: now.subtract(const Duration(hours: 3)));
+      final other = await add(url: 'https://example.com/other');
+      await repo.selectProfile(current);
+      final downloads = <int>[];
+      fetcher = (p) async {
+        downloads.add(p.id);
+        return _fetched(p, 'node-b', now);
+      };
+      await updater().checkDue();
+      expect(downloads, connected ? [other, current] : [current, other]);
+    });
+  }
 
   test('内容没变：不重载，不断开正在用的连接', () async {
     await add(node: 'node-b');
     await updateDueInBackground(updater());
+    await catchUpWithBackground();
     expect(kernel.configAtReload, isEmpty);
   });
 
-  test('上一轮换了内容、这一轮没变：这一轮不重载', () async {
+  test('后台更新了两轮：打开 App 时重载一次，用最新的内容', () async {
     await add();
     await updateDueInBackground(updater());
-    final later = now.add(const Duration(hours: 2));
-    await updateDueInBackground(SubscriptionAutoUpdater(now: () => later));
-    expect(kernel.configAtReload, hasLength(1));
+    fetcher = (p) async => _fetched(p, 'node-c', now.add(const Duration(hours: 2)));
+    await updateDueInBackground(SubscriptionAutoUpdater(now: () => now.add(const Duration(hours: 2))));
+    await catchUpWithBackground();
+    expect(kernel.configAtReload, [contains('node-c')]);
+  });
+
+  test('上一轮换了内容、这一轮没变：打开 App 时照样用上', () async {
+    await add();
+    await updateDueInBackground(updater());
+    await updateDueInBackground(SubscriptionAutoUpdater(now: () => now.add(const Duration(hours: 2))));
+    await catchUpWithBackground();
+    expect(kernel.configAtReload, [contains('node-b')]);
   });
 
   test('没有到期的：不下载，也不重载', () async {
@@ -181,10 +225,54 @@ void main() {
     expect(kernel.configAtReload, isEmpty);
   });
 
-  test('内核这时已经停了：不抛出，照样给出下一次的时间', () async {
+  test('界面进程还在、但不在前台：不重载，回到前台再重载', () async {
+    final binding = TestWidgetsFlutterBinding.instance;
+    addTearDown(binding.resetInternalState);
     await add();
+    await updateDueInBackground(updater());
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await catchUpWithBackground();
+    expect(kernel.configAtReload, isEmpty);
+
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await catchUpWithBackground();
+    expect(kernel.configAtReload, [contains('node-b')]);
+  });
+
+  test('合并配置期间退到后台：不重载，回到前台再重载', () async {
+    final binding = TestWidgetsFlutterBinding.instance;
+    addTearDown(binding.resetInternalState);
+    final rules = _MergeHook(db: db);
+    await rules.ready;
+    sl.registerSingleton<AppendRuleRepository>(rules);
+    await add();
+    await updateDueInBackground(updater());
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    var merging = 0;
+    rules.onMerging = () {
+      merging++;
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    };
+    await catchUpWithBackground();
+    expect(merging, 1, reason: '前提：开始合并时还在前台');
+    expect(kernel.configAtReload, isEmpty, reason: '合并完时界面已经不在前台，不能断开连接');
+    expect(SettingsStorage().backgroundUpdateUnapplied, isTrue, reason: '还没有用上');
+
+    rules.onMerging = null;
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await catchUpWithBackground();
+    expect(kernel.configAtReload, [contains('node-b')]);
+    expect(SettingsStorage().backgroundUpdateUnapplied, isFalse);
+  });
+
+  test('打开 App 时内核已经停了：不抛出，之后也不再重载', () async {
+    await add();
+    await updateDueInBackground(updater());
     kernel.error = PlatformException(code: 'SERVICE_RELOAD_FAILED');
-    expect(await updateDueInBackground(updater()), now.add(const Duration(hours: 1)));
+    await catchUpWithBackground();
+    kernel.error = null;
+    await catchUpWithBackground();
+    expect(kernel.configAtReload, isEmpty);
   });
 
   /// 换成另一个进程：数据库、配置文件和设置还是那一份，内存里的都重新来。
@@ -211,49 +299,31 @@ void main() {
     expect(kernel.configAtReload, isEmpty);
   }
 
-  /// 后台更新写好了生效配置、通知内核之前被结束。
-  Future<void> killedBeforeReload() async {
-    await add();
-    await MergeSingboxConfig.merge();
-    await newProcess();
-    kernel.killedBeforeReload = true;
-    unawaited(updateDueInBackground(updater()));
-    await Future.doWhile(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-      return !(await usingConfig()).contains('node-b');
-    });
-    kernel.killedBeforeReload = false;
-  }
-
   group('更新到一半进程被结束', () {
-    for (final (name, kill) in [('合并配置之前', killedAfterSave), ('通知内核之前', killedBeforeReload)]) {
-      test('$name：任务重跑时补做，内核用上新节点；只补一次', () async {
-        await kill();
-        await newProcess();
-        await updateDueInBackground(updater());
-        expect(kernel.configAtReload, [contains('node-b')]);
+    test('合并配置之前：任务重跑时不重载，打开 App 时用上；只重载一次', () async {
+      await killedAfterSave();
+      await newProcess();
+      await updateDueInBackground(updater());
+      expect(kernel.configAtReload, isEmpty);
 
-        await newProcess();
-        await updateDueInBackground(updater());
-        expect(kernel.configAtReload, hasLength(1));
-      });
+      await newProcess();
+      await catchUpWithBackground();
+      await catchUpWithBackground();
+      expect(kernel.configAtReload, [contains('node-b')]);
+    });
 
-      test('$name：打开 App 时补做，不用重新下载；只补一次', () async {
-        await kill();
-        await newProcess();
-        var fetched = 0;
-        fetcher = (p) async {
-          fetched++;
-          return _fetched(p, 'node-b', now);
-        };
-        await catchUpWithBackground();
-        expect(kernel.configAtReload, [contains('node-b')]);
-
-        await catchUpWithBackground();
-        expect(kernel.configAtReload, hasLength(1));
-        expect(fetched, 0, reason: '不应该再下载');
-      });
-    }
+    test('合并配置之前：打开 App 时补做，不用重新下载', () async {
+      await killedAfterSave();
+      await newProcess();
+      var fetched = 0;
+      fetcher = (p) async {
+        fetched++;
+        return _fetched(p, 'node-b', now);
+      };
+      await catchUpWithBackground();
+      expect(kernel.configAtReload, [contains('node-b')]);
+      expect(fetched, 0, reason: '不应该再下载');
+    });
 
     test('另一个订阅的文件读不了：打开 App 时照样补做选中的', () async {
       await killedAfterSave();
@@ -311,7 +381,7 @@ void main() {
       expect(kernel.configAtReload, isEmpty);
     });
 
-    test('已经下载完、正在写：写完并让内核用上，才算停下', () async {
+    test('已经下载完、正在写：写完、合并好配置，才算停下', () async {
       final id = await add();
       final slow = _SlowSave(db: db, pathOf: testProfilePathOf(tmpDir.path));
       await newProcess(slow);
@@ -323,7 +393,7 @@ void main() {
       await done;
 
       expect(repo.getProfile(id)!.lastUpdated, now);
-      expect(kernel.configAtReload, [contains('node-b')]);
+      expect(await usingConfig(), contains('node-b'));
     });
   });
 
@@ -340,12 +410,11 @@ void main() {
       sl.registerSingleton<SubscriptionItemCubit>(ui.$2);
     }
 
-    test('后台更新过：马上显示新的更新时间和节点，不重新下载，不重载', () async {
+    test('后台更新过：马上显示新的更新时间和节点，内核用上新内容，不重新下载', () async {
       final id = await add();
       final ui = await uiWith(id);
       await newProcess();
       await updateDueInBackground(updater());
-      kernel.configAtReload.clear();
 
       backTo(ui);
       var fetched = 0;
@@ -361,7 +430,7 @@ void main() {
       final item = ui.$2.state.entryOf(id)!;
       expect(item.profile!.lastUpdated, now);
       expect(jsonEncode(item.singBox!.toJson()), contains('node-b'));
-      expect(kernel.configAtReload, isEmpty);
+      expect(kernel.configAtReload, [contains('node-b')]);
     });
 
     test('离开前更新失败、后台更新成功：「更新失败」那一行去掉', () async {
@@ -380,7 +449,7 @@ void main() {
       expect(ui.$2.state.entryOf(id)!.syncStatus, SyncStatus.success);
     });
 
-    test('离开前更新时跳过了节点、后台更新成功：「跳过 N 个不能用的节点」那一行去掉', () async {
+    test('离开前更新时跳过了节点、后台更新成功：「跳过 N 个配置有错或不支持的节点」那一行去掉', () async {
       final id = await add();
       final ui = await uiWith(id);
       const skipped = [SkippedOutbound(tag: 'node-x', type: 'vless', reason: 'invalid uuid')];
@@ -451,26 +520,12 @@ void main() {
   group('两个订阅（第一个是选中的）', () {
     const otherUrl = 'https://example.com/other';
 
-    test('选中的放在最后更新，哪怕它最早到期；更新完重载一次，这时没有别的下载', () async {
-      await add(lastUpdated: now.subtract(const Duration(hours: 3)));
-      await add(url: otherUrl, node: 'node-c');
-      final steps = <String>[];
-      fetcher = (p) async {
-        steps.add(p.url);
-        return _fetched(p, p.url == otherUrl ? 'node-d' : 'node-b', now);
-      };
-      kernel.onReload = () => steps.add('重载');
-      final next = await updateDueInBackground(updater());
-
-      expect(steps, [otherUrl, 'https://example.com/sub', '重载']);
-      expect(kernel.configAtReload.single, contains('node-b'));
-      expect(next, now.add(const Duration(hours: 1)));
-    });
-
     test('只有没选中的到期：更新它，不重载', () async {
       await add(lastUpdated: now.subtract(const Duration(minutes: 10)));
       final other = await add(url: otherUrl, node: 'node-c');
       await updateDueInBackground(updater());
+
+      await catchUpWithBackground();
 
       expect(repo.getProfile(other)!.lastUpdated, now);
       expect(kernel.configAtReload, isEmpty);

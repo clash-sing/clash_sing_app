@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,9 +46,27 @@ void main() {
       expect(desktopShortcutLabel(DesktopCommand.testLatency, macOS: false), 'F5');
     });
 
-    test('回车键：Windows 写 Enter，macOS 写 Return（Mac 键盘上那颗键叫 Return）', () {
+    // Mac 键盘上 F5 默认是系统功能键，要先按住 fn；⌘R 是 Mac 上「重新来一次」的习惯
+    test('测延迟：macOS 用 ⌘R（F5 照样认），Windows 只有 F5', () {
+      expect(desktopCommandFor(LogicalKeyboardKey.keyR, primary: true, macOS: true), DesktopCommand.testLatency);
+      expect(desktopCommandFor(LogicalKeyboardKey.f5, primary: false, macOS: true), DesktopCommand.testLatency);
+      expect(desktopCommandFor(LogicalKeyboardKey.keyR, primary: true, macOS: false), isNull);
+      expect(desktopShortcutLabel(DesktopCommand.testLatency, macOS: true), '⌘R');
+    });
+
+    test('回车键：Windows 写 Enter，macOS 写 ⏎（↩ 会落到 emoji 字体，画成彩色的图）', () {
       expect(desktopShortcutLabel(DesktopCommand.togglePower, macOS: false), 'Ctrl+Enter');
-      expect(desktopShortcutLabel(DesktopCommand.togglePower, macOS: true), '⌘Return');
+      expect(desktopShortcutLabel(DesktopCommand.togglePower, macOS: true), '⌘⏎');
+    });
+
+    test('设置：macOS 写系统通用的 ⌘,；Windows 写 Ctrl+5', () {
+      expect(desktopShortcutLabel(DesktopCommand.settings, macOS: true), '⌘,');
+      expect(desktopShortcutLabel(DesktopCommand.settings, macOS: false), 'Ctrl+5');
+    });
+
+    test('返回上一页：macOS 上 ⌘. 也行', () {
+      expect(backShortcutLabel(macOS: true), 'Esc / ⌘.');
+      expect(backShortcutLabel(macOS: false), 'Esc');
     });
   });
 
@@ -103,6 +123,25 @@ void main() {
       expect(got, isEmpty);
     });
 
+    // ⌃⌘F 是系统的「进入全屏幕」：不拿来搜索，把键留给菜单栏
+    testWidgets('macOS：⌘ 加上 ⌃ 的组合不响应，键也不吞掉', (tester) async {
+      final got = <DesktopCommand>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DesktopShortcuts(macOS: true, onCommand: got.add, child: const Scaffold()),
+        ),
+      );
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.keyF), isFalse);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      expect(got, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      expect(got, [DesktopCommand.search]);
+    });
+
     testWidgets('焦点在输入框里：Ctrl+Enter 不连接、不断开；别的命令照常', (tester) async {
       final got = <DesktopCommand>[];
       await tester.pumpWidget(
@@ -120,6 +159,95 @@ void main() {
       await ctrl(tester, LogicalKeyboardKey.digit2);
       expect(got, [DesktopCommand.proxies]);
     });
+
+    testWidgets('现在做不了的命令：不响应，键也不吞掉', (tester) async {
+      final got = <DesktopCommand>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DesktopShortcuts(
+            macOS: false,
+            unavailable: const {DesktopCommand.testLatency},
+            onCommand: got.add,
+            child: const Scaffold(),
+          ),
+        ),
+      );
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.f5), isFalse);
+      desktopMenuCommands.add(DesktopCommand.testLatency);
+      await tester.pump();
+      await ctrl(tester, LogicalKeyboardKey.digit2);
+      expect(got, [DesktopCommand.proxies]);
+    });
+
+    testWidgets('Mac 菜单栏里点的：和按键一样回调；开着对话框时不响应', (tester) async {
+      final got = await pump(tester);
+      desktopMenuCommands.add(DesktopCommand.togglePower);
+      await tester.pump();
+      expect(got, [DesktopCommand.togglePower]);
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      desktopMenuCommands.add(DesktopCommand.togglePower);
+      await tester.pump();
+      expect(got, hasLength(1));
+    });
+
+    // 窗口藏着的时候不出帧：连接状态变了，界面还没跟上，菜单的命令要按显示出来以后的状态做
+    testWidgets('Mac 菜单栏里点的：等界面跟上最新的状态再执行', (tester) async {
+      final got = <String>[];
+      late StateSetter change;
+      var phase = '连着';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              change = setState;
+              final now = phase;
+              return DesktopShortcuts(macOS: false, onCommand: (_) => got.add(now), child: const Scaffold());
+            },
+          ),
+        ),
+      );
+      change(() => phase = '断开');
+      desktopMenuCommands.add(DesktopCommand.togglePower);
+      await tester.pump();
+      expect(got, ['断开']);
+    });
+
+    testWidgets('Mac 菜单栏里哪些能点：开着对话框时都不能，关掉以后恢复，做不了的一直不能', (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const wire = MethodChannel('com.clashsing.desktop');
+      final sent = <List<Object?>>[];
+      messenger.setMockMethodCallHandler(wire, (call) async {
+        if (call.method == 'setMenuCommands') sent.add(call.arguments as List<Object?>);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(wire, null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DesktopShortcuts(
+            macOS: true,
+            unavailable: const {DesktopCommand.testLatency},
+            onCommand: (_) {},
+            child: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showDialog<void>(context: context, builder: (_) => const AlertDialog(title: Text('dialog'))),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final all = [for (final c in DesktopCommand.values) if (c != DesktopCommand.testLatency) c.name];
+      expect(sent.last, all);
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(sent.last, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(sent.last, all);
+    }, skip: !Platform.isMacOS);
 
     testWidgets('部件撤掉以后不再听键', (tester) async {
       final got = await pump(tester);

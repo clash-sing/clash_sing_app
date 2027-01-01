@@ -1,28 +1,25 @@
 import 'dart:ui' as ui;
 
-import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 鼠标操作的平台上窗口的外框：侧栏和窗口顶条底下的那一层。内容面是盖在它上面的一张纸。
 ///
-/// 连没连上由外框说：连上是从连接开关那里亮起来的蓝，没连上是带一点蓝的灰。
-/// 浅色主题是淡的底、深的字，深色主题是深的底、白的字：明暗一眼分得开。
+/// 连没连上由外框说：连上时两种主题都是一整片深蓝，开关附近略亮；没连上是带一点蓝的灰，
+/// 浅色主题是浅的，深色主题是深的。
 abstract final class WindowFrame {
-  static const _lightOn = [Color(0xFFB4C7FF), Color(0xFFCBD8FF), Color(0xFFDDE5FF), Color(0xFFE6ECFF)];
-  static const _darkOn = [Color(0xFF213F8E), Color(0xFF172F6C), Color(0xFF0B1C48), Color(0xFF071335)];
-  static const _lightOff = [Color(0xFFEFF1F6), Color(0xFFE6E9F1)];
-  static const _darkOff = [Color(0xFF12151E), Color(0xFF1B202D)];
-
-  /// 外框上选中的那一项的底和细边：浅色是一块白，深色是淡淡的一块亮。实心的深蓝留给内容面。
-  static Color slab(Brightness brightness) =>
-      brightness == Brightness.light ? const Color(0xB8FFFFFF) : const Color(0x26FFFFFF);
-  static Color slabLine(Brightness brightness) =>
-      brightness == Brightness.light ? const Color(0x0F051A48) : const Color(0x1AFFFFFF);
+  static const _lightOn = [Color(0xFF0F2F70), Color(0xFF0C2860), Color(0xFF0A2356), Color(0xFF08204F)];
+  static const _darkOn = [Color(0xFF0E2757), Color(0xFF0B2049), Color(0xFF091B3F), Color(0xFF081838)];
+  static const _lightOff = [Color(0xFFEEF1F6), Color(0xFFE5EAF1)];
+  static const _darkOff = [Color(0xFF11151E), Color(0xFF1A202D)];
 
   /// 关着的连接开关的轨道：和外框、和白的滑块都不低于 3:1，这颗最要紧的控件要看得出形状。
   static Color switchOff(Brightness brightness) =>
-      brightness == Brightness.light ? const Color(0xFF777C8A) : const Color(0x61FFFFFF);
+      brightness == Brightness.light ? const Color(0xFF757D8A) : const Color(0x61FFFFFF);
+
+  /// 连接失败时的轨道：[switchOff] 上盖一层报警红 [bad]。深色主题的报警红很浅，盖得少一些，白的滑块才看得清。
+  static Color switchFailed(Brightness brightness, Color bad) =>
+      Color.alphaBlend(bad.withValues(alpha: brightness == Brightness.light ? 0.6 : 0.4), switchOff(brightness));
 
   /// 外框的颜色。连上：从连接开关向外；没连上：从上往下。
   static List<Color> colors(Brightness brightness, {required bool connected}) => switch ((brightness, connected)) {
@@ -33,7 +30,12 @@ abstract final class WindowFrame {
   };
 
   /// 铺满 [window] 的外框底色。[center] 是连接开关的中心：连上时最亮的地方在那里。
-  static Shader shader(Brightness brightness, {required bool connected, required Rect window, required Offset center}) {
+  static Shader shader(
+    Brightness brightness, {
+    required bool connected,
+    required Rect window,
+    required Offset center,
+  }) {
     final list = colors(brightness, connected: connected);
     if (!connected) {
       return LinearGradient(
@@ -43,28 +45,45 @@ abstract final class WindowFrame {
       ).createShader(window);
     }
     // 竖着长一些的椭圆：光顺着侧栏往上走，不往内容面那边摊开
-    final (rx, ry, stops) = brightness == Brightness.light
-        ? (440.0, 500.0, const [0.0, 0.36, 0.76, 1.0])
-        : (420.0, 460.0, const [0.0, 0.38, 0.78, 1.0]);
+    const rx = 420.0, ry = 460.0;
     final stretch = Matrix4.identity()
       ..translateByDouble(center.dx, center.dy, 0, 1)
       ..scaleByDouble(1, ry / rx, 1, 1);
-    return ui.Gradient.radial(Offset.zero, rx, list, stops, TileMode.clamp, stretch.storage);
+    return ui.Gradient.radial(
+      Offset.zero,
+      rx,
+      list,
+      const [0.0, 0.38, 0.78, 1.0],
+      TileMode.clamp,
+      stretch.storage,
+    );
   }
 }
 
 /// 鼠标操作的平台自己的一组颜色，和 [AppTone] 一起挂在主题上，连接和断开时一起渐变。
 class DesktopTone extends ThemeExtension<DesktopTone> {
-  const DesktopTone({required this.frame, required this.accent, required this.accentText});
+  const DesktopTone({
+    required this.frame,
+    required this.accent,
+    required this.trail,
+    required this.slab,
+    required this.slabLine,
+  });
 
   /// 画在外框上的东西用的色调。
   final AppTone frame;
 
-  /// 网速曲线、订阅用量条。已连接时是品牌蓝，没连接时和选中同色：蓝只说「连着」。
+  /// 网速曲线、内容面上「已连接」三个字。已连接时是品牌蓝，没连接时和选中同色：蓝只说「连着」。
   final Color accent;
 
-  /// 内容面上「已连接」三个字。
-  final Color accentText;
+  /// 网速曲线旧的那一头：线从这个颜色过渡到 [accent]。
+  final Color trail;
+
+  /// 外框上选中的那一项的底和细边。连上时是比外框亮一档的同一种蓝，不用品牌蓝：鲜亮的蓝只留给连接开关。
+  /// 没连上时浅色是一块白，深色是亮一些的蓝灰
+  /// （不透明：半透明的白在换颜色的中途会先变亮再变暗）。
+  final Color slab;
+  final Color slabLine;
 
   static DesktopTone of(BuildContext context) {
     final theme = Theme.of(context);
@@ -72,37 +91,63 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
   }
 
   static DesktopTone resolve(Brightness brightness, {required bool connected}) {
-    final base = AppTone.resolve(brightness, connected: connected);
+    final base = AppTone.resolve(brightness, connected: connected, desktop: true);
+    if (connected) {
+      return DesktopTone(
+        // 连上以后外框在两种主题里都是深蓝：上面的字、圆点、报警色都用深色主题的那一套
+        frame: _frame(
+          AppTone.resolve(Brightness.dark, connected: true, desktop: true),
+          light: false,
+          page: WindowFrame.colors(brightness, connected: true).first,
+          mut: const Color(0xFFCBDFFE),
+          dot: const Color(0xFF599AFF),
+        ),
+        accent: base.power,
+        trail: brightness == Brightness.light ? const Color(0xFF19A9C9) : const Color(0xFF37C6DC),
+        slab: brightness == Brightness.light ? const Color(0xFF27509B) : const Color(0xFF224482),
+        slabLine: const Color(0x0027509B),
+      );
+    }
     final light = brightness == Brightness.light;
-    final frame = _frame(base, light: light, connected: connected);
-    if (!connected) return DesktopTone(frame: frame, accent: base.sel, accentText: base.sel);
     return DesktopTone(
-      frame: frame,
-      accent: light ? const Color(0xFF3A5FC4) : const Color(0xFF8CA4F0),
-      accentText: light ? const Color(0xFF2449BE) : const Color(0xFF9DB4FF),
+      frame: _frame(
+        base,
+        light: light,
+        page: WindowFrame.colors(brightness, connected: false).last,
+        mut: light ? const Color(0xFF495262) : const Color(0xFFB7C1D0),
+        dot: light ? const Color(0xFF7C8492) : const Color(0xFF8B98AF),
+      ),
+      accent: base.sel,
+      trail: base.sel,
+      slab: light ? const Color(0xB8FFFFFF) : const Color(0xFF374054),
+      slabLine: light ? const Color(0x0F051A48) : const Color(0x1AFFFFFF),
     );
   }
 
-  static AppTone _frame(AppTone base, {required bool light, required bool connected}) {
-    Color pick(Color lightOn, Color lightOff, Color darkOn, Color darkOff) =>
-        light ? (connected ? lightOn : lightOff) : (connected ? darkOn : darkOff);
+  /// [light]：外框是浅的（浅色主题没连上）。[page] 是字压在上面最难看清的那一处底色。
+  static AppTone _frame(
+    AppTone base, {
+    required bool light,
+    required Color page,
+    required Color mut,
+    required Color dot,
+  }) {
     const white = Color(0xFFFFFFFF);
     return AppTone(
-      // 字压在上面最难看清的那一处底色
-      page: pick(const Color(0xFFB4C7FF), const Color(0xFFE6E9F1), const Color(0xFF213F8E), const Color(0xFF1B202D)),
+      page: page,
       // 鼠标停着的底
       card: light ? const Color(0x70FFFFFF) : const Color(0x14FFFFFF),
       bar: light ? const Color(0x70FFFFFF) : const Color(0x14FFFFFF),
-      ink: pick(const Color(0xFF101A36), const Color(0xFF191B23), white, white),
-      mut: pick(const Color(0xFF2F3D6B), const Color(0xFF4C5162), const Color(0xFFD3DCFF), const Color(0xFFB9C0D0)),
+      ink: light ? const Color(0xFF181C23) : white,
+      mut: mut,
       sel: light ? base.sel : white,
-      onSel: light ? base.onSel : const Color(0xFF2B4DA8),
+      onSel: light ? base.onSel : const Color(0xFF1E4FA8),
       track: light ? const Color(0x21051A48) : const Color(0x29FFFFFF),
-      // 开着的连接开关：轨道和滑块。正在连接时就是这个样子，所以没连上的那一组也一样
-      power: light ? const Color(0xFF2449BE) : white,
-      onPower: light ? white : const Color(0xFF2B4DA8),
-      powerRing: light ? const Color(0xFF2449BE) : white,
-      dot: pick(const Color(0xFF2449BE), const Color(0xFF868A99), const Color(0xFF7C9BFF), const Color(0xFF8E97AF)),
+      // 开着的连接开关：蓝的轨道，白的滑块。深的外框上用亮一些的同一种蓝，品牌蓝在那里不够 3:1
+      power: light ? AppTone.brand : const Color(0xFF2F7BF0),
+      onPower: white,
+      powerRing: light ? AppTone.brand : white,
+      dot: dot,
       bad: base.bad,
       scrim: base.scrim,
       shadow: base.shadow,
@@ -119,34 +164,15 @@ class DesktopTone extends ThemeExtension<DesktopTone> {
   DesktopTone copyWith() => this;
 
   @override
-  DesktopTone lerp(covariant ThemeExtension<DesktopTone>? other, double t) => other is! DesktopTone
-      ? this
-      : DesktopTone(
-          frame: frame.lerp(other.frame, t),
-          accent: Color.lerp(accent, other.accent, t)!,
-          accentText: Color.lerp(accentText, other.accentText, t)!,
-        );
-}
-
-/// 包住画在外框上的东西：里面的 [AppTone.of] 取到的是外框的那一组色调。触控的平台原样返回。
-class OnWindowFrame extends StatelessWidget {
-  const OnWindowFrame({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!isDesktopPlatform) return child;
-    final theme = Theme.of(context);
-    return Theme(
-      data: theme.copyWith(
-        extensions: [
-          for (final e in theme.extensions.values)
-            if (e is! AppTone) e,
-          DesktopTone.of(context).frame,
-        ],
-      ),
-      child: child,
+  DesktopTone lerp(covariant ThemeExtension<DesktopTone>? other, double t) {
+    if (other is! DesktopTone) return this;
+    Color c(Color a, Color b) => Color.lerp(a, b, t)!;
+    return DesktopTone(
+      frame: frame.lerp(other.frame, t),
+      accent: c(accent, other.accent),
+      trail: c(trail, other.trail),
+      slab: c(slab, other.slab),
+      slabLine: c(slabLine, other.slabLine),
     );
   }
 }

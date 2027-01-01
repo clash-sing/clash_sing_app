@@ -129,6 +129,26 @@ void main() {
     );
   });
 
+  test('提示文字：连不上系统服务、启动内核时出错，都不写英文原文', () {
+    String tip(VpnErrorKind kind, String reason) => trayMenuModelOf(
+      phase: ConnectionPhase.failed,
+      hasSubscription: true,
+      clashMode: null,
+      l10n: l10n,
+      failure: kind,
+      failureReason: reason,
+    ).tooltip;
+    expect(
+      tip(VpnErrorKind.kernelFiles, 'kernel files not written: sing-box.exe'),
+      'Clash Sing · 内核文件写不进去，现在不能连接。请检查磁盘空间和安全软件，然后重试。',
+    );
+    expect(tip(VpnErrorKind.serviceNotRunning, 'Helper config not found'), 'Clash Sing · 连不上系统服务。请重试，有提示时按提示安装或启动。');
+    expect(
+      tip(VpnErrorKind.other, 'start failed: sing-box exited: exit status 1; recent output: FATAL[0000] x'),
+      'Clash Sing · 启动内核时出错，全部原因在日志里。',
+    );
+  });
+
   test('提示文字：别的失败写具体原因；太长就截短（系统对提示文字有长度上限）', () {
     String tip(String? reason) => trayMenuModelOf(
       phase: ConnectionPhase.failed,
@@ -138,7 +158,7 @@ void main() {
       failure: VpnErrorKind.other,
       failureReason: reason,
     ).tooltip;
-    expect(tip('bind: address already in use'), 'Clash Sing · 连接失败：bind: address already in use');
+    expect(tip('dial tcp: i/o timeout'), 'Clash Sing · 连接失败：dial tcp: i/o timeout');
     expect(tip(null), 'Clash Sing · 连接失败');
     final long = tip('x' * 300);
     expect(long.length, lessThan(127));
@@ -172,7 +192,7 @@ void main() {
       expect(make(ConnectionPhase.connected, node: node).tooltip, 'Clash Sing · 已连接 · 规则 · node-a');
       expect(
         make(ConnectionPhase.connected, node: node, mode: modes('Direct')).tooltip,
-        'Clash Sing · 已连接 · 直连',
+        'Clash Sing · 直连中',
       );
     });
 

@@ -1,5 +1,5 @@
-import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
@@ -129,25 +129,29 @@ TrayMenuModel trayMenuModelOf({
             ),
         ]
       : const <TrayModeItem>[];
+  final direct = isDirectMode(clashMode?.currentMode);
   final word = switch (phase) {
     ConnectionPhase.idle => l10n.notConnected,
     ConnectionPhase.connecting => l10n.connecting,
-    ConnectionPhase.connected => l10n.connected,
+    // 直连时流量不走代理，不写「已连接」；后面也不再写一遍出站模式
+    ConnectionPhase.connected => direct ? l10n.connectedDirect : l10n.connected,
     ConnectionPhase.disconnecting => l10n.a11yDisconnecting,
     ConnectionPhase.failed => switch (failure) {
       VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
       VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
       VpnErrorKind.configMissing => l10n.connectFailNoConfig,
+      VpnErrorKind.serviceNotRunning => l10n.connectFailNoService,
+      VpnErrorKind.kernelFiles => l10n.connectFailKernelFiles,
       // 系统对提示文字有长度上限（Windows 是 127 个字符）：原因只取开头一段
       _ => failureReason == null || failureReason.isEmpty
           ? l10n.connectFailed
-          : l10n.connectFailedWith(failureReason.length > 80 ? '${failureReason.substring(0, 80)}…' : failureReason),
+          : VpnErrorText.sentenceOf(l10n, failureReason) ??
+                l10n.connectFailedWith(failureReason.length > 80 ? '${failureReason.substring(0, 80)}…' : failureReason),
     },
   };
   final current = modes.where((m) => m.checked).firstOrNull;
-  final tooltip = [l10n.appTitle, word, ?current?.label].join(' · ');
+  final tooltip = [l10n.appTitle, word, if (!direct) ?current?.label].join(' · ');
   final connectedNode = phase == ConnectionPhase.connected ? node : null;
-  final direct = clashMode?.currentMode.toLowerCase() == ClashMode.direct.toLowerCase();
   return TrayMenuModel(
     powerLabel: label,
     powerEnabled: enabled,

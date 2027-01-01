@@ -6,13 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 单独画的一面国旗：Windows 上画随包的图（emoji 字体的位图在 Windows 上按最近邻缩放，有锯齿），
-/// 别的平台、没有图的旗照旧画字。占位和读屏都和原来那段字一样。
+/// macOS 上也是（系统字体的旗同样字号下只有这份的四分之三大），别的平台、没有图的旗照旧画字。占位和原来那段字一样（macOS 上按图的大小），读屏读的都是那段字。
 void main() {
   final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+  final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
   final others = TargetPlatformVariant({
     TargetPlatform.android,
     TargetPlatform.iOS,
-    TargetPlatform.macOS,
     TargetPlatform.linux,
     TargetPlatform.fuchsia,
   });
@@ -85,7 +85,7 @@ void main() {
     expect(painted(tester, '🇯🇵'), isFalse);
   }, variant: windows);
 
-  testWidgets('不是 Windows：照旧画字', (tester) async {
+  testWidgets('不是 Windows、macOS：照旧画字', (tester) async {
     await pump(tester, [const FlagBadge('🇯🇵', fontSize: 17)]);
     expect(find.byType(Image), findsNothing);
     expect(painted(tester, '🇯🇵'), isTrue);
@@ -149,4 +149,36 @@ void main() {
     expect(data.flagsCollection, original.flagsCollection);
     semantics.dispose();
   }, variant: windows);
+
+  group('macOS：和 Windows 画得一样大、在一样的位置', () {
+    for (final (fontSize, height, scaler, textScale) in [(17.0, 1.0, null, 1.5), (44.0, 1.1, TextScaler.noScaling, 1.5)]) {
+      testWidgets('字号 $fontSize、行高 $height${scaler == null ? '' : '（不跟着放大）'}', (tester) async {
+        await pump(tester, textScale: textScale, [
+          FlagBadge('🇯🇵', fontSize: fontSize, height: height, textScaler: scaler),
+        ]);
+        final s = (scaler ?? TextScaler.linear(textScale)).scale(fontSize);
+        // 这一格按图的大小占，不按系统字体里旗的宽度（那个窄一截，图会伸出去压到后面的名字）
+        final cell = tester.getRect(find.byType(FlagBadge));
+        expect(cell.width, moreOrLessEquals(s * bitmapWidth / ppem, epsilon: 0.01));
+        expect(cell.height, moreOrLessEquals(s * height, epsilon: 0.01));
+        final image = tester.getRect(find.descendant(of: find.byType(FlagBadge), matching: find.byType(RawImage)));
+        final baseline = s * height * ascender / (ascender + descender);
+        expect(image.left, moreOrLessEquals(cell.left, epsilon: 0.01));
+        expect(image.width, moreOrLessEquals(s * bitmapWidth / ppem, epsilon: 0.01));
+        expect(image.top, moreOrLessEquals(cell.top + baseline - s * bitmapAboveBaseline / ppem, epsilon: 0.01));
+        expect(painted(tester, '🇯🇵'), isFalse);
+      }, variant: macOS);
+    }
+
+    testWidgets('读屏读的还是这段字；没有图的旗照旧画字', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, [const FlagBadge('🇯🇵', fontSize: 17)]);
+      expect(find.byType(Image), findsOneWidget);
+      expect(tester.getSemantics(find.bySemanticsLabel('🇯🇵')), isSemantics(label: '🇯🇵', isImage: false));
+      semantics.dispose();
+      await pump(tester, [const FlagBadge('🇿🇿', fontSize: 17)]);
+      expect(find.byType(Image), findsNothing);
+      expect(painted(tester, '🇿🇿'), isTrue);
+    }, variant: macOS);
+  });
 }

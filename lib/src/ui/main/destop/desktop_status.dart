@@ -1,5 +1,7 @@
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
@@ -25,6 +27,7 @@ class DesktopStatus extends StatelessWidget {
     this.downlink,
     this.failure,
     this.reason,
+    this.noReason,
     this.onLogs,
   });
 
@@ -35,13 +38,18 @@ class DesktopStatus extends StatelessWidget {
     VpnErrorKind.ruleSetDownload =>
       detail == null || detail.isEmpty ? l10n.connectFailRuleSetHint : '${l10n.connectFailRuleSetHint}\n$detail',
     VpnErrorKind.configMissing => l10n.connectFailNoConfig,
+    VpnErrorKind.serviceNotRunning => l10n.connectFailNoService,
+    // 下面接原文：是哪个文件
+    VpnErrorKind.kernelFiles =>
+      detail == null || detail.isEmpty ? l10n.connectFailKernelFiles : '${l10n.connectFailKernelFiles}\n$detail',
     // 常见的几种先写一句看得懂的话，下面照旧写内核的原文（排查要用它，日志里也有这一行）
     VpnErrorKind.other =>
       detail == null || detail.isEmpty
           ? null
           : switch (VpnErrorText.hintOf(detail)) {
-              VpnErrorHint.portInUse => '${l10n.connectFailPortInUseCloseApp}\n$detail',
+              VpnErrorHint.portInUse => '${VpnErrorText.portInUse(l10n, detail)}\n$detail',
               VpnErrorHint.badConfig => '${l10n.connectFailBadConfig}\n$detail',
+              VpnErrorHint.kernelNotStarted => '${l10n.connectFailKernel}\n$detail',
               null => detail,
             },
   };
@@ -59,9 +67,12 @@ class DesktopStatus extends StatelessWidget {
   /// 上一次没连上的类别；不为 null 时只写失败原因。
   final VpnErrorKind? failure;
 
-  /// 没连上的具体原因（一行）。没有权限、读不到配置不用它（见 [reasonText]）；规则集下载失败写在说明句下面；
+  /// 没连上的具体原因（一行）。没有权限、读不到配置、连不上系统服务不用它（见 [reasonText]）；规则集下载失败写在说明句下面；
   /// 其余的失败写它，没有才写「连接失败」。
   final String? reason;
+
+  /// 说不出原因时写什么；不给就写「连接失败」。
+  final String? noReason;
 
   /// 失败时「看日志」点了做什么。
   final VoidCallback? onLogs;
@@ -74,7 +85,7 @@ class DesktopStatus extends StatelessWidget {
     final failure = this.failure;
     if (failure != null) {
       // 下面的状态词已经写着「连接失败」：这里写为什么。拿不到原因时才重复那四个字
-      final reason = reasonText(l10n, failure, this.reason) ?? l10n.connectFailed;
+      final reason = reasonText(l10n, failure, this.reason) ?? noReason ?? l10n.connectFailed;
       final style = small.copyWith(color: tone.bad, fontWeight: FontWeight.w600);
       // 前面有一句「怎么办」时（见 [reasonText]）分开排：那一句最多 3 行，下面的原文至少露出 1 行
       // （那一句可能让人把原文发出去），加起来仍是 4 行
@@ -125,6 +136,9 @@ class DesktopStatus extends StatelessWidget {
     final node = this.node;
     if (node == null && mode == null) return const SizedBox.shrink();
     final up = uplink, down = downlink;
+    // 触屏：和主页那一行同样的顺序，上行在前
+    final speeds = ['↓ ${down ?? '--'}', '↑ ${up ?? '--'}'];
+    final ordered = isDesktopPlatform ? speeds : speeds.reversed.toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -143,16 +157,19 @@ class DesktopStatus extends StatelessWidget {
           ),
         if (mode != null)
           // 只写一个值分不出是什么（侧栏里还有「代理模式」）：前面写上「出站模式」。
-          // 一行放不下时（英文、字号调大）换到第二行，不让省略号把模式值吃掉
-          Text(
-            l10n.labeledValue(l10n.clashMode, mode!),
+          // 一行放不下时（英文、字号调大）换到第二行，不让省略号把模式值吃掉。
+          // 鼠标操作的平台上名称淡、值是正文色；平板上整行和下面的网速一个样
+          Text.rich(
+            isDesktopPlatform
+                ? labeledValueSpan(context, l10n.clashMode, mode!)
+                : TextSpan(text: l10n.labeledValue(l10n.clashMode, mode!)),
             key: const ValueKey('desktop-status-mode'),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: small,
+            style: isDesktopPlatform ? small.copyWith(color: tone.ink) : small,
           ),
         if (mode != null)
-          // 下行在前：放不下时被省略的是上行。读屏不读箭头。
+          // 鼠标操作的平台下行在前：放不下时被省略的是上行。读屏不读箭头。
           // 第一个数还没到时这一行也占着：数到了才长出来的话，会把上面的节点名顶一下
           Semantics(
             label: up == null || down == null ? null : l10n.a11ySpeed(up.replaceAll('/s', ''), down.replaceAll('/s', '')),
@@ -164,7 +181,7 @@ class DesktopStatus extends StatelessWidget {
                   // 按最宽的读数定，不按此刻的数：数变长变短时这一块不跟着长高变矮
                   final oneLine = textLineWidth(context, _widestSpeedLine, style) <= box.maxWidth;
                   return Text(
-                    oneLine ? '↓ ${down ?? '--'}   ↑ ${up ?? '--'}' : '↓ ${down ?? '--'}\n↑ ${up ?? '--'}',
+                    ordered.join(oneLine ? '   ' : '\n'),
                     key: const ValueKey('desktop-status-speed'),
                     maxLines: oneLine ? 1 : 2,
                     overflow: TextOverflow.ellipsis,

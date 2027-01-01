@@ -15,7 +15,7 @@ void main() {
     for (final brightness in Brightness.values) {
       for (final connected in [false, true]) {
         test('${brightness.name}，${connected ? '已连接' : '未连接'}：阴影不比页面底色亮', () {
-          final tone = AppTone.resolve(brightness, connected: connected);
+          final tone = AppTone.resolve(brightness, connected: connected, desktop: true);
           // 比页面亮的「阴影」在深色下是一层发灰的光，不是压暗
           expect(tone.shadow.computeLuminance(), lessThanOrEqualTo(tone.page.computeLuminance()));
           expect(tone.shadow.a, 1.0);

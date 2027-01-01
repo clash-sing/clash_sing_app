@@ -1,9 +1,16 @@
+import 'dart:async';
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
+import 'package:clash_sing_app/src/desktop/tray_binding.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_page_mobile.dart' show desktopHomeShowsFailure;
 import 'package:clash_sing_app/src/ui/home/tv/home_page_tv.dart' show tvHomeShowsFailure;
 import 'package:clash_sing_app/src/ui/main/mobile/power_hint.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -75,6 +82,125 @@ void main() {
     expect(find.byType(SnackBar), findsOneWidget);
     // 其它错误写「连接失败：」加原因
     expect(find.text('连接失败：内核启动失败'), findsOneWidget);
+  });
+
+  testWidgets('桌面端窗口收在托盘里时连接失败：不弹。那时不出帧，提示条会等到窗口打开才出现，可能早已连上', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      var visible = false;
+      trayWindowVisible = () => visible;
+      addTearDown(() => trayWindowVisible = windowOnScreen);
+      await initBloc(tester);
+      await pumpListener(tester);
+      Future<void> fail(String reason) async {
+        fake.proxyStateController.add(const ProxyStarted());
+        await tester.runAsync(() => pumpEventQueue());
+        fake.proxyStateController.add(ProxyStopped(errMessage: reason));
+        await tester.runAsync(() => pumpEventQueue());
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+
+      await fail('内核启动失败');
+      expect(find.byType(SnackBar), findsNothing);
+      visible = true;
+      await fail('端口被占用');
+      expect(find.text('连接失败：端口被占用'), findsOneWidget);
+
+      // 别的命令出错（这里是断开失败）只有提示条会说，收着时也要弹
+      visible = false;
+      scaffoldMessengerKey.currentState!.removeCurrentSnackBar();
+      fake.proxyStateController.add(const ProxyStarted());
+      await tester.runAsync(() => pumpEventQueue());
+      fake.throwOnStop = true;
+      bloc.add(const VpnStopRequested());
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('stopVpn failed'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('桌面端主页露在外面时连接失败：不弹，主页已经写着原因；别的命令出错照弹', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      trayWindowVisible = () => true;
+      desktopHomeShowsFailure.value = true;
+      addTearDown(() {
+        trayWindowVisible = windowOnScreen;
+        desktopHomeShowsFailure.value = false;
+      });
+      await initBloc(tester);
+      await pumpListener(tester);
+      fake.proxyStateController.add(const ProxyStarted());
+      await tester.runAsync(() => pumpEventQueue());
+      fake.proxyStateController.add(const ProxyStopped(errMessage: '内核启动失败'));
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(SnackBar), findsNothing);
+
+      fake.proxyStateController.add(const ProxyStarted());
+      await tester.runAsync(() => pumpEventQueue());
+      fake.throwOnStop = true;
+      bloc.add(const VpnStopRequested());
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('stopVpn failed'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('桌面端主页上开着对话框时连接失败：照弹，主页的原因被压暗、盖住', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      trayWindowVisible = () => true;
+      desktopHomeShowsFailure.value = true;
+      addTearDown(() {
+        trayWindowVisible = windowOnScreen;
+        desktopHomeShowsFailure.value = false;
+      });
+      await initBloc(tester);
+      await pumpListener(tester);
+      unawaited(showDesktopDialog<void>(tester.element(find.byType(Scaffold)), builder: (_) => const Text('对话框')));
+      await tester.pumpAndSettle();
+      expect(find.text('对话框'), findsOneWidget);
+      fake.proxyStateController.add(const ProxyStarted());
+      await tester.runAsync(() => pumpEventQueue());
+      fake.proxyStateController.add(const ProxyStopped(errMessage: '内核启动失败'));
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(SnackBar), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      expect(DesktopDialogRoute.open.value, 0);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('连接失败的提示条不写英文原文：连不上系统服务、启动内核时出错、端口被占用', (tester) async {
+    await initBloc(tester);
+    await pumpListener(tester);
+    const exited = 'start failed: sing-box exited: exit status 1; recent output: FATAL[0000] ';
+    for (final (raw, shown) in [
+      ('DioException [connection error]: The connection errored: refused', '连不上系统服务。请重试，有提示时按提示安装或启动。'),
+      ('${exited}start service: Access is denied.', '启动内核时出错，全部原因在日志里。'),
+      ('${exited}decode config: EOF', '连接失败：订阅的配置有问题，先更新订阅，还不行就联系服务商'),
+      ('${exited}listen tcp 127.0.0.1:7890: bind: address already in use', '本机的端口 7890 被别的程序占用了：关掉占用它的程序再连接。'),
+    ]) {
+      fake.proxyStateController.add(const ProxyStarting());
+      await tester.runAsync(() => pumpEventQueue());
+      fake.proxyStateController.add(ProxyStopped(errMessage: raw));
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(shown), findsOneWidget, reason: raw);
+    }
   });
 
   testWidgets('已连接时一条命令出错（这里是断开失败）：连接没有断，不写「连接失败」，只写原因', (tester) async {
@@ -287,6 +413,62 @@ void main() {
     expect(find.textContaining('没有 VPN 权限'), findsOneWidget);
   });
 
+  List<String> captureAnnouncements(WidgetTester tester) {
+    final said = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, (
+      message,
+    ) async {
+      final data = (message as Map)['data'] as Map?;
+      if (data?['message'] case final String text) said.add(text);
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, null),
+    );
+    return said;
+  }
+
+  // 手机主页电源键上方那一行写得出原因的连接失败，提示条正好盖住它、写的又是同一句，不再弹
+  group('连接失败、认得出原因，手机形态', () {
+    const badConfig = 'start failed: create service: decode config: EOF';
+
+    Future<List<String>> failWith(WidgetTester tester, String error, {required bool hintShows}) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 800);
+      addTearDown(tester.view.reset);
+      powerHintCanShowFailure.value = hintShows;
+      addTearDown(() => powerHintCanShowFailure.value = false);
+      final said = captureAnnouncements(tester);
+      await initBloc(tester);
+      await pumpListener(tester);
+      fake.startError = Exception(error);
+      bloc.add(const VpnStartRequested());
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(bloc.state.failure, isNotNull, reason: '前提：记成了一次连接失败');
+      return said;
+    }
+
+    testWidgets('电源键上方写得出来：不弹提示条，读屏播报一次原因', (tester) async {
+      final said = await failWith(tester, badConfig, hintShows: true);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(said, hasLength(1));
+      expect(said.single, contains('订阅的配置有问题'));
+    });
+
+    testWidgets('那一行显示不出来（不在主页、被内容盖住）：照弹', (tester) async {
+      final said = await failWith(tester, badConfig, hintShows: false);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(said, isEmpty);
+    });
+
+    testWidgets('认不出原因（那一行只写「再点一次重试」）：照弹，写原文', (tester) async {
+      await failWith(tester, 'something odd happened', hintShows: true);
+      expect(find.textContaining('something odd happened'), findsOneWidget);
+    });
+  });
+
   // 电视上主屏露在外面时，电源键下面写得出原因的连接失败（没给 VPN 权限、规则集下载失败）不再弹
   // 一条一样的提示条，读屏播报一次；写不出原因的（别的连接失败）、不在主屏上时（在订阅页、设置页
   // 换订阅或改设置引起的重载失败）和别的命令出错照弹
@@ -299,21 +481,6 @@ void main() {
       tvHomeShowsFailure.value = false;
       await resetTvMode();
     });
-
-    List<String> captureAnnouncements(WidgetTester tester) {
-      final said = <String>[];
-      tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, (
-        message,
-      ) async {
-        final data = (message as Map)['data'] as Map?;
-        if (data?['message'] case final String text) said.add(text);
-        return null;
-      });
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, null),
-      );
-      return said;
-    }
 
     testWidgets('连接时没给 VPN 权限：不弹提示条，读屏播报一次原因和怎么办', (tester) async {
       tester.view.devicePixelRatio = 1;

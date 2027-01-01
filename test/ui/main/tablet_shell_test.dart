@@ -30,8 +30,10 @@ void main() {
     expect(pageWidth(tester), full, reason: '订阅');
     await goTo(tester, '设置');
     expect(pageWidth(tester), full, reason: '设置');
-    await goTo(tester, '规则');
-    expect(pageWidth(tester), full, reason: '规则');
+    // 导航和那一页的标题同一个叫法
+    await goTo(tester, '附加规则');
+    expect(pageWidth(tester), full, reason: '附加规则');
+    expect(find.text('规则'), findsNothing);
   });
 
   testWidgets('页面区放不下两栏（700 以下）：仍限到 640', (tester) async {

@@ -72,7 +72,7 @@ Future<bool> requestNotificationPermission(BuildContext context) async {
         SnackBarUtil.showError(
           S.of(context).permanentlyDeniedNotificationPermissionTip,
           action: SnackBarAction(
-            label: S.of(context).ok,
+            label: S.of(context).goToSettings,
             onPressed: () {
               openAppSettings(); // 跳转到应用设置页面
             },
@@ -96,7 +96,7 @@ Future<bool> requestNotificationPermission(BuildContext context) async {
       SnackBarUtil.showError(
         S.of(context).permanentlyDeniedNotificationPermissionTip,
         action: SnackBarAction(
-          label: S.of(context).ok,
+          label: S.of(context).goToSettings,
           onPressed: () {
             openAppSettings(); // 跳转到应用设置页面
           },

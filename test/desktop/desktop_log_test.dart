@@ -109,7 +109,7 @@ void main() {
     await push(tester, VpnState(error: Exception(raw), errorIsFailure: true, failure: VpnErrorKind.other));
     final zh = lookupS(const Locale('zh'));
     final text = DesktopStatus.reasonText(zh, VpnErrorKind.other, DesktopLog.failureReason.value)!;
-    expect(text.split('\n').first, zh.connectFailPortInUseCloseApp);
+    expect(text.split('\n').first, zh.connectFailPortInUseAt('7890'));
     expect(cubit.state.logs.last.log, contains('normally permitted'), reason: '日志里那一行是完整的');
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 

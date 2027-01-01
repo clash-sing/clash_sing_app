@@ -13,9 +13,11 @@ import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.d
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/background_subscription_update.dart';
 import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
+import 'package:clash_sing_app/src/data/api/ip_api.dart';
 import 'package:clash_sing_app/src/storage/db/app_database.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
+import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:get_it/get_it.dart';
 
@@ -48,7 +50,11 @@ void initDependencies() {
 
   // 内核状态中枢：app 根单例，订阅内核流并集中暴露命令入口。
   sl.registerLazySingleton<VpnBloc>(
-    () => VpnBloc(singBox: sl<FlutterSingBox>()),
+    () => VpnBloc(
+      singBox: sl<FlutterSingBox>(),
+      whyNotStart: () async =>
+          sl<FlutterSingBox>().kernelFilesError ?? await MergeSingboxConfig.missingInbound(),
+    ),
   );
 
   // 应用设置中枢：主题与语言（原 ThemeNotifier / LocaleNotifier 合并）。
@@ -76,7 +82,13 @@ void initDependencies() {
   sl.registerLazySingleton<SubsCubit>(() => SubsCubit());
 
   // 首页 IP 信息中枢。
-  sl.registerLazySingleton<HomeConnectCubit>(() => HomeConnectCubit());
+  sl.registerLazySingleton<HomeConnectCubit>(
+    () => HomeConnectCubit(
+      loader: IpApi(
+        route: () => exitIpRoute(connected: sl<VpnBloc>().state.proxyState is ProxyStarted),
+      ).getIpInfo,
+    ),
+  );
 
   // Windows 系统服务中枢。
   sl.registerLazySingleton<WindowsServiceCubit>(() => WindowsServiceCubit());

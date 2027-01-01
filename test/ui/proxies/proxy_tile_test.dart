@@ -482,4 +482,40 @@ void main() {
     expect(find.text('🇭🇰 香港 03'), findsOneWidget);
     expect(find.textContaining('→'), findsNothing);
   });
+
+  group('手机上一块里的对齐', () {
+    double baseline(WidgetTester tester, Finder text) {
+      final box = tester.renderObject<RenderBox>(text);
+      return box.localToGlobal(Offset(0, box.getDryBaseline(box.constraints, TextBaseline.alphabetic)!)).dy;
+    }
+
+    testWidgets('双列第二行：左边的说明和右边的延迟在同一条基线上；换成「超时」「--」说明不动', (tester) async {
+      Future<double> note({required int delay, required bool tested, required Finder latency}) async {
+        await pump(
+          tester,
+          Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 180,
+              child: ProxyTile(name: '香港 | IEPL', delay: delay, tested: tested, radius: r, compact: true, showSuffix: true),
+            ),
+          ),
+        );
+        final y = baseline(tester, find.text('IEPL'));
+        final rich = find.descendant(of: latency, matching: find.byType(RichText));
+        expect(baseline(tester, rich.evaluate().isEmpty ? latency : rich.first), closeTo(y, 0.01));
+        return y;
+      }
+
+      final latency = find.byType(LatencyText);
+      final number = await note(delay: 83, tested: true, latency: latency);
+      expect(await note(delay: 0, tested: true, latency: latency), number);
+      expect(await note(delay: 0, tested: false, latency: latency), number);
+    });
+
+    testWidgets('单列：名字离左边 18，和别的页的拼块一样', (tester) async {
+      await pump(tester, const ProxyTile(name: '香港 01', delay: 83, tested: true, radius: r));
+      expect(tester.getRect(find.text('香港 01')).left - tester.getRect(find.byType(ProxyTile)).left, 18);
+    });
+  });
 }

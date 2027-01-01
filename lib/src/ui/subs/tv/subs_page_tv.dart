@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/new_day.dart';
+import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart' show profileOfItem;
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -334,7 +337,7 @@ class _SubsPageTvState extends State<SubsPageTv> {
     }
     return Scaffold(
       backgroundColor: const Color(0x00000000),
-      appBar: tvAppBar(context, title: S.of(context).subscriptionManagement),
+      appBar: tvAppBar(context, title: S.of(context).subscriptions),
       // 订阅拼成一组拼块（和手机订阅页一样），「添加订阅」另成一组。
       // 不用按需建的列表：当前订阅是默认焦点，它在一屏以外时也要已经建好，焦点才落得上去
       body: MultiBlocListener(
@@ -461,6 +464,10 @@ class _SubCard extends StatelessWidget {
   static bool _updating(SubscriptionItemEntry? entry) =>
       entry != null && !entry.isLoading && entry.syncStatus == SyncStatus.loading;
 
+  /// 没有读出来的配置：写「更新后可用」，按确认键先更新，换成当前的也连不上
+  bool _missing(SubscriptionItemEntry? entry) =>
+      entry != null && !entry.isLoading && entry.singBox == null && profileOfItem(entry, profileId) != null;
+
   /// 更新这个订阅。失败不弹提示条：卡片上自己会留一行「更新失败：原因」。
   /// 已经在更新时什么都不做（按钮不变成按不了：拿着焦点的项变成按不了会丢焦点）。
   void _sync(BuildContext context) {
@@ -481,7 +488,8 @@ class _SubCard extends StatelessWidget {
         final entry = context.select<SubscriptionItemCubit, SubscriptionItemEntry?>(
           (cubit) => cubit.state.items[profileId],
         );
-        if (entry == null || entry.isLoading || entry.profile == null) {
+        final profile = entry == null || entry.isLoading ? null : profileOfItem(entry, profileId);
+        if (entry == null || profile == null) {
           // 未加载 / 加载中 / 错误：触发懒加载并渲染占位
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (context.mounted) {
@@ -495,7 +503,7 @@ class _SubCard extends StatelessWidget {
             ],
           );
         }
-        return _buildContent(context, entry);
+        return NewDayBuilder(builder: (context, now) => _buildContent(context, entry.copyWith(profile: profile), now));
       },
     );
     final chipWidth = _ActionChip.widthFor(context, [l10n.tvSubUpdate, l10n.tvSubUpdating, l10n.delete]);
@@ -515,13 +523,16 @@ class _SubCard extends StatelessWidget {
               enabled: isCurrent,
               child: _CardFocus(
                 focusNode: focusNode,
-                onActivate: () => isCurrent ? _sync(context) : context.read<SubsCubit>().select(profileId),
+                onActivate: () =>
+                    isCurrent || _missing(context.read<SubscriptionItemCubit>().state.entryOf(profileId))
+                    ? _sync(context)
+                    : context.read<SubsCubit>().select(profileId),
                 child: Padding(padding: const EdgeInsets.fromLTRB(24, 18, 16, 18), child: content),
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(0, 10, 12, 10),
+            padding: const EdgeInsets.fromLTRB(0, 14, 18, 14),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -542,7 +553,7 @@ class _SubCard extends StatelessWidget {
                   semanticsLabel: l10n.deleteSubscription,
                   onActivate: () => _confirmDelete(
                     context,
-                    context.read<SubscriptionItemCubit>().state.entryOf(profileId)?.profile?.name,
+                    profileOfItem(context.read<SubscriptionItemCubit>().state.entryOf(profileId), profileId)?.name,
                   ),
                 ),
               ],
@@ -554,19 +565,21 @@ class _SubCard extends StatelessWidget {
   }
 
   /// data 态内容：左边名称、节点数和上次更新（更新中、更新失败写在下面），右边两格读数
-  Widget _buildContent(BuildContext context, SubscriptionItemEntry data) {
+  Widget _buildContent(BuildContext context, SubscriptionItemEntry data, DateTime now) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final profile = data.profile!;
+    final missing = _missing(data);
     final ink = isCurrent ? tone.onSel : tone.ink;
     final mut = isCurrent ? tone.onSel.withValues(alpha: 0.78) : tone.mut;
     final summary = summarizeSubscription(
       usedBytes: data.usedData,
       totalBytes: data.totalData,
       expireAt: expiryDate(profile.expireAt),
+      now: now,
     );
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      // 两段各自在行里上下居中：更新失败多一行字时也一样
       children: [
         Expanded(
           flex: 5,
@@ -575,6 +588,8 @@ class _SubCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
                   Flexible(
                     child: Text(
@@ -589,20 +604,24 @@ class _SubCard extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                l10n.proxiesAndUpdated(
-                  '${profile.outboundsCount ?? '--'}',
-                  profile.lastUpdated?.formatToMinute() ?? '--',
-                ),
+                missing
+                    ? l10n.configFileMissing
+                    : l10n.proxiesAndUpdated(
+                        '${profile.outboundsCount ?? '--'}',
+                        profile.lastUpdated?.formatToMinute() ?? '--',
+                      ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: TvStyle.caption, color: mut),
               ),
               // 更新中只由「更新中」那颗胶囊表示：这里多一行转圈，文字会上下跳
-              if (data.syncStatus == SyncStatus.error) ...[
+              // 读不出配置本身不算更新失败，更新失败了照常写原因
+              if (data.syncStatus == SyncStatus.error && (!missing || data.failure != null)) ...[
                 const SizedBox(height: 8),
                 SyncNote(
                   status: data.syncStatus,
                   failure: data.failure,
+                  nodes: data.failureNodes,
                   color: mut,
                   badColor: isCurrent ? tone.slowOnSel : tone.bad,
                   fontSize: TvStyle.caption,
@@ -627,20 +646,6 @@ class _SubCard extends StatelessWidget {
     );
   }
 
-  /// 确认框里写的订阅名：名字是外部给的，没有长度限制，太长时截断，不把两颗按钮挤出屏幕。
-  /// 只截名字，后面的半句话要留着。长度限制和 `firstLineOf` 一样是 80 个码元；在字和字之间截，
-  /// 由几个码元拼成的一个字（例如国旗）不从中间断开，断开的半个字画不出来。
-  static String _shortName(String name) {
-    final line = name.replaceAll(RegExp(r'[\n\r\v\f\u0085\u2028\u2029]+'), ' ');
-    if (line.length <= 80) return line;
-    final kept = StringBuffer();
-    for (final char in line.characters) {
-      if (kept.length + char.length > 80) break;
-      kept.write(char);
-    }
-    return '$kept…';
-  }
-
   /// 删除前再确认一次（文案和手机的确认框相同）。焦点先落在「取消」上：
   /// 连按两下确认键不会把订阅删掉。
   Future<void> _confirmDelete(BuildContext context, String? name) async {
@@ -649,7 +654,12 @@ class _SubCard extends StatelessWidget {
       builder: (dialogContext) {
         final l10n = S.of(dialogContext);
         return AlertDialog(
-          title: Text(l10n.confirmDelete),
+          // 标题写着删哪一个，正文只写后果（和手机、电脑一样）
+          title: Text(
+            name == null ? l10n.confirmDelete : l10n.deleteNamedTitle(shortName(name)),
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+          ),
           content: SizedBox(
             width: 480,
             child: Column(
@@ -659,7 +669,7 @@ class _SubCard extends StatelessWidget {
                 Flexible(
                   child: TvScrollText(
                     child: Text(
-                      l10n.confirmDeleteMsg(name == null ? '--' : _shortName(name)),
+                      l10n.cannotUndo,
                       style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: AppTone.of(dialogContext).ink),
                     ),
                   ),
@@ -730,7 +740,7 @@ class _CardFocus extends StatelessWidget {
 
 /// 卡片最右边的一颗胶囊（「更新」「删除」）。两颗一样宽：按几种写法里最长的那个留宽度，
 /// 「更新」变成「更新中」时不变宽，卡片里的读数不跟着挪。底色用页面色（`page`）：
-/// 卡片拿到焦点时底色换成 `bar`，胶囊用这两种颜色都会和卡片混在一起；深蓝的当前订阅上也是这个颜色。
+/// 用面板色会和卡片混在一起；深蓝的当前订阅上也是这个颜色。
 /// 胶囊拿到焦点时底色不变，只画描边。
 class _ActionChip extends StatelessWidget {
   const _ActionChip({

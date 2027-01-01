@@ -1,11 +1,11 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc_provider.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,7 +44,7 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     vpn.push(VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: 964506, up: 241664)));
     await tester.pumpWidget(
-      BlocProvider<VpnBloc>.value(
+      VpnBlocProvider.value(
         value: vpn,
         child: MaterialApp(
           theme: lightTheme,
@@ -92,7 +92,7 @@ void main() {
     var state = VpnState(proxyState: const ProxyStarted(), clientStatus: _status(down: 0, up: 0));
     vpn.push(state);
     await tester.pumpWidget(
-      BlocProvider<VpnBloc>.value(
+      VpnBlocProvider.value(
         value: vpn,
         child: MaterialApp(
           theme: lightTheme,

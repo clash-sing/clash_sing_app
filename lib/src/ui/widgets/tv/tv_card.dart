@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'tv_focus.dart';
 import 'tv_style.dart';
 
-/// TV 可聚焦卡片：面板底色的一块，拿到焦点时里面一圈描边、底色略深，并放大一点（见 [TvSurface]）。
+/// TV 可聚焦卡片：面板底色的一块，拿到焦点时里面一圈描边、放大一点，底色不变（见 [TvSurface]）。
 /// 一组挨着的卡片拼成一个大圆角矩形：圆角由 [radius] 给（`tileRadius`，见 [TvTileColumn]）。
 /// OK 键 / 空格 / 点击 触发 [onActivate]。方向键不在这里处理：交给外面（页面自己的按键处理，
 /// 或者框架默认的方向遍历）。
@@ -21,6 +21,7 @@ class TvCard extends StatefulWidget {
     this.leading,
     this.padding = const EdgeInsets.fromLTRB(20, 14, 16, 14),
     this.selected = false,
+    this.checked,
     this.capsule = false,
     this.color,
     this.minHeight = 0,
@@ -56,6 +57,9 @@ class TvCard extends StatefulWidget {
   /// 是不是「选中、正在用的那一个」：深蓝底，字换成深蓝上的颜色。
   final bool selected;
 
+  /// 读屏：这一块是一个勾选项时，现在勾没勾。不是勾选项就不给。
+  final bool? checked;
+
   /// 一行高的块画成胶囊。
   final bool capsule;
 
@@ -83,52 +87,58 @@ class _TvCardState extends State<TvCard> {
 
   @override
   Widget build(BuildContext context) {
-    return FocusableActionDetector(
-      focusNode: _node,
-      autofocus: widget.autofocus,
-      enabled: widget.onActivate != null,
-      // FocusableActionDetector 不主动重建子树，焦点变化需手动触发重建，
-      // 否则 hasFocus 驱动的描边和底色不会刷新
-      onFocusChange: (_) => setState(() {}),
-      // 遥控器 OK 键在 Android 上映射为 Enter/Select；键盘测试用空格
-      shortcuts: const {
-        SingleActivator(LogicalKeyboardKey.select): ActivateIntent(),
-        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
-      },
-      actions: {
-        ActivateIntent: CallbackAction<ActivateIntent>(
-          onInvoke: (_) => widget.onActivate?.call(),
-        ),
-      },
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        // 点击时顺带聚焦，与遥控器路径共享同一套聚焦视觉
-        onTap: () {
-          _node.requestFocus();
-          widget.onActivate?.call();
+    // 读屏：选中只用底色表示，要另外报出来；勾选项报勾没勾
+    return Semantics(
+      button: widget.onActivate != null ? true : null,
+      selected: widget.checked == null ? widget.selected : null,
+      checked: widget.checked,
+      child: FocusableActionDetector(
+        focusNode: _node,
+        autofocus: widget.autofocus,
+        enabled: widget.onActivate != null,
+        // FocusableActionDetector 不主动重建子树，焦点变化需手动触发重建，
+        // 否则 hasFocus 驱动的描边和底色不会刷新
+        onFocusChange: (_) => setState(() {}),
+        // 遥控器 OK 键在 Android 上映射为 Enter/Select；键盘测试用空格
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.select): ActivateIntent(),
+          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
         },
-        child: TvSurface(
-          focused: _node.hasFocus,
-          selected: widget.selected,
-          primary: widget.primary,
-          capsule: widget.capsule,
-          radius: widget.radius,
-          color: widget.color,
-          padding: widget.padding,
-          minHeight: widget.minHeight,
-          growRoomX: widget.growRoomX,
-          child: DefaultTextStyle.merge(
-            style: const TextStyle(fontSize: TvStyle.body),
-            child: widget.leading == null
-                ? widget.child
-                : Row(
-                    children: [
-                      widget.leading!,
-                      const SizedBox(width: 16),
-                      Expanded(child: widget.child),
-                    ],
-                  ),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) => widget.onActivate?.call(),
+          ),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          // 点击时顺带聚焦，与遥控器路径共享同一套聚焦视觉
+          onTap: () {
+            _node.requestFocus();
+            widget.onActivate?.call();
+          },
+          child: TvSurface(
+            focused: _node.hasFocus,
+            selected: widget.selected,
+            primary: widget.primary,
+            capsule: widget.capsule,
+            radius: widget.radius,
+            color: widget.color,
+            padding: widget.padding,
+            minHeight: widget.minHeight,
+            growRoomX: widget.growRoomX,
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(fontSize: TvStyle.body),
+              child: widget.leading == null
+                  ? widget.child
+                  : Row(
+                      children: [
+                        widget.leading!,
+                        const SizedBox(width: 16),
+                        Expanded(child: widget.child),
+                      ],
+                    ),
+            ),
           ),
         ),
       ),
@@ -146,6 +156,9 @@ class TvListItem extends StatelessWidget {
 
   /// 是不是「选中、正在用的那一个」（深蓝底）。
   final bool selected;
+
+  /// 读屏：这一行是勾选项时，现在勾没勾（见 [TvCard.checked]）。
+  final bool? checked;
 
   /// 出现时自己拿焦点（对话框里的默认项）
   final bool autofocus;
@@ -166,6 +179,7 @@ class TvListItem extends StatelessWidget {
     this.trailing,
     this.onActivate,
     this.selected = false,
+    this.checked,
     this.autofocus = false,
     this.radius,
     this.focusNode,
@@ -179,6 +193,7 @@ class TvListItem extends StatelessWidget {
     return TvCard(
       onActivate: onActivate,
       selected: selected,
+      checked: checked,
       autofocus: autofocus,
       // 按不了的一行不带底色（有底色的都能按）
       color: onActivate == null ? const Color(0x00000000) : null,

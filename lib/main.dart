@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:clash_sing_app/src/desktop/auto_start_service.dart';
 import 'package:clash_sing_app/src/desktop/initial_window.dart';
+import 'package:clash_sing_app/src/desktop/smooth_wheel.dart';
 import 'package:clash_sing_app/src/desktop/window_caption_bar.dart';
 import 'package:clash_sing_app/src/desktop/window_wash.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
@@ -20,20 +21,28 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/blocs/subs/subs_cubit.dart';
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc_provider.dart';
 import 'package:clash_sing_app/src/common/background_subscription_update.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/common/background_traffic.dart';
+import 'package:clash_sing_app/src/common/bundled_root_certs.dart';
 import 'package:clash_sing_app/src/common/cjk_font_loader.dart';
 import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
 import 'package:clash_sing_app/src/common/import_link_service.dart';
+import 'package:clash_sing_app/src/common/notification_labels.dart';
+import 'package:clash_sing_app/src/common/open_proxies_request.dart';
 import 'package:clash_sing_app/src/common/pubspec_reader.dart';
 import 'package:clash_sing_app/src/common/update_checker.dart';
 import 'package:clash_sing_app/src/common/subscription_auto_updater.dart';
+import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart' show desktopMenuCommands;
 import 'package:clash_sing_app/src/desktop/exit_proxy_service.dart';
 import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
+import 'package:clash_sing_app/src/desktop/mac_menu_titles.dart';
+import 'package:clash_sing_app/src/desktop/mac_scrollbars.dart';
+import 'package:clash_sing_app/src/desktop/reduced_motion.dart';
 import 'package:clash_sing_app/src/desktop/tray_service.dart';
 import 'package:clash_sing_app/src/ui/main/destop/main_page_desktop.dart'
-    show desktopSettingsRequest;
+    show desktopAddSubscriptionRequest, desktopSettingsRequest;
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/app_database.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
@@ -53,9 +62,9 @@ import 'package:clash_sing_app/src/desktop/tray_binding.dart';
 import 'package:clash_sing_app/src/ui/widgets/esc_to_back.dart';
 import 'package:clash_sing_app/src/ui/widgets/vpn_error_listener.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/help_page.dart';
 import 'package:clash_sing_app/src/utils/kernel_init_policy.dart';
 import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
-import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -68,20 +77,29 @@ import 'dart:io' as io;
 import 'package:clash_sing_app/src/desktop/desktop_window.dart';
 import 'package:path/path.dart' as p;
 import 'package:screen_retriever/screen_retriever.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart' show TitleBarStyle;
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
     GlobalKey<ScaffoldMessengerState>();
 
+/// 没有被捕获的异步异常：只写日志。原文是给开发者看的，用户看了不知道要做什么；用户自己点的操作没有
+/// 成功时，由那个操作提示。
+bool onUncaughtError(Object error, StackTrace stack) {
+  AppLogger.e('Unhandled $error', error: error, stackTrace: stack);
+  return true;
+}
+
 void main(List<String> args) async {
-  WidgetsFlutterBinding.ensureInitialized();
+  AppLogger.muteDebugPrint();
+  if (io.Platform.isWindows) {
+    DesktopBinding();
+  } else {
+    WidgetsFlutterBinding.ensureInitialized();
+  }
   // 捕获 Dart 层未处理的异步异常
-  PlatformDispatcher.instance.onError = (error, stack) {
-    AppLogger.e('Unhandled $error', error: error, stackTrace: stack);
-    SnackBarUtil.showError('Unhandled $error');
-    return true;
-  };
+  PlatformDispatcher.instance.onError = onUncaughtError;
   // 全局 Flutter 错误，捕获 framework 层错误（布局溢出、渲染异常等）
   FlutterError.onError = (details) {
     // FlutterError.presentError(details);
@@ -102,13 +120,25 @@ void main(List<String> args) async {
   }
   final rootDir = await MMKV.initialize(rootDir: mmkvDir?.path);
   debugPrint('MMKV for flutter with rootDir = $rootDir');
-  // macOS 原生桌面桥接：注册顶栏 Settings… (⌘,) 与 .terminateLater 异步退出清理回调，
+  // macOS 原生桌面桥接：注册顶栏菜单里应用自己的几项（设置、添加订阅、使用帮助）与 .terminateLater 异步退出清理回调，
   // 并在窗口初始化前读取 SMAppService 开机自启状态与登录项启动标记。
   if (io.Platform.isMacOS) {
     MacDesktopChannel.instance.attach(
       onOpenSettings: () async {
         await TrayService.instance.showWindow();
         desktopSettingsRequest.value++;
+      },
+      onAddSubscription: () async {
+        await TrayService.instance.showWindow();
+        desktopAddSubscriptionRequest.value++;
+      },
+      onMenuCommand: (command) async {
+        await TrayService.instance.showWindow();
+        desktopMenuCommands.add(command);
+      },
+      onOpenHelp: () async {
+        final context = navigatorKey.currentContext;
+        if (context != null) await launchUrl(Uri.parse(helpHomeUrl(Localizations.localeOf(context))));
       },
       onPrepareForTerminate: () async {
         await TrayService.instance.prepareQuit();
@@ -124,6 +154,8 @@ void main(List<String> args) async {
       (io.Platform.isMacOS &&
           (args.contains(autoStartArg) || AutoStartService.instance.launchedAtLogin));
   await prepareDesktopWindow();
+  await ReducedMotion.instance.refresh();
+  await MacDesktopChannel.instance.syncScrollbars();
   await TrayService.instance.init();
   // Windows 以前开的开机自启没有带启动参数：重写一次，带上（开着才写）
   if (io.Platform.isWindows && AutoStartService.instance.isEnabled) {
@@ -141,8 +173,8 @@ void main(List<String> args) async {
   if (TvDetectService.instance.isTv) await TvIntro.armFromDevice();
   // 出厂屏幕密度：等比放大据此跟随系统「显示大小」（详见 src/theme/stable_density.dart）
   await StableDensity.instance.init();
-  // 注册 Windows 彩色 emoji 字体和随包的中文字体（两者互不依赖，一起读）
-  await Future.wait([EmojiFontLoader.load(), CjkFontLoader.load()]);
+  // 注册 Windows 彩色 emoji 字体和随包的中文字体，装上随包的根证书（互不依赖，一起读）
+  await Future.wait([EmojiFontLoader.load(), CjkFontLoader.load(), BundledRootCerts.install()]);
 
   // SQLite 数据库初始化与一次性迁移(须在 MMKV 初始化与 PubspecReader 之后:
   // 迁移读旧 MMKV 数据,buildNumber 依赖 pubspec 已加载)
@@ -205,6 +237,7 @@ void main(List<String> args) async {
   // 只打开填好链接的添加订阅页，保存由用户点
   WidgetsBinding.instance.addPostFrameCallback((_) {
     ImportLinkService.instance.start((link) => openImportLink(AppRouter().router, link));
+    listenOpenProxies(AppRouter().router);
   });
 }
 
@@ -212,7 +245,7 @@ void main(List<String> args) async {
 @visibleForTesting
 Widget appProviders({required Widget child}) => MultiBlocProvider(
   providers: [
-    BlocProvider(
+    VpnBlocProvider(
       create: (_) => sl<VpnBloc>()..add(const VpnInitRequested()),
     ),
     BlocProvider(create: (_) => sl<SettingsCubit>()),
@@ -248,6 +281,7 @@ Future<void> prepareDesktopWindow() async {
     available = display.visibleSize;
     origin = display.visiblePosition;
   } catch (_) {}
+  final minimum = minimumWindowSizeFor(available);
   // 上次关掉时的位置和尺寸：还在某一块屏幕上（Windows 上还要缩放和启动窗口现在的相同）就照着开（见 restoredWindowBounds）
   Rect? restored;
   try {
@@ -261,7 +295,7 @@ Future<void> prepareDesktopWindow() async {
         for (final d in displays)
           if (d.visiblePosition != null && d.visibleSize != null) d.visiblePosition! & d.visibleSize!,
       ],
-      minimum: minimumWindowSize,
+      minimum: minimum,
     );
   } catch (_) {}
   // 上次退出时是最大化的：留到显示窗口那一步再最大化（对隐藏的窗口最大化会把它显示出来）
@@ -269,7 +303,7 @@ Future<void> prepareDesktopWindow() async {
     _maximizeOnFirstShow = true;
   }
   final size =
-      restored?.size ?? fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimumWindowSize, available: available);
+      restored?.size ?? fitInitialWindowSize(preferred: const Size(856, 700), minimum: minimum, available: available);
   // 位置和尺寸用同一块屏幕（主屏幕）的可用区域来算。取不到可用区域时不定位，位置交给系统
   final position =
       restored?.topLeft ??
@@ -278,11 +312,10 @@ Future<void> prepareDesktopWindow() async {
           : initialWindowPosition(size: size, origin: origin, available: available));
   DesktopWindow.instance.configure(
     size: size,
-    minimumSize: minimumWindowSize,
+    minimumSize: minimum,
     title: 'Clash Sing',
-    // macOS：不要独立的标题栏。内容顶到窗口最上面，红黄绿三个按钮落在侧栏的左上角
-    // （侧栏给它们让出地方，那一条兼做拖动区）。Linux 仍是系统标题栏
-    // Windows 同样不要系统标题栏（它的灰和界面的底色对不上）：三个按钮自己画，见 WindowCaptionBar
+    // Windows、macOS 不要系统标题栏（它的灰和界面的底色对不上）：窗口顶上那一条见 WindowCaptionBar，
+    // Windows 的三个按钮自己画，macOS 的红黄绿由系统画在那一条的左边。Linux 仍是系统标题栏
     titleBarStyle: ownsTitleBar(defaultTargetPlatform) ? TitleBarStyle.hidden : TitleBarStyle.normal,
     position: position,
   );
@@ -386,6 +419,7 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
   // 最大化时只记「是最大化的」，位置和尺寸留着还原以后的那一份
   @override
   void onWindowFocus() {
+    unawaited(ReducedMotion.instance.refresh());
     if (io.Platform.isMacOS) {
       unawaited(AutoStartService.instance.refresh());
     }
@@ -434,17 +468,22 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => isDesktopPlatform
+      ? ReducedMotionScope(motion: ReducedMotion.instance, child: Builder(builder: _build))
+      : _build(context);
+
+  Widget _build(BuildContext context) {
     // 主题/语言由 SettingsCubit 驱动（原 themeProvider / localeProvider）
     final settings = context.watch<SettingsCubit>().state;
-    // 根级内核错误监听：异常停止 / 命令失败时统一弹 SnackBar（手机上没有 VPN 权限时有例外，见 VpnErrorListener）
+    // 根级内核错误监听：异常停止 / 命令失败时统一弹 SnackBar（不弹的几种情况见 VpnErrorListener）
     // TV 用同一套色调，根部换成 TV 自己的（不按手机的宽度放大，按电视的画布放大）
     final isTv = TvDetectService.instance.isTv;
     final themes = themesFor(isTv: isTv);
     return VpnErrorListener(
       child: MaterialApp.router(
-        themeAnimationDuration: Motion.tone,
+        themeAnimationDuration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.tone,
         scaffoldMessengerKey: scaffoldMessengerKey,
+        scrollBehavior: const AppScrollBehavior(),
         onGenerateTitle: (context) => S.of(context).appTitle,
         theme: themes.$1,
         darkTheme: themes.$2,
@@ -458,9 +497,11 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
         routerConfig: AppRouter().router,
         builder: (context, child) {
           // builder 内 context 处于 MaterialApp 之下,可拿到 localizations。
-          // locale 变化时 MyApp 重建,顺带刷新托盘 tooltip/菜单文案。
+          // locale 变化时 MyApp 重建,顺带刷新托盘 tooltip/菜单文案和安卓通知栏的文字。
           WidgetsBinding.instance.addPostFrameCallback((_) {
             TrayService.instance.localize(S.of(context));
+            unawaited(MacDesktopChannel.instance.setMenuTitles(macMenuTitles(S.of(context))));
+            syncNotificationLabels(S.of(context));
           });
           if (isTv) return TvRoot(child: child!);
           // 整套界面有「未连接」和「已连接」两组色调：连上或断开时在这里切换，
@@ -477,7 +518,7 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
                 // 鼠标操作的平台上汉字写明用哪个字体：繁体界面用繁体的系统字体
                 traditional: isDesktopPlatform && DesktopLook.usesTraditionalHan(Localizations.localeOf(context)),
               ),
-              duration: Motion.tone,
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.tone,
               // 系统的状态栏和导航栏跟着页面的明暗和底色走（二级页面也一样）
               child: Builder(
                 builder: (context) {
@@ -498,7 +539,7 @@ class _MyAppState extends State<MyApp> with DesktopWindowListener, WidgetsBindin
                       // 桌面上连上就开始收日志
                       child: DesktopLogBinding(
                         // 只在鼠标操作的平台：手机和平板接了键盘时 Esc 仍是原来的行为
-                        // Windows：窗口顶上那一条包在所有页面外面（二级页面也在导航器里，都在它下面），
+                        // 窗口顶上那一条包在所有页面外面（二级页面也在导航器里，都在它下面），
                         // 底色又在它外面
                         child: isDesktopPlatform
                             ? WindowWash(

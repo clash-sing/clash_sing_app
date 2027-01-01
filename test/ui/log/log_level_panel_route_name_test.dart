@@ -34,7 +34,7 @@ class _FixedVpnBloc extends VpnBloc {
   VpnState get state => const VpnState(proxyState: ProxyStarted());
 }
 
-/// 鼠标操作的平台上，日志级别的面板对读屏是一个有名字的对话框：打开时读出「日志等级」。
+/// 鼠标操作的平台上，日志级别的面板对读屏是一个有名字的对话框：打开时读出「日志级别」。
 void main() {
   setUp(SettingsStorage.mockInit);
 
@@ -76,8 +76,8 @@ void main() {
     try {
       await openPanel(tester);
       expect(find.byKey(const ValueKey('panel-dialog')), findsOneWidget);
-      expect(routeNames(tester), contains('日志等级'), reason: '桌面的选项面板应带路由名称（面板的标题），读屏进入时才播报');
-      final named = find.semantics.byPredicate((n) => n.flagsCollection.namesRoute && n.label == '日志等级').evaluate().single;
+      expect(routeNames(tester), contains('日志级别'), reason: '桌面的选项面板应带路由名称（面板的标题），读屏进入时才播报');
+      final named = find.semantics.byPredicate((n) => n.flagsCollection.namesRoute && n.label == '日志级别').evaluate().single;
       expect(named.flagsCollection.scopesRoute, isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
@@ -94,8 +94,8 @@ void main() {
       await openPanel(tester);
       expect(find.byType(BottomSheet), findsOneWidget);
       expect(find.byKey(const ValueKey('panel-dialog')), findsNothing);
-      expect(find.text('日志等级'), findsOneWidget);
-      expect(routeNames(tester), isNot(contains('日志等级')));
+      expect(find.text('日志级别'), findsOneWidget);
+      expect(routeNames(tester), isNot(contains('日志级别')));
     } finally {
       handle.dispose();
     }

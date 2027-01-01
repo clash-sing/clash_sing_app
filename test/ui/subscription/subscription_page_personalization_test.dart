@@ -15,6 +15,8 @@ import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/desktop/desktop_dialog_page.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/append_rule_repository.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
@@ -61,6 +63,9 @@ void main() {
     // 没等完的保存留在链上，换了一条测试以后等不到它，后面的保存会一直挂着。每条测试前清掉，
     // 测试之间就不用讲先后顺序了
     resetDownloadPolicyChain();
+    // 读过的资源在 rootBundle 里留着一个 Future，它跟着读它的那条测试的假时钟：换了一条测试以后
+    // 再等它，等不到。Windows、Linux 上合并配置要读插件的模板，每条测试前清掉
+    rootBundle.clear();
   });
 
   tearDown(() async {
@@ -180,6 +185,133 @@ void main() {
     }
     if (!condition()) fail('等待超时: 保存落库未完成');
   }
+
+  group('鼠标操作的平台上对话框里的左右边线', () {
+    final sheet = find.byType(SubscriptionPageMobile);
+
+    /// 一段字画出来的左边（相对对话框）。
+    double leftOf(WidgetTester tester, Finder what) => tester.getRect(what).left - tester.getRect(sheet).left;
+
+    void expectBar(WidgetTester tester) {
+      final box = tester.getRect(sheet);
+      final keys = [
+        for (final key in ['cancel-subscription', 'save-subscription']) tester.getRect(find.byKey(ValueKey(key))),
+      ]..sort((a, b) => a.right.compareTo(b.right));
+      expect(keys.last.right, box.right - 24);
+      expect(keys.last.bottom, moreOrLessEquals(box.bottom - 24, epsilon: 0.01));
+    }
+
+    /// 输入框：框从 24 起、到右边 24，框里的字再缩进 10，字的样子和别的页一样。
+    void expectField(WidgetTester tester, String key) {
+      final box = tester.getRect(sheet);
+      final field = find.byKey(ValueKey(key));
+      final frame = tester.getRect(find.ancestor(of: field, matching: find.byType(FieldFrame)));
+      expect(frame.left, box.left + 24, reason: key);
+      expect(frame.right, box.right - 24, reason: key);
+      expect(frame.height, 36, reason: key);
+      final text = find.descendant(of: field, matching: find.byType(EditableText));
+      expect(leftOf(tester, text), 34, reason: key);
+      expect(tester.getRect(text).center.dy, closeTo(frame.center.dy, 1), reason: '$key：字不在框的中间');
+      final tone = AppTone.of(tester.element(field));
+      final style = tester.widget<EditableText>(text).style;
+      final want = DesktopLook.fieldText(tone);
+      expect((style.fontSize, style.fontWeight, style.letterSpacing, style.color), (
+        want.fontSize,
+        want.fontWeight,
+        want.letterSpacing,
+        want.color,
+      ), reason: key);
+    }
+
+    testWidgets('添加：标题、标签、输入框、「选择文件」都从 24 起；说明和框里的字对齐', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      tester.view.physicalSize = const Size(856, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      try {
+        await bootstrapDb(tester);
+        await pumpPage(tester, pushed: true);
+        final box = tester.getRect(sheet);
+        expect(leftOf(tester, find.text('添加订阅')), 24);
+        expect(tester.getRect(find.text('添加订阅')).top, box.top + 24);
+        expect(leftOf(tester, find.text('订阅链接')), 24);
+        expect(leftOf(tester, find.text('订阅名称')), 24);
+        expectField(tester, 'subscription-link');
+        expectField(tester, 'subscription-name');
+        expect(leftOf(tester, find.byIcon(CsIcons.folderOpen)), 24);
+        expectBar(tester);
+        await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'not a link');
+        await tester.pumpAndSettle();
+        expect(leftOf(tester, find.byKey(const ValueKey('not-a-link'))), 34);
+        expect(tester.takeException(), isNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('编辑：「覆盖订阅的默认值」和里面的标签也从 24 起', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      late int profileId;
+      await tester.runAsync(() async {
+        profileId = await profiles.addProfile(
+          entry: ProfileEntry(id: 0, userOrder: 0, name: 'A', url: 'https://example.com/sub'),
+          configJson: '{}',
+        );
+      });
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      tester.view.physicalSize = const Size(856, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      try {
+        await pumpPage(tester, pushed: true, profileId: profileId);
+        expect(leftOf(tester, find.text('更新周期')), 24);
+        expectField(tester, 'subscription-interval');
+        // 没设时写「不自动更新」；填了数，焦点不在这里也看得到单位
+        expect(find.descendant(of: find.byKey(const ValueKey('subscription-interval')), matching: find.text('不自动更新')), findsOneWidget);
+        await tester.enterText(find.byKey(const ValueKey('subscription-interval')), '1440');
+        await tester.showKeyboard(find.byKey(const ValueKey('subscription-name')));
+        await tester.pumpAndSettle();
+        final unit = find.textContaining('分钟');
+        expect(unit, findsOneWidget);
+        expect(
+          tester.widgetList<AnimatedOpacity>(find.ancestor(of: unit, matching: find.byType(AnimatedOpacity))).map((o) => o.opacity),
+          everyElement(1),
+        );
+        expect(leftOf(tester, find.text('覆盖订阅的默认值')), 24);
+        await tester.tap(find.byKey(const ValueKey('subscription-advanced-toggle')));
+        await tester.pumpAndSettle();
+        expect(leftOf(tester, find.text('User-Agent')), 24);
+        expect(leftOf(tester, find.text('允许不安全连接')), 24);
+        expect(leftOf(tester, find.byKey(const ValueKey('allow-insecure'))), 24);
+        expectBar(tester);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('添加：链接空着时「添加」不能点，回车仍说明原因；填了就能点', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await bootstrapDb(tester);
+        await pumpPage(tester, pushed: true);
+        DesktopPanelButton add() => tester.widget(find.byKey(const ValueKey('save-subscription')));
+        final link = find.byKey(const ValueKey('subscription-link'));
+        expect(add().onTap, isNull);
+        await tester.showKeyboard(link);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('link-error')), findsOneWidget);
+        await tester.enterText(link, '   ');
+        await tester.pump();
+        expect(add().onTap, isNull);
+        await tester.enterText(link, 'https://example.com/sub');
+        await tester.pump();
+        expect(add().onTap, isNotNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  });
 
   testWidgets('鼠标操作的平台、这个订阅没有个性化的值：这一节默认收起，只有一行标题；点一下展开，再点收起', (tester) async {
     final profiles = await bootstrapDb(tester);
@@ -323,9 +455,9 @@ void main() {
       await tester.pumpAndSettle();
       final form = find.ancestor(of: find.byKey(const ValueKey('subscription-link')), matching: find.byType(Scrollable));
       expect(tester.state<ScrollableState>(form.first).position.maxScrollExtent, greaterThan(0), reason: '这个窗口里应放不下');
-      // 停着不动、不悬停：滚动条也画着
+      // 停着不动、不悬停：滚动条也画着；Mac 上照系统的设置，默认只在滚动时出现
       await tester.pump(const Duration(seconds: 3));
-      expect(thumb(), 1);
+      expect(thumb(), defaultTargetPlatform == TargetPlatform.macOS ? 0 : 1);
     }, variant: desktop);
 
     testWidgets('提示条出现在对话框里面、按钮上面', (tester) async {
@@ -510,6 +642,49 @@ void main() {
       expect(row.userAgent, 'EditedUA', reason: '收起以后保存，改过的 User-Agent 没有落库');
       expect(row.testUrl, 'https://example.com/edited', reason: '收起以后保存，改过的测试 URL 没有落库');
       expect(row.allowInsecure, isFalse, reason: '收起以后保存，改过的证书校验没有落库');
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('手机：测试 URL 填的不是网址：不保存，标签换成要怎么写；改对了照常保存', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    await pumpPage(tester, profileId: profileId);
+    final field = find.widgetWithText(TextFormField, 'https://example.com/latency');
+    await tester.ensureVisible(field);
+    await tester.enterText(field, 'example.com/latency');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('要以 http:// 或 https:// 开头'), findsOneWidget);
+    expect(profiles.getProfile(profileId)!.testUrl, 'https://example.com/latency');
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'example.com/latency'), 'https://example.com/new');
+    await tester.pumpAndSettle();
+    expect(find.text('要以 http:// 或 https:// 开头'), findsNothing);
+    await tester.tap(find.text('保存'));
+    await waitFor(tester, () => profiles.getProfile(profileId)?.testUrl == 'https://example.com/new');
+  });
+
+  testWidgets('鼠标操作的平台：测试 URL 填错又收起了那一节：保存时展开给人看', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpPage(tester, profileId: profileId);
+      await tester.enterText(find.widgetWithText(TextFormField, 'https://example.com/latency'), 'example.com');
+      final toggle = find.byKey(const ValueKey('subscription-advanced-toggle'));
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('example.com'), findsNothing, reason: '前提：收起了');
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      expect(find.text('example.com'), findsOneWidget);
+      expect(find.text('要以 http:// 或 https:// 开头'), findsOneWidget);
+      expect(profiles.getProfile(profileId)!.testUrl, 'https://example.com/latency');
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -723,7 +898,11 @@ void main() {
     }
     return [
       for (final field in tester.widgetList<TextField>(find.byType(TextField)))
-        if (field.decoration?.hintText?.startsWith('跟随') ?? false) field.decoration?.hintText,
+        for (final hint in [
+          field.decoration?.hintText,
+          if (field.decoration?.hint case final FieldHint hint) hint.text,
+        ])
+          if (hint?.startsWith('跟随') ?? false) hint,
     ];
   }
 
@@ -1269,9 +1448,9 @@ void main() {
     for (final (locale, said) in [
       (const Locale('zh'), '写着「保存失败：订阅下载失败，请稍后重试」'),
       (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '写着「儲存失敗：訂閱下載失敗，請稍後重試」'),
-      (const Locale('en'), "it says “Couldn't save: Failed to download the subscription. Try again later”"),
+      (const Locale('en'), "it says “Couldn’t save: Failed to download the subscription. Try again later”"),
     ]) {
-      testWidgets('贴错了内容、下载时才失败：「复制问题」照抄页面上的整句，不带填的内容（$locale）', (tester) async {
+      testWidgets('链接里没有主机名、下载时才失败：「复制问题」照抄页面上的整句，不带填的内容（$locale）', (tester) async {
         final copied = <String>[];
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
           if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
@@ -1290,7 +1469,7 @@ void main() {
             ),
           ),
         );
-        await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'abc-pasted');
+        await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'https:///abc-pasted');
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('save-subscription')));
         await tester.pump();
@@ -1298,7 +1477,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('link-note-copy')));
         await tester.pump();
-        expect(copied.single, allOf(contains(said), contains('/docs/help/not-a-subscription-link/')));
+        expect(copied.single, allOf(contains(said), contains('/docs/help/subscription-failed/')));
         expect(copied.single, isNot(contains('abc-pasted')));
         await tester.pumpAndSettle(const Duration(seconds: 8));
       });
@@ -1423,7 +1602,7 @@ void main() {
       await waitFor(tester, () => line.evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 500));
       expect(
-        find.descendant(of: line, matching: find.text('保存失败：节点 node-b 不能用，请联系服务商')),
+        find.descendant(of: line, matching: find.text('保存失败：节点 node-b 配置有错或不支持，请联系服务商')),
         findsOneWidget,
       );
     });
@@ -1471,6 +1650,38 @@ void main() {
       expect(saveFailedText(l10n, SyncFailure.certificate), isNot(contains(', You')));
       // 在屏幕宽度以内
       expect(tester.getRect(line).right, lessThanOrEqualTo(320));
+    });
+
+    testWidgets('以前存下的链接没有 https://：编辑时没动链接，照样能保存；改成另一个不对的才拦', (tester) async {
+      final profiles = await bootstrapDb(tester);
+      late final int id;
+      await tester.runAsync(() async {
+        id = await profiles.addProfile(
+          entry: const ProfileEntry(id: 0, userOrder: 0, name: '订阅A', url: 'example.com/sub'),
+          configJson: '{"dns":{},"inbounds":[],"outbounds":[{"type":"direct","tag":"direct"}],"route":{}}',
+        );
+      });
+      await pumpPage(tester, profileId: id);
+      String? name() => profiles.getProfiles().single.name;
+      final save = find.byKey(const ValueKey('save-subscription'));
+
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'example.com/other');
+      await tester.enterText(find.widgetWithText(TextField, '订阅A'), '订阅B');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.text('这不像订阅链接，要以 http:// 或 https:// 开头'), findsOneWidget);
+      expect(name(), '订阅A');
+
+      await tester.enterText(find.byKey(const ValueKey('subscription-link')), 'example.com/sub');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pump();
+      await waitFor(tester, () => name() == '订阅B');
+      expect(name(), '订阅B');
+      await tester.pumpAndSettle(const Duration(seconds: 5));
     });
 
     testWidgets('编辑时保存失败（写库出错，和链接无关）：写那一行，但不把链接输入框标红', (tester) async {
@@ -1608,7 +1819,7 @@ void main() {
       expect(find.textContaining('http(s)://'), findsNothing);
     });
 
-    testWidgets('填的内容明显不是链接：输入框下面写「这不像订阅链接」；改对就撤掉；空的不写；不拦保存', (tester) async {
+    testWidgets('填的内容明显不是链接：输入框下面写「这不像订阅链接」；改对就撤掉；空的不写；点「保存」不去下载', (tester) async {
       await bootstrapDb(tester);
       var calls = 0;
       await pumpPage(
@@ -1643,18 +1854,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(note, findsNothing);
 
-      // 不拦保存：照样去下载
+      // 下载一定失败，不去下载：换成说清楚要怎么开头的一句，提醒的那一句不再出现
       await tester.enterText(link, 'example.com/sub');
       await tester.pumpAndSettle();
       expect(note, findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('save-subscription')));
-      await tester.pump();
-      await waitFor(tester, () => find.byKey(const ValueKey('save-failure')).evaluate().isNotEmpty);
       await tester.pumpAndSettle();
-      expect(calls, 1, reason: '提醒不拦保存：照样去下载一次');
-      // 保存失败了：写的是保存失败那一句，两句不同时出现
-      expect(find.byKey(const ValueKey('save-failure')), findsOneWidget);
-      expect(note, findsNothing);
+      expect(calls, 0);
+      expect(find.byKey(const ValueKey('save-failure')), findsNothing);
+      expect(find.descendant(of: note, matching: find.text('这不像订阅链接，要以 http:// 或 https:// 开头')), findsOneWidget);
       expect(find.text('这不像订阅链接'), findsNothing);
     });
 
@@ -1737,7 +1945,7 @@ void main() {
       expect(find.byKey(const ValueKey('save-failure')), findsNothing);
     }
 
-    testWidgets('添加时保存进行中按系统返回：取消这次保存，留在这一页，链接保留；再按返回才问「放弃修改？」', (tester) async {
+    testWidgets('添加时保存进行中按系统返回：取消这次保存，留在这一页，链接保留；再按返回才问「放弃添加？」', (tester) async {
       final profiles = await bootstrapDb(tester);
       final pending = (await tester.runAsync(() async => Completer<SubscriptionFetchResult>()))!;
       await startPendingSave(tester, pending);
@@ -1745,11 +1953,12 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('放弃修改？'), findsNothing);
+      expect(find.text('放弃添加？'), findsNothing);
       await expectCancelled(tester, profiles, pending);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('放弃修改？'), findsOneWidget);
+      expect(find.text('放弃添加？'), findsOneWidget);
+      expect(find.text('填的内容会丢失。'), findsOneWidget);
     });
 
     testWidgets('添加时保存进行中点转圈下面的「取消」：和按返回一样，并撤掉上一次的失败', (tester) async {
@@ -1784,6 +1993,40 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('cancel-save')));
       await tester.pump();
       await expectCancelled(tester, profiles, pending);
+    });
+
+    testWidgets('鼠标操作的平台：保存进行中只看得到转圈下面的那一颗「取消」，右下角的「添加」不挪位置', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await bootstrapDb(tester);
+        final pending = (await tester.runAsync(() async => Completer<SubscriptionFetchResult>()))!;
+        await pumpPage(tester, pushed: true, fetch: ({required link, name, userAgent}) => pending.future);
+        const below = ValueKey('cancel-subscription'), save = ValueKey('save-subscription');
+        await tester.enterText(link, 'https://example.com/new');
+        await tester.pump();
+        expect(find.byKey(below), isNot(paintsNothing));
+        final place = tester.getRect(find.byKey(save));
+        await tester.tap(find.byKey(save));
+        await tester.pump();
+        expect(find.byKey(const ValueKey('cancel-save')), findsOneWidget);
+        expect(find.byKey(below), paintsNothing);
+        expect(tester.getRect(find.byKey(save)), place);
+        for (var i = 0; i < 10; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          expect(
+            find.ancestor(of: find.byElementPredicate((e) => e == primaryFocus?.context), matching: find.byKey(below)),
+            findsNothing,
+            reason: '键盘走到了看不见的「取消」上',
+          );
+        }
+        await tester.tap(find.byKey(const ValueKey('cancel-save')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byKey(below), isNot(paintsNothing));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
 
     testWidgets('添加时下载已经回来、正在写库：按返回取消不了，照旧说「正在保存」，转圈留着', (tester) async {
@@ -1942,7 +2185,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('放弃修改？'), findsOneWidget);
+      expect(find.text('放弃添加？'), findsOneWidget);
       await tester.tap(find.text('放弃'));
       await tester.pumpAndSettle();
       expect(find.byType(SubscriptionPageMobile), findsNothing);
@@ -1951,7 +2194,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('放弃修改？'), findsNothing);
+      expect(find.text('放弃添加？'), findsNothing);
       expect(find.byType(SubscriptionPageMobile), findsNothing);
     });
 
@@ -1984,6 +2227,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('放弃修改？'), findsNothing);
     });
+  });
+
+  testWidgets('手机上输入框里的字离左边 18，和下面的拼块一样', (tester) async {
+    final profiles = await bootstrapDb(tester);
+    final profileId = await seedPersonalized(tester, profiles);
+    await pumpPage(tester, profileId: profileId);
+    final field = find.byKey(const ValueKey('subscription-interval'));
+    final frame = tester.getRect(find.ancestor(of: field, matching: find.byType(FieldFrame)));
+    expect(tester.getRect(find.descendant(of: field, matching: find.byType(EditableText))).left - frame.left, 18);
   });
 }
 

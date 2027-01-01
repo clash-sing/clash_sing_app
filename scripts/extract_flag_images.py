@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从随包的 emoji 字体里取出国旗图，供 Windows 端的节点国旗使用。
+"""从随包的 emoji 字体里取出国旗图，供 Windows 和 macOS 端的节点国旗使用。
 
 用法（在仓库根目录运行）：
 

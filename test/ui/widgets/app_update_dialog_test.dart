@@ -6,11 +6,15 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_updater.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_theme_tv.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/app_update_dialog.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/qr_code_view.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -179,6 +183,36 @@ void main() {
     // 在系统的安装界面点了取消，回来还能再装
     await press(tester, l10n.updateInstall);
     expect(updater.installed, [apk.path, apk.path]);
+  });
+
+  testWidgets('手机：标题和底部面板一样是 16 号；「更新」是实底的深蓝胶囊，「取消」没有底，都不小于 48', (tester) async {
+    await open(tester);
+    final tone = AppTone.of(tester.element(find.byType(AlertDialog)));
+    final title = tester.renderObject<RenderParagraph>(find.text(l10n.updateAvailableTitle)).text.style!;
+    expect((title.fontSize, title.fontWeight), (16, FontWeight.w700));
+    Capsule? capsule(String label) =>
+        tester.widgetList<Capsule>(find.ancestor(of: find.text(label), matching: find.byType(Capsule))).firstOrNull;
+    expect(capsule(l10n.updateNow)?.color, tone.sel);
+    expect(tester.renderObject<RenderParagraph>(find.text(l10n.updateNow)).text.style!.color, tone.onSel);
+    expect(capsule(l10n.cancel), isNull);
+    expect(tester.getSize(find.widgetWithText(Pressable, l10n.updateNow)).height, greaterThanOrEqualTo(48));
+    expect(tester.getSize(find.widgetWithText(TextButton, l10n.cancel)).height, greaterThanOrEqualTo(48));
+
+    // 下载中只有「取消」：它不是要人去点的动作，不画实底
+    await press(tester, l10n.updateNow);
+    expect(find.byType(Capsule), findsNothing);
+  });
+
+  testWidgets('手机，2 倍字号、英文：没有下载成功的三颗键都放得下', (tester) async {
+    await open(tester, scale: 2, locale: const Locale('en'));
+    await press(tester, l10n.updateNow);
+    updater.done.completeError(const SocketException(''));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    for (final label in [l10n.retry, l10n.goToDownload, l10n.cancel]) {
+      final at = tester.getRect(find.text(label));
+      expect(at.left >= 0 && at.right <= 360, isTrue, reason: '$label $at');
+    }
   });
 
   /// 下载好，走到打开安装界面这一步

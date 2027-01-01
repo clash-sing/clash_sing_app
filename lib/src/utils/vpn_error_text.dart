@@ -1,3 +1,6 @@
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/generated/app_localizations.dart';
+
 /// 连接失败属于哪一类。界面按类别给普通用户能看懂的提示。
 enum VpnErrorKind {
   /// 系统的 VPN 授权被拒绝（没点「确定」）。
@@ -10,17 +13,27 @@ enum VpnErrorKind {
   /// 文件被占用、没有权限也是这一类。原因的文字随系统语言变，不再细分，提示只说「读不到」。
   configMissing,
 
+  /// Windows：连不上系统服务。它没有安装、停着没有启动，或者刚启动还没准备好。
+  serviceNotRunning,
+
+  /// Windows：启动 App 时内核或服务程序的文件写不进磁盘（磁盘满、文件被占用、目录不可写）。
+  kernelFiles,
+
   /// 其它。
   other,
 }
 
-/// 归到「其它」的失败里，常见、能告诉用户怎么办的几种（只在界面上多写一句，不改归类）。
+/// 归到「其它」的失败里，常见、能说得明白的几种（只在界面上多写一句，不改归类）。
 enum VpnErrorHint {
   /// 本机端口被别的程序占用（内核起不来入站）。
   portInUse,
 
-  /// 订阅的配置内核读不了：整份读不了（decode config），或某个节点的设置有误（initialize outbound）。
+  /// 订阅的配置内核读不了：整份读不了（decode config），或某个节点的设置有误（initialize outbound）；
+  /// 连接前核对时没有要用的入口（见 `MergeSingboxConfig.missingInbound`）也是这一种，同样先更新订阅。
   badConfig,
+
+  /// Windows：系统服务有回应，启动内核时出错（没能拉起来，或者启动以后自己退出），又不是上面两种。
+  kernelNotStarted,
 }
 
 /// 内核错误文本的识别与归类。
@@ -44,6 +57,14 @@ abstract final class VpnErrorText {
     // sing-box 读配置文件失败时以 `read config at <路径>: ...` 退出（内容有错是 `decode config`）；
     // Windows helper 把这一行放在 `recent output:` 后面透出
     if (message.contains('read config at')) return VpnErrorKind.configMissing;
+    // Windows 上启动内核要请系统服务来做：没装过服务时没有它的配置；服务停着时请求连不上
+    if (message.contains('Helper config not found') ||
+        message.contains('DioException [connection error]') ||
+        message.contains('DioException [connection timeout]')) {
+      return VpnErrorKind.serviceNotRunning;
+    }
+    // 插件的 `kernelFilesError`，后面是文件名
+    if (message.contains('kernel files not written')) return VpnErrorKind.kernelFiles;
     return VpnErrorKind.other;
   }
 
@@ -74,7 +95,30 @@ abstract final class VpnErrorText {
             m.contains('一次只能用一個通訊端位址'))) {
       return VpnErrorHint.portInUse;
     }
-    if (m.contains('decode config') || m.contains('initialize outbound')) return VpnErrorHint.badConfig;
+    if (m.contains('decode config') ||
+        m.contains('initialize outbound') ||
+        m.contains('inbound in the config')) {
+      return VpnErrorHint.badConfig;
+    }
+    if (m.contains('start failed:')) return VpnErrorHint.kernelNotStarted;
     return null;
   }
+
+  static final _boundPort = RegExp(r':(\d+): bind:');
+
+  /// 本机端口被占用的那一句：[reason] 里认得出是哪个端口时写出来。
+  static String portInUse(S l10n, String reason) => switch (_boundPort.firstMatch(reason)?.group(1)) {
+    final port? => l10n.connectFailPortInUseAt(port),
+    null => l10n.connectFailPortInUseCloseApp,
+  };
+
+  /// 归到「其它」的连接失败，在只写一句话的地方（提示条、托盘提示）怎么写：端口被占用、
+  /// Windows 上启动内核时出错各有一句；认不出时是 null，由调用的地方写原文。
+  static String? sentenceOf(S l10n, String reason) => switch (hintOf(reason)) {
+    VpnErrorHint.portInUse => portInUse(l10n, reason),
+    // 鼠标操作的平台主页上写得更细，还带着原文；路由规则里有人自己加的，不说成订阅的问题
+    VpnErrorHint.badConfig when !isDesktopPlatform && !reason.contains('route.rules') => l10n.connectFailBadConfigTouch,
+    _ when reason.contains('start failed:') => l10n.connectFailKernel,
+    _ => null,
+  };
 }

@@ -31,18 +31,53 @@ void main() {
     '浅色已连接': AppTone.resolve(Brightness.light, connected: true),
     '深色未连接': AppTone.resolve(Brightness.dark, connected: false),
     '深色已连接': AppTone.resolve(Brightness.dark, connected: true),
+    '浅色已连接（桌面）': AppTone.resolve(Brightness.light, connected: true, desktop: true),
+    '深色已连接（桌面）': AppTone.resolve(Brightness.dark, connected: true, desktop: true),
   };
 
-  test('深色：选中色比电源键的环暗；电源键的环和图标不跟着变', () {
+  group('弹层（底部面板、更新弹窗）', () {
+    for (final connected in [false, true]) {
+      test('深色${connected ? '已连接' : '未连接'}：和压暗的页面分得开，里面的拼块比它亮一档，字不低于 4.5:1', () {
+        final t = AppTone.resolve(Brightness.dark, connected: connected), sheet = t.sheet(Brightness.dark);
+        expect(sheet.page, t.bar);
+        for (final under in [t.page, t.card]) {
+          expect(contrast(sheet.page, Color.alphaBlend(t.scrim, under)), greaterThanOrEqualTo(1.3), reason: '$under');
+        }
+        expect(contrast(sheet.card, sheet.page), greaterThanOrEqualTo(1.14));
+        expect(sheet.card.computeLuminance(), greaterThan(sheet.page.computeLuminance()));
+        for (final surface in [sheet.page, sheet.card]) {
+          for (final text in [sheet.ink, sheet.mut, sheet.bad, sheet.sel]) {
+            expect(contrast(text, surface), greaterThanOrEqualTo(4.5), reason: '$text / $surface');
+          }
+        }
+        expect(contrast(sheet.page, sheet.bad), greaterThanOrEqualTo(4.5), reason: '红底上的字');
+      });
+
+      test('浅色${connected ? '已连接' : '未连接'}：不变', () {
+        final t = AppTone.resolve(Brightness.light, connected: connected);
+        expect(identical(t.sheet(Brightness.light), t), isTrue);
+      });
+    }
+  });
+
+  test('深色：选中色比未连接时电源键的环暗；电源键的环和图标不跟着变', () {
     for (final connected in [false, true]) {
       final t = AppTone.resolve(Brightness.dark, connected: connected);
-      expect(t.sel.computeLuminance(), lessThan(const Color(0xFFB4C5FF).computeLuminance()));
+      expect(t.sel.computeLuminance(), lessThan(const Color(0xFFA4C5FE).computeLuminance()));
     }
     final off = AppTone.resolve(Brightness.dark, connected: false);
-    expect(off.powerRing, const Color(0xFFB4C5FF));
-    expect(off.onPower, const Color(0xFFB4C5FF));
+    expect(off.powerRing, const Color(0xFFA4C5FE));
+    expect(off.onPower, const Color(0xFFA4C5FE));
     final on = AppTone.resolve(Brightness.dark, connected: true);
-    expect(on.powerRing, const Color(0xFF86A2FF));
+    expect(on.powerRing, const Color(0xFF599AFF));
+  });
+
+  test('桌面连上以后浅色更浅、深色更深；手机不变', () {
+    double lum(Brightness b, bool desktop) =>
+        AppTone.resolve(b, connected: true, desktop: desktop).card.computeLuminance();
+    expect(lum(Brightness.light, true), greaterThan(lum(Brightness.light, false) + 0.05));
+    expect(lum(Brightness.dark, true), lessThan(lum(Brightness.dark, false)));
+    expect(AppTone.resolve(Brightness.light, connected: true, desktop: false).page, const Color(0xFFE1EDFF));
   });
 
   for (final MapEntry(key: name, value: t) in tones.entries) {

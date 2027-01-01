@@ -24,6 +24,8 @@ void main() {
     expect(page(SyncFailure.nodeLink, link: 'ss://example'), url);
     expect(page(SyncFailure.other, link: 'example.com/sub'), url);
     expect(page(null, link: 'example.com/sub'), url);
+    expect(page(null, link: 'htt'), url, reason: '没敲完就点了「保存」');
+    expect(page(null, link: 'https:/'), url, reason: '没敲完就点了「保存」');
     expect(page(null, link: 'https://user:pass'), url, reason: '开头对、但解析不了的链接也算不像订阅链接');
   });
 
@@ -31,9 +33,12 @@ void main() {
     for (final failure in [
       SyncFailure.linkInvalid,
       SyncFailure.serverError,
+      SyncFailure.tooManyRequests,
       SyncFailure.notSubscription,
       SyncFailure.noUsableNodes,
       SyncFailure.nodesRejected,
+      SyncFailure.configRejected,
+      SyncFailure.selectedNodeRejected,
       SyncFailure.other,
       null,
     ]) {
@@ -125,11 +130,13 @@ void main() {
           (SyncFailure.linkInvalid, l10n.saveFailedHttpStatus(400)),
           (SyncFailure.serverError, l10n.syncFailureServerError),
           (SyncFailure.serverError, l10n.saveFailedServerError(502)),
-          (SyncFailure.serverError, l10n.saveFailedTooManyRequests),
+          (SyncFailure.tooManyRequests, l10n.saveFailedTooManyRequests),
           (SyncFailure.notSubscription, l10n.syncFailureNotSubscription),
           (SyncFailure.notSubscription, l10n.saveFailedNoNodes),
           (SyncFailure.noUsableNodes, l10n.syncFailureNoUsableNodes),
           (SyncFailure.nodesRejected, l10n.syncFailureNodesRejectedUnnamed),
+          (SyncFailure.configRejected, l10n.syncFailureConfigRejected),
+          (SyncFailure.selectedNodeRejected, l10n.syncFailureSelectedNodeRejected),
           (SyncFailure.other, l10n.syncFailed),
           (SyncFailure.other, l10n.saveFailed),
           (SyncFailure.other, l10n.errSubscriptionDownloadFailed),

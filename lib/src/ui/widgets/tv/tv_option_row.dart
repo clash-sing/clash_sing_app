@@ -188,11 +188,9 @@ class _TvOptionRowState<T> extends State<TvOptionRow<T>> {
                     runSpacing: 4,
                     children: [
                       for (var i = 0; i < widget.options.length; i++)
-                        // 读屏：按钮、一组里只能选一个；读出行名和选项名
+                        // 读屏：一组里只能选一个，读出行名和选项名（按钮、选中状态由 [TvCard] 报）
                         Semantics(
-                          button: true,
                           inMutuallyExclusiveGroup: true,
-                          selected: i == current,
                           label: widget.title,
                           child: TvCard(
                             focusNode: _nodes[i],

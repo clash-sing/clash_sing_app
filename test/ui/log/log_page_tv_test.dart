@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:ui' show CheckedState;
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
@@ -12,6 +15,7 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_page.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -25,7 +29,7 @@ import '../../helpers/tv_min_font.dart';
 
 /// LogPage 的 TV 分支测试：
 /// 1. 运行中渲染日志列表与清空/过滤按钮，postFrame 自动启动监听；
-/// 2. 未运行时 IndexedStack 切到占位文案，不渲染日志、不启动监听；
+/// 2. 未运行时 IndexedStack 切到占位文案，不渲染日志，但已经在收；
 /// 3. 过滤按钮弹出 AlertDialog 级别复选列表（showMenu 在 D-pad 下焦点体验不稳）。
 /// 空日志初态（levelFilters 空表）
 LogState _emptyState() => LogState(
@@ -50,7 +54,7 @@ void main() {
   Future<void> pumpLog(
     WidgetTester tester, {
     required ProxyState proxyState,
-    _FakeLogCubit? logVM,
+    LogCubit? logVM,
   }) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
@@ -94,6 +98,19 @@ void main() {
     expect(find.textContaining('日志内容'), findsWidgets);
     // 与 mobile 版同款时机：首帧渲染完成后自动启动日志监听
     expect(vm.beginCalled, isTrue);
+  });
+
+  testWidgets('停在日志页时才连上（例如从通知或自动连接）：日志从第一行起就出来，不用再按「继续」', (tester) async {
+    final box = _StreamBox();
+    addTearDown(box.logs.close);
+    final cubit = LogCubit(singBox: box, stripLevelPrefix: false);
+    await pumpLog(tester, proxyState: const ProxyStopped(), logVM: cubit);
+
+    // 连接途中内核写的第一行
+    box.logs.add([ClientLog(level: 2, message: '连接途中的一行')]);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('连接途中的一行'), findsOneWidget);
   });
 
   testWidgets('日志页、筛选对话框和提示条的字都不小于电视上最小的字号', (tester) async {
@@ -204,15 +221,24 @@ void main() {
     expect(find.text(S.of(context).noMatchingLogs), findsOneWidget);
   });
 
-  testWidgets('未运行时显示占位文案且不启动监听', (tester) async {
-    final vm = _FakeLogCubit(_twoLogsState());
+  testWidgets('断开以后收下的日志还在，能清空', (tester) async {
+    await pumpLog(tester, proxyState: const ProxyStopped(), logVM: _FakeLogCubit(_twoLogsState()));
+    final l10n = S.of(tester.element(find.byType(LogPage)));
+    expect(find.text(l10n.serviceNotRunning), findsNothing);
+    expect(find.textContaining('日志内容'), findsWidgets);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(Focus.of(tester.element(find.textContaining('日志内容').first)).hasFocus, isTrue, reason: '遥控器进得到列表里');
+  });
+
+  testWidgets('未运行、也没有日志时显示占位文案', (tester) async {
+    final vm = _FakeLogCubit(_emptyState());
     await pumpLog(tester, proxyState: const ProxyStopped(), logVM: vm);
 
     final context = tester.element(find.byType(LogPage));
     expect(find.text(S.of(context).serviceNotRunning), findsOneWidget);
     // IndexedStack 切到未运行分支，日志列表不在可视树（skipOffstage 默认跳过）
     expect(find.textContaining('日志内容'), findsNothing);
-    expect(vm.beginCalled, isFalse);
   });
 
   testWidgets('筛选对话框：每个等级一行电视的行（不列 OFF），勾上的右边画 ✓；确认键切换，马上写进筛选表，不关对话框', (tester) async {
@@ -249,9 +275,9 @@ void main() {
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.text(S.of(context).ok), findsNothing);
     expect(find.text(S.of(context).tvLogFilterNote), findsOneWidget);
-    // 筛选只管显示：关掉的等级不显示，重新勾上还在；说明不能再写「已经显示的不变」
-    expect(lookupS(const Locale('zh')).tvLogFilterNote, '关掉的等级不显示也不再收，重新勾上后关掉前的行回来；按返回键关闭');
-    expect(lookupS(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')).tvLogFilterNote, '關掉的等級不顯示也不再收，重新勾選後關掉前的行回來；按返回鍵關閉');
+    // 筛选只管显示：关掉的级别不显示，重新勾上还在；说明不能再写「已经显示的不变」
+    expect(lookupS(const Locale('zh')).tvLogFilterNote, '关掉的级别不显示也不再收，重新勾上后关掉前的行回来；按返回键关闭');
+    expect(lookupS(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')).tvLogFilterNote, '關掉的級別不顯示也不再收，重新勾選後關掉前的行回來；按返回鍵關閉');
     expect(lookupS(const Locale('en')).tvLogFilterNote, 'Unchecked levels are hidden and not collected; checking them again brings back the lines from before they were unchecked. Press Back to close.');
 
     // 遥控器的返回键在 Android 上走系统的「返回」（popRoute），不是按键事件
@@ -330,10 +356,36 @@ void main() {
     expectNotClipped(tester, first);
   });
 
+
+  testWidgets('读屏：筛选里每个等级读出名字和勾没勾', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpLog(tester, proxyState: const ProxyStarted(), logVM: _FakeLogCubit(LogState(
+      isListening: true,
+      logs: const [],
+      levelFilters: const {LogLevel.info: true},
+    )));
+    await tester.tap(find.byKey(const ValueKey('tv-log-filter')));
+    await tester.pumpAndSettle();
+    SemanticsData row(LogLevel level) => tester
+        .getSemantics(find.ancestor(of: find.text(level.name), matching: find.byType(TvSurface)).first)
+        .getSemanticsData();
+    expect(row(LogLevel.info).label, LogLevel.info.name);
+    expect(row(LogLevel.info).flagsCollection.isChecked, CheckedState.isTrue);
+    expect(row(LogLevel.trace).flagsCollection.isChecked, CheckedState.isFalse);
+    handle.dispose();
+  });
 }
 
 /// 手工构造 LogState，绕过真实 MMKV / 日志流依赖；
 /// beginListening 覆写为仅记录调用。注意 state setter 受保护，故用内部字段。
+/// 日志流由测试来推
+class _StreamBox extends NoopFlutterSingBox {
+  final logs = StreamController<List<ClientLog>>.broadcast();
+
+  @override
+  Stream<List<ClientLog>> get logStream => logs.stream;
+}
+
 class _FakeLogCubit extends LogCubit {
   _FakeLogCubit(this.initial) : super(singBox: NoopFlutterSingBox());
 

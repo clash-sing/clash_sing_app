@@ -22,6 +22,22 @@ void main() {
     expect(mixed, isEmpty);
   });
 
+  test('缩写和所有格用弯撇号', () {
+    final straight = {
+      for (final MapEntry(:key, :value) in arb.entries)
+        if (RegExp(r"[A-Za-z]'[A-Za-z]").hasMatch(value as String)) key: value,
+    };
+    expect(straight, isEmpty);
+  });
+
+  test('词的前面不用弯撇号（引号没有配对）', () {
+    final open = {
+      for (final MapEntry(:key, :value) in arb.entries)
+        if (RegExp(r'(^|\s)’').hasMatch(value as String)) key: value,
+    };
+    expect(open, isEmpty);
+  });
+
   test('到期还剩 1 天写 day，多天写 days', () {
     final l10n = lookupS(const Locale('en'));
     expect([l10n.daysUnit(1), l10n.daysUnit(2)], ['day', 'days']);

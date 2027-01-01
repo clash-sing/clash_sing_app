@@ -13,7 +13,7 @@ class SZh extends S {
   String get appTitle => 'Clash Sing';
 
   @override
-  String get homepage => '主页';
+  String get homepage => '项目主页';
 
   @override
   String get subscriptions => '订阅';
@@ -59,7 +59,7 @@ class SZh extends S {
   String get updateIntervalError => '至少 15 分钟';
 
   @override
-  String get disabled => '已禁用';
+  String get disabled => '不自动更新';
 
   @override
   String get subscriptionUpdating => '正在更新订阅…';
@@ -173,9 +173,12 @@ class SZh extends S {
   String get confirmDelete => '确认删除';
 
   @override
-  String confirmDeleteMsg(String profileName) {
-    return '确定要删除订阅 \"$profileName\" 吗？此操作不可撤销。';
+  String deleteNamedTitle(String name) {
+    return '删除「$name」？';
   }
+
+  @override
+  String get cannotUndo => '此操作不可撤销。';
 
   @override
   String get cancel => '取消';
@@ -193,7 +196,7 @@ class SZh extends S {
   String get globalSettings => '全局设置';
 
   @override
-  String get logLevel => '日志等级';
+  String get logLevel => '日志级别';
 
   @override
   String get userAgent => 'User-Agent';
@@ -421,6 +424,9 @@ class SZh extends S {
   String get connected => '已连接';
 
   @override
+  String get connectedDirect => '直连中';
+
+  @override
   String get disconnecting => '断开连接';
 
   @override
@@ -436,16 +442,10 @@ class SZh extends S {
   String get proxyGroup => '代理组';
 
   @override
-  String get proxyManagement => '节点管理';
-
-  @override
   String get expandAll => '全部展开';
 
   @override
   String get collapseAll => '全部折叠';
-
-  @override
-  String get subscriptionManagement => '订阅管理';
 
   @override
   String get proxyLogs => '代理日志';
@@ -513,10 +513,112 @@ class SZh extends S {
   }
 
   @override
+  String get notificationChannelName => '连接状态';
+
+  @override
+  String get lostNoticeTitle => 'VPN 已断开';
+
+  @override
+  String get lostNoticeText => '重新连接时出错，现在没有走代理。点这里打开 App。';
+
+  @override
+  String get stoppedNoticeTitle => '代理已断开';
+
+  @override
+  String get stoppedNoticeText => '连接意外停止，现在没有走代理。点这里打开 App。';
+
+  @override
+  String get lostNoticeChannel => '意外断开提醒';
+
+  @override
   String get trayShowWindow => '显示主窗口';
 
   @override
   String get trayExit => '退出';
+
+  @override
+  String get menuAbout => '关于 Clash Sing';
+
+  @override
+  String get menuSettings => '设置…';
+
+  @override
+  String get menuServices => '服务';
+
+  @override
+  String get menuHide => '隐藏 Clash Sing';
+
+  @override
+  String get menuHideOthers => '隐藏其他';
+
+  @override
+  String get menuShowAll => '全部显示';
+
+  @override
+  String get menuQuit => '退出 Clash Sing';
+
+  @override
+  String get menuFile => '文件';
+
+  @override
+  String get menuAddSubscription => '添加订阅…';
+
+  @override
+  String get menuClose => '关闭';
+
+  @override
+  String get menuEdit => '编辑';
+
+  @override
+  String get menuUndo => '撤销';
+
+  @override
+  String get menuRedo => '重做';
+
+  @override
+  String get menuCut => '剪切';
+
+  @override
+  String get menuCopy => '拷贝';
+
+  @override
+  String get menuPaste => '粘贴';
+
+  @override
+  String get menuPasteAndMatchStyle => '粘贴并匹配样式';
+
+  @override
+  String get menuDelete => '删除';
+
+  @override
+  String get menuSelectAll => '全选';
+
+  @override
+  String get menuSearch => '搜索节点或日志';
+
+  @override
+  String get menuView => '显示';
+
+  @override
+  String get menuTestLatency => '测试延迟';
+
+  @override
+  String get menuWindow => '窗口';
+
+  @override
+  String get menuMinimize => '最小化';
+
+  @override
+  String get menuZoom => '缩放';
+
+  @override
+  String get menuBringAllToFront => '前置全部窗口';
+
+  @override
+  String get menuHelp => '帮助';
+
+  @override
+  String get menuHelpDocs => 'Clash Sing 帮助';
 
   @override
   String get optionalInput => '选填';
@@ -600,7 +702,7 @@ class SZh extends S {
 
   @override
   String get updateInstallNoteWindows =>
-      '安装时 App 会关闭，连接会断开。装好后 App 自动打开，再重新连接。';
+      '安装时 App 会关闭，连接会断开。\n装好后 App 自动打开，再重新连接。';
 
   @override
   String get updateInstallNoteKeepProxy => '安装时 App 会关闭，装好后自动打开。';
@@ -628,6 +730,15 @@ class SZh extends S {
 
   @override
   String get updateFailedMessageWindows => '可以重试，或到下载页下载安装包，再手动安装。';
+
+  @override
+  String get updateFailedInterrupted => '下载中断了。';
+
+  @override
+  String get updateFailedMismatch => '安装包校验不符。';
+
+  @override
+  String get updateFailedNoPermission => '没有权限打开安装包。';
 
   @override
   String get webImport => '用手机添加订阅';
@@ -683,7 +794,10 @@ class SZh extends S {
   String get helperUpdateSkip => '本次跳过';
 
   @override
-  String get helperUpdateRestarting => '正在更新服务，请稍候…';
+  String get helperUpdateNotDone => '系统服务没有更新，这次先用原来的版本连接';
+
+  @override
+  String get helperUpdateRestarting => '正在更新系统服务';
 
   @override
   String get serviceRestoreDialogTitle => '系统服务未运行';
@@ -699,7 +813,7 @@ class SZh extends S {
   String get serviceRestoreCancel => '取消';
 
   @override
-  String get serviceRestoreStarting => '正在启动服务，请稍候…';
+  String get serviceRestoreStarting => '正在启动系统服务';
 
   @override
   String get serviceInstallNow => '安装服务';
@@ -708,7 +822,7 @@ class SZh extends S {
   String get serviceInstallLater => '以后再说';
 
   @override
-  String get serviceInstalling => '接下来会弹出管理员权限确认，同意后继续安装。';
+  String get adminPromptWaiting => '请在系统弹出的窗口里点「是」，然后稍等。';
 
   @override
   String get serviceInstallingTitle => '正在安装系统服务';
@@ -797,9 +911,6 @@ class SZh extends S {
   String get navRules => '规则';
 
   @override
-  String get exitShort => '出口';
-
-  @override
   String get ipUnavailable => '未取到';
 
   @override
@@ -823,13 +934,30 @@ class SZh extends S {
   String get connectFailNoConfig => '读不到当前订阅的配置文件，请更新这个订阅或换一个订阅';
 
   @override
+  String get connectFailNoService => '连不上系统服务。请重试，有提示时按提示安装或启动。';
+
+  @override
+  String get connectFailKernelFiles => '内核文件写不进去，现在不能连接。请检查磁盘空间和安全软件，然后重试。';
+
+  @override
+  String get connectFailKernel => '启动内核时出错，全部原因在日志里。';
+
+  @override
   String get connectFailRuleSetHint => '首次连接要下载分流规则，没有下载下来：检查网络后重试。';
 
   @override
   String get connectFailPortInUseCloseApp => '本机的端口被别的程序占用了：关掉占用它的程序再连接。';
 
   @override
+  String connectFailPortInUseAt(String port) {
+    return '本机的端口 $port 被别的程序占用了：关掉占用它的程序再连接。';
+  }
+
+  @override
   String get connectFailBadConfig => '订阅有内核读不了的配置。先更新订阅，不行再把下面这行发给服务商。';
+
+  @override
+  String get connectFailBadConfigTouch => '连接失败：订阅的配置有问题，先更新订阅，还不行就联系服务商';
 
   @override
   String daysUnit(int days) {
@@ -867,6 +995,9 @@ class SZh extends S {
   String get directNoProxy => '直连，不经过节点';
 
   @override
+  String get directNodesHint => '切换到规则或全局后，在这里选节点';
+
+  @override
   String get noSubscriptionsYet => '还没有订阅';
 
   @override
@@ -893,7 +1024,7 @@ class SZh extends S {
   String get nodesSection => '节点';
 
   @override
-  String get addOneToConnect => '添加一个订阅，才能连接';
+  String get addOneToConnect => '粘贴服务商给你的订阅链接，就能连接';
 
   @override
   String get connectToSeeProxies => '连接后才能看到节点';
@@ -942,7 +1073,7 @@ class SZh extends S {
   }
 
   @override
-  String get updateAll => '全部更新';
+  String get updateAll => '更新全部';
 
   @override
   String get columnName => '名称';
@@ -983,6 +1114,11 @@ class SZh extends S {
   String get syncFailed => '更新失败';
 
   @override
+  String selectedNodeGone(String node) {
+    return '节点「$node」不在更新后的订阅里，已换成别的节点';
+  }
+
+  @override
   String get configFileMissing => '配置文件读不到，更新后可用';
 
   @override
@@ -1009,6 +1145,9 @@ class SZh extends S {
 
   @override
   String get syncFailureServerError => '服务器出错';
+
+  @override
+  String get syncFailureTooManyRequests => '请求太频繁';
 
   @override
   String get syncFailureCertificate => '证书问题';
@@ -1094,20 +1233,31 @@ class SZh extends S {
 
   @override
   String syncFailureNodeRejected(String name) {
-    return '节点 $name 不能用';
+    return '节点 $name 配置有错或不支持';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return '节点 $names 不能用';
+    return '节点 $names 配置有错或不支持';
   }
 
   @override
-  String get syncFailureNodesRejectedUnnamed => '订阅里有不能用的节点';
+  String get syncFailureNodesRejectedUnnamed => '部分节点配置有错';
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return '节点 $names 等 $count 个不能用';
+    return '节点 $names 等 $count 个配置有错或不支持';
+  }
+
+  @override
+  String get syncFailureConfigRejected => '订阅的配置有错';
+
+  @override
+  String get syncFailureSelectedNodeRejected => '选中的节点配置有错，原来的内容还在。换一个节点后再更新';
+
+  @override
+  String syncFailureSelectedNodeRejectedIn(String group) {
+    return '代理组「$group」选中的节点配置有错，原来的内容还在。换一个节点后再更新';
   }
 
   @override
@@ -1115,7 +1265,7 @@ class SZh extends S {
 
   @override
   String skippedNodesRow(int count) {
-    return '跳过 $count 个不能用的节点';
+    return '跳过 $count 个配置有错或不支持的节点';
   }
 
   @override
@@ -1125,7 +1275,8 @@ class SZh extends S {
   String get skippedNodesTitle => '跳过的节点';
 
   @override
-  String get skippedNodesNote => '这些节点内核用不了，导入时去掉了，其余节点照常可用。原因是导入检查给出的原文。';
+  String get skippedNodesNote =>
+      '这些节点的配置有错，或者内核不支持，和节点能不能连上无关。其余节点照常可用。订阅里的配置改好以后，更新或重新导入就会恢复。原因是导入检查给出的原文。';
 
   @override
   String get a11ySyncAllDone => '全部订阅已更新';
@@ -1157,6 +1308,12 @@ class SZh extends S {
   String get scanHint => '对准订阅的二维码';
 
   @override
+  String get cameraNotAllowed => '没有相机权限，扫不了二维码';
+
+  @override
+  String get cameraFailed => '打不开相机，可以改用粘贴';
+
+  @override
   String get autoGroupHint => '这个分组自动选节点，不能手动选';
 
   @override
@@ -1170,6 +1327,12 @@ class SZh extends S {
 
   @override
   String get noMatchingApps => '没有找到应用';
+
+  @override
+  String get appsLoadFailed => '读不到应用列表';
+
+  @override
+  String get a11yLoadingApps => '正在读取应用列表';
 
   @override
   String get ruleTargetProxy => '代理';
@@ -1393,6 +1556,9 @@ class SZh extends S {
   String get notALinkHint => '这不像订阅链接';
 
   @override
+  String get linkNeedsScheme => '这不像订阅链接，要以 http:// 或 https:// 开头';
+
+  @override
   String get viewHelp => '查看解决办法';
 
   @override
@@ -1425,6 +1591,12 @@ class SZh extends S {
 
   @override
   String get discardChangesMessage => '还没保存的修改会丢失。';
+
+  @override
+  String get discardAddTitle => '放弃添加？';
+
+  @override
+  String get discardAddMessage => '填的内容会丢失。';
 
   @override
   String get keepEditing => '继续编辑';
@@ -1496,7 +1668,7 @@ class SZh extends S {
   String get deselectAll => '取消全选';
 
   @override
-  String get filterLogLevel => '筛选日志等级';
+  String get filterLogLevel => '筛选日志级别';
 
   @override
   String get noProxies => '暂无节点';
@@ -1622,8 +1794,8 @@ class SZh extends S {
   String get quickSwitch => '快速切换';
 
   @override
-  String quickSwitchFastest(int count) {
-    return '当前的和最快的 8 个 · 共 $count 个';
+  String quickSwitchShown(int shown, int count) {
+    return '显示 $shown 个，共 $count 个';
   }
 
   @override
@@ -1750,10 +1922,10 @@ class SZh extends S {
   String get tvSubUpdating => '更新中';
 
   @override
-  String get tvLogFilterNote => '关掉的等级不显示也不再收，重新勾上后关掉前的行回来；按返回键关闭';
+  String get tvLogFilterNote => '关掉的级别不显示也不再收，重新勾上后关掉前的行回来；按返回键关闭';
 
   @override
-  String get tvLogLevel => '日志等级';
+  String get tvLogLevel => '日志级别';
 
   @override
   String get tvImportStep1 => '用手机相机扫右边的二维码';
@@ -1792,6 +1964,11 @@ class SZh extends S {
   @override
   String tvImportFailedBecause(String reason) {
     return '导入失败：$reason';
+  }
+
+  @override
+  String tvImportReasonAskProvider(String reason) {
+    return '$reason，请联系服务商';
   }
 
   @override
@@ -1840,6 +2017,9 @@ class SZh extends S {
   String get officialSite => '官网';
 
   @override
+  String get helpDocs => '使用帮助';
+
+  @override
   String get shortcutPages => '换页';
 
   @override
@@ -1850,6 +2030,9 @@ class SZh extends S {
 
   @override
   String get testUrlNote => '测节点延迟时访问的网址';
+
+  @override
+  String get testUrlInvalid => '要以 http:// 或 https:// 开头';
 
   @override
   String get appendRulesOrderNote => '排在订阅自带规则前面，先匹配的先生效';
@@ -1885,7 +2068,7 @@ class SZhHant extends SZh {
   String get appTitle => 'Clash Sing';
 
   @override
-  String get homepage => '首頁';
+  String get homepage => '專案首頁';
 
   @override
   String get subscriptions => '訂閱';
@@ -1931,7 +2114,7 @@ class SZhHant extends SZh {
   String get updateIntervalError => '至少 15 分鐘';
 
   @override
-  String get disabled => '已停用';
+  String get disabled => '不自動更新';
 
   @override
   String get subscriptionUpdating => '正在更新訂閱…';
@@ -2045,9 +2228,12 @@ class SZhHant extends SZh {
   String get confirmDelete => '確認刪除';
 
   @override
-  String confirmDeleteMsg(String profileName) {
-    return '確定要刪除訂閱 \"$profileName\" 嗎？此操作不可撤銷。';
+  String deleteNamedTitle(String name) {
+    return '刪除「$name」？';
   }
+
+  @override
+  String get cannotUndo => '此操作不可撤銷。';
 
   @override
   String get cancel => '取消';
@@ -2065,7 +2251,7 @@ class SZhHant extends SZh {
   String get globalSettings => '全域設定';
 
   @override
-  String get logLevel => '日誌等級';
+  String get logLevel => '日誌級別';
 
   @override
   String get userAgent => 'User-Agent';
@@ -2293,6 +2479,9 @@ class SZhHant extends SZh {
   String get connected => '已連線';
 
   @override
+  String get connectedDirect => '直連中';
+
+  @override
   String get disconnecting => '中斷連線';
 
   @override
@@ -2308,16 +2497,10 @@ class SZhHant extends SZh {
   String get proxyGroup => '代理群組';
 
   @override
-  String get proxyManagement => '節點管理';
-
-  @override
   String get expandAll => '全部展開';
 
   @override
   String get collapseAll => '全部摺疊';
-
-  @override
-  String get subscriptionManagement => '訂閱管理';
 
   @override
   String get proxyLogs => '代理日誌';
@@ -2385,10 +2568,112 @@ class SZhHant extends SZh {
   }
 
   @override
+  String get notificationChannelName => '連線狀態';
+
+  @override
+  String get lostNoticeTitle => 'VPN 已中斷連線';
+
+  @override
+  String get lostNoticeText => '重新連線時出錯，現在沒有走代理。點這裡開啟 App。';
+
+  @override
+  String get stoppedNoticeTitle => '代理已中斷連線';
+
+  @override
+  String get stoppedNoticeText => '連線意外停止，現在沒有走代理。點這裡開啟 App。';
+
+  @override
+  String get lostNoticeChannel => '意外中斷提醒';
+
+  @override
   String get trayShowWindow => '顯示主視窗';
 
   @override
   String get trayExit => '結束';
+
+  @override
+  String get menuAbout => '關於 Clash Sing';
+
+  @override
+  String get menuSettings => '設定⋯';
+
+  @override
+  String get menuServices => '服務';
+
+  @override
+  String get menuHide => '隱藏 Clash Sing';
+
+  @override
+  String get menuHideOthers => '隱藏其他';
+
+  @override
+  String get menuShowAll => '顯示全部';
+
+  @override
+  String get menuQuit => '結束 Clash Sing';
+
+  @override
+  String get menuFile => '檔案';
+
+  @override
+  String get menuAddSubscription => '新增訂閱⋯';
+
+  @override
+  String get menuClose => '關閉';
+
+  @override
+  String get menuEdit => '編輯';
+
+  @override
+  String get menuUndo => '還原';
+
+  @override
+  String get menuRedo => '重做';
+
+  @override
+  String get menuCut => '剪下';
+
+  @override
+  String get menuCopy => '拷貝';
+
+  @override
+  String get menuPaste => '貼上';
+
+  @override
+  String get menuPasteAndMatchStyle => '貼上並符合樣式';
+
+  @override
+  String get menuDelete => '刪除';
+
+  @override
+  String get menuSelectAll => '全選';
+
+  @override
+  String get menuSearch => '搜尋節點或日誌';
+
+  @override
+  String get menuView => '顯示方式';
+
+  @override
+  String get menuTestLatency => '測試延遲';
+
+  @override
+  String get menuWindow => '視窗';
+
+  @override
+  String get menuMinimize => '縮到最小';
+
+  @override
+  String get menuZoom => '縮放';
+
+  @override
+  String get menuBringAllToFront => '將此程式所有視窗移至最前';
+
+  @override
+  String get menuHelp => '輔助說明';
+
+  @override
+  String get menuHelpDocs => 'Clash Sing 輔助說明';
 
   @override
   String get optionalInput => '選填';
@@ -2472,7 +2757,7 @@ class SZhHant extends SZh {
 
   @override
   String get updateInstallNoteWindows =>
-      '安裝時 App 會關閉，連線會斷開。裝好後 App 自動開啟，再重新連線。';
+      '安裝時 App 會關閉，連線會斷開。\n裝好後 App 自動開啟，再重新連線。';
 
   @override
   String get updateInstallNoteKeepProxy => '安裝時 App 會關閉，裝好後自動開啟。';
@@ -2500,6 +2785,15 @@ class SZhHant extends SZh {
 
   @override
   String get updateFailedMessageWindows => '可以重試，或到下載頁下載安裝檔，再手動安裝。';
+
+  @override
+  String get updateFailedInterrupted => '下載中斷了。';
+
+  @override
+  String get updateFailedMismatch => '安裝檔校驗不符。';
+
+  @override
+  String get updateFailedNoPermission => '沒有權限開啟安裝檔。';
 
   @override
   String get webImport => '用手機新增訂閱';
@@ -2555,7 +2849,10 @@ class SZhHant extends SZh {
   String get helperUpdateSkip => '本次略過';
 
   @override
-  String get helperUpdateRestarting => '正在更新服務，請稍候…';
+  String get helperUpdateNotDone => '系統服務沒有更新，這次先用原來的版本連線';
+
+  @override
+  String get helperUpdateRestarting => '正在更新系統服務';
 
   @override
   String get serviceRestoreDialogTitle => '系統服務未運行';
@@ -2571,7 +2868,7 @@ class SZhHant extends SZh {
   String get serviceRestoreCancel => '取消';
 
   @override
-  String get serviceRestoreStarting => '正在啟動服務，請稍候…';
+  String get serviceRestoreStarting => '正在啟動系統服務';
 
   @override
   String get serviceInstallNow => '安裝服務';
@@ -2580,7 +2877,7 @@ class SZhHant extends SZh {
   String get serviceInstallLater => '以後再說';
 
   @override
-  String get serviceInstalling => '接下來會跳出管理員權限確認，同意後繼續安裝。';
+  String get adminPromptWaiting => '請在系統跳出的視窗裡點「是」，然後稍等。';
 
   @override
   String get serviceInstallingTitle => '正在安裝系統服務';
@@ -2669,9 +2966,6 @@ class SZhHant extends SZh {
   String get navRules => '規則';
 
   @override
-  String get exitShort => '出口';
-
-  @override
   String get ipUnavailable => '未取得';
 
   @override
@@ -2695,13 +2989,30 @@ class SZhHant extends SZh {
   String get connectFailNoConfig => '讀不到目前訂閱的設定檔，請更新這個訂閱或換一個訂閱';
 
   @override
+  String get connectFailNoService => '連不上系統服務。請重試，有提示時按提示安裝或啟動。';
+
+  @override
+  String get connectFailKernelFiles => '核心檔案寫不進去，現在不能連線。請檢查磁碟空間和安全軟體，然後重試。';
+
+  @override
+  String get connectFailKernel => '啟動核心時出錯，全部原因在日誌裡。';
+
+  @override
   String get connectFailRuleSetHint => '首次連線要下載分流規則，沒有下載下來：檢查網路後重試。';
 
   @override
   String get connectFailPortInUseCloseApp => '本機的連接埠被別的程式佔用了：關掉佔用它的程式再連線。';
 
   @override
+  String connectFailPortInUseAt(String port) {
+    return '本機的連接埠 $port 被別的程式佔用了：關掉佔用它的程式再連線。';
+  }
+
+  @override
   String get connectFailBadConfig => '訂閱有核心讀不了的設定。先更新訂閱，不行再把下面這行發給服務商。';
+
+  @override
+  String get connectFailBadConfigTouch => '連線失敗：訂閱的設定有問題，先更新訂閱，還不行就聯絡服務商';
 
   @override
   String daysUnit(int days) {
@@ -2739,6 +3050,9 @@ class SZhHant extends SZh {
   String get directNoProxy => '直連，不經過節點';
 
   @override
+  String get directNodesHint => '切換到規則或全域後，在這裡選節點';
+
+  @override
   String get noSubscriptionsYet => '還沒有訂閱';
 
   @override
@@ -2765,7 +3079,7 @@ class SZhHant extends SZh {
   String get nodesSection => '節點';
 
   @override
-  String get addOneToConnect => '新增一個訂閱，才能連線';
+  String get addOneToConnect => '貼上服務商給你的訂閱連結，就能連線';
 
   @override
   String get connectToSeeProxies => '連線後才能看到節點';
@@ -2814,7 +3128,7 @@ class SZhHant extends SZh {
   }
 
   @override
-  String get updateAll => '全部更新';
+  String get updateAll => '更新全部';
 
   @override
   String get columnName => '名稱';
@@ -2855,6 +3169,11 @@ class SZhHant extends SZh {
   String get syncFailed => '更新失敗';
 
   @override
+  String selectedNodeGone(String node) {
+    return '節點「$node」不在更新後的訂閱裡，已換成別的節點';
+  }
+
+  @override
   String get configFileMissing => '讀不到設定檔，更新後可用';
 
   @override
@@ -2881,6 +3200,9 @@ class SZhHant extends SZh {
 
   @override
   String get syncFailureServerError => '伺服器出錯';
+
+  @override
+  String get syncFailureTooManyRequests => '請求太頻繁';
 
   @override
   String get syncFailureCertificate => '憑證問題';
@@ -2966,20 +3288,31 @@ class SZhHant extends SZh {
 
   @override
   String syncFailureNodeRejected(String name) {
-    return '節點 $name 不能用';
+    return '節點 $name 設定有錯或不支援';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return '節點 $names 不能用';
+    return '節點 $names 設定有錯或不支援';
   }
 
   @override
-  String get syncFailureNodesRejectedUnnamed => '訂閱裡有不能用的節點';
+  String get syncFailureNodesRejectedUnnamed => '部分節點設定有錯';
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return '節點 $names 等 $count 個不能用';
+    return '節點 $names 等 $count 個設定有錯或不支援';
+  }
+
+  @override
+  String get syncFailureConfigRejected => '訂閱的設定有錯';
+
+  @override
+  String get syncFailureSelectedNodeRejected => '選取的節點設定有錯，原來的內容還在。換一個節點後再更新';
+
+  @override
+  String syncFailureSelectedNodeRejectedIn(String group) {
+    return '代理群組「$group」選取的節點設定有錯，原來的內容還在。換一個節點後再更新';
   }
 
   @override
@@ -2987,7 +3320,7 @@ class SZhHant extends SZh {
 
   @override
   String skippedNodesRow(int count) {
-    return '跳過 $count 個不能用的節點';
+    return '跳過 $count 個設定有錯或不支援的節點';
   }
 
   @override
@@ -2997,7 +3330,8 @@ class SZhHant extends SZh {
   String get skippedNodesTitle => '跳過的節點';
 
   @override
-  String get skippedNodesNote => '這些節點內核用不了，匯入時去掉了，其餘節點照常可用。原因是匯入檢查給出的原文。';
+  String get skippedNodesNote =>
+      '這些節點的設定有錯，或者核心不支援，和節點能不能連上無關。其餘節點照常可用。訂閱裡的設定改好以後，更新或重新匯入就會恢復。原因是匯入檢查給出的原文。';
 
   @override
   String get a11ySyncAllDone => '全部訂閱已更新';
@@ -3029,6 +3363,12 @@ class SZhHant extends SZh {
   String get scanHint => '對準訂閱的 QR Code';
 
   @override
+  String get cameraNotAllowed => '沒有相機權限，掃不了二維碼';
+
+  @override
+  String get cameraFailed => '打不開相機，可以改用貼上';
+
+  @override
   String get autoGroupHint => '這個分組自動選節點，不能手動選';
 
   @override
@@ -3042,6 +3382,12 @@ class SZhHant extends SZh {
 
   @override
   String get noMatchingApps => '沒有找到應用程式';
+
+  @override
+  String get appsLoadFailed => '讀不到應用程式列表';
+
+  @override
+  String get a11yLoadingApps => '正在讀取應用程式列表';
 
   @override
   String get ruleTargetProxy => '代理';
@@ -3265,6 +3611,9 @@ class SZhHant extends SZh {
   String get notALinkHint => '這不像訂閱連結';
 
   @override
+  String get linkNeedsScheme => '這不像訂閱連結，要以 http:// 或 https:// 開頭';
+
+  @override
   String get viewHelp => '查看解決辦法';
 
   @override
@@ -3297,6 +3646,12 @@ class SZhHant extends SZh {
 
   @override
   String get discardChangesMessage => '尚未儲存的修改會遺失。';
+
+  @override
+  String get discardAddTitle => '放棄新增？';
+
+  @override
+  String get discardAddMessage => '填寫的內容會遺失。';
 
   @override
   String get keepEditing => '繼續編輯';
@@ -3368,7 +3723,7 @@ class SZhHant extends SZh {
   String get deselectAll => '取消全選';
 
   @override
-  String get filterLogLevel => '篩選日誌等級';
+  String get filterLogLevel => '篩選日誌級別';
 
   @override
   String get noProxies => '尚無節點';
@@ -3494,8 +3849,8 @@ class SZhHant extends SZh {
   String get quickSwitch => '快速切換';
 
   @override
-  String quickSwitchFastest(int count) {
-    return '目前的和最快的 8 個 · 共 $count 個';
+  String quickSwitchShown(int shown, int count) {
+    return '顯示 $shown 個，共 $count 個';
   }
 
   @override
@@ -3622,10 +3977,10 @@ class SZhHant extends SZh {
   String get tvSubUpdating => '更新中';
 
   @override
-  String get tvLogFilterNote => '關掉的等級不顯示也不再收，重新勾選後關掉前的行回來；按返回鍵關閉';
+  String get tvLogFilterNote => '關掉的級別不顯示也不再收，重新勾選後關掉前的行回來；按返回鍵關閉';
 
   @override
-  String get tvLogLevel => '日誌等級';
+  String get tvLogLevel => '日誌級別';
 
   @override
   String get tvImportStep1 => '用手機相機掃右邊的二維碼';
@@ -3664,6 +4019,11 @@ class SZhHant extends SZh {
   @override
   String tvImportFailedBecause(String reason) {
     return '匯入失敗：$reason';
+  }
+
+  @override
+  String tvImportReasonAskProvider(String reason) {
+    return '$reason，請聯絡服務商';
   }
 
   @override
@@ -3712,6 +4072,9 @@ class SZhHant extends SZh {
   String get officialSite => '官網';
 
   @override
+  String get helpDocs => '使用說明';
+
+  @override
   String get shortcutPages => '換頁';
 
   @override
@@ -3722,6 +4085,9 @@ class SZhHant extends SZh {
 
   @override
   String get testUrlNote => '測節點延遲時存取的網址';
+
+  @override
+  String get testUrlInvalid => '要以 http:// 或 https:// 開頭';
 
   @override
   String get appendRulesOrderNote => '排在訂閱自帶規則前面，先匹配的先生效';

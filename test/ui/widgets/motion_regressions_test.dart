@@ -4,7 +4,6 @@ import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_group_picker.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/power_button.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
@@ -255,25 +254,26 @@ void main() {
         ),
       );
       final tone = AppTone.resolve(Brightness.light, connected: false);
-      NodeLabel label(String name) =>
-          tester.widget<NodeLabel>(find.byWidgetPredicate((w) => w is NodeLabel && w.name == name));
+      // 名字和延迟（没测过，写「--」）的颜色
+      Set<Color?> colors(String text) =>
+          tester.widgetList<Text>(find.text(text)).map((t) => t.style!.color).toSet();
       await tester.pumpWidget(app(0));
       await tester.pumpAndSettle();
-      expect(label('甲组').color, tone.onSel);
-      expect(label('乙组').color, tone.ink);
+      expect(colors('甲组'), {tone.onSel});
+      expect(colors('乙组'), {tone.ink});
+      expect(colors('→ 节点一'), {tone.onSel.withValues(alpha: 0.78)});
       // 深蓝滑过去。滑动期间路上的每一格各有没选中、选中两份，两份的字都是各自样子的
       // 颜色，没有中间色
       await tester.pumpWidget(app(1));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
-      List<NodeLabel> labels(String name) =>
-          tester.widgetList<NodeLabel>(find.byWidgetPredicate((w) => w is NodeLabel && w.name == name)).toList();
-      expect(labels('乙组').map((l) => l.color).toSet(), {tone.onSel, tone.ink});
-      expect(labels('甲组').map((l) => l.color).toSet(), {tone.onSel, tone.ink});
+      expect(colors('乙组'), {tone.onSel, tone.ink});
+      expect(colors('甲组'), {tone.onSel, tone.ink});
+      expect(colors('--'), {tone.onSel.withValues(alpha: 0.78), tone.mut});
       await tester.pumpAndSettle();
-      expect(labels('乙组').single.color, tone.onSel);
-      expect(labels('甲组').single.color, tone.ink);
-      expect(labels('甲组').single.mutedColor, tone.mut);
+      expect(colors('乙组'), {tone.onSel});
+      expect(colors('甲组'), {tone.ink});
+      expect(colors('→ 节点一'), {tone.mut});
     });
   });
 

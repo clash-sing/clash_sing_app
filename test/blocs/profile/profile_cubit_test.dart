@@ -86,6 +86,21 @@ void main() {
     expect(vpn.events, [isA<VpnReloadRequested>()]);
   });
 
+  // Windows 上内核等着下载规则集时也是「连接中」：不重载的话，它会继续用上一个订阅
+  test('连接中切换或删除订阅：同样触发内核重载', () async {
+    await addProfile('A');
+    final bId = await addProfile('B');
+    final vpn = _FakeVpnBloc(const VpnState(proxyState: ProxyStarting()));
+    final cubit = ProfileCubit(vpnBloc: vpn);
+    addTearDown(cubit.close);
+
+    await cubit.select(bId);
+    expect(vpn.events, [isA<VpnReloadRequested>()]);
+
+    await cubit.deleteSelected();
+    expect(vpn.events, [isA<VpnReloadRequested>(), isA<VpnReloadRequested>()]);
+  });
+
   test('未运行时切换订阅：仅更新选中项，不下发内核事件', () async {
     await addProfile('A');
     final bId = await addProfile('B');
@@ -138,15 +153,17 @@ void main() {
     expect(clean.events, isEmpty);
   });
 
-  test('删除且无选中、运行中：停止内核并清零 profileId', () async {
-    final vpn = _FakeVpnBloc(const VpnState(proxyState: ProxyStarted()));
-    final cubit = ProfileCubit(vpnBloc: vpn);
-    addTearDown(cubit.close);
+  test('删除且无选中、运行中或连接中：停止内核并清零 profileId', () async {
+    for (final proxyState in const [ProxyStarted(), ProxyStarting()]) {
+      final vpn = _FakeVpnBloc(VpnState(proxyState: proxyState));
+      final cubit = ProfileCubit(vpnBloc: vpn);
+      addTearDown(cubit.close);
 
-    await cubit.deleteSelected();
+      await cubit.deleteSelected();
 
-    expect(cubit.state.profileId, 0);
-    expect(vpn.events, [isA<VpnStopRequested>()]);
+      expect(cubit.state.profileId, 0);
+      expect(vpn.events, [isA<VpnStopRequested>()]);
+    }
   });
 }
 

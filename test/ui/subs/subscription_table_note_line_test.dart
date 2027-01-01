@@ -1,5 +1,9 @@
 import 'dart:convert';
 
+import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/subs/desktop/subscription_table.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +43,20 @@ void main() {
     final line = find.byKey(const ValueKey('subscription_failure'));
     final (above, below) = gaps(tester, line);
     expect(above, lessThan(below), reason: '上 $above，下 $below');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('「重试」是次要按钮的浅蓝底，不是一块灰；这一行选中时底也是浅蓝，按钮仍看得出来', (tester) async {
+    final (:cubit, :id) = await pumpSubscriptionRow(
+      tester,
+      fetcher: (profile) async => throw Exception('network down'),
+    );
+    await tester.runAsync(() => cubit.sync(id, toast: false));
+    await tester.pumpAndSettle();
+    final row = find.byType(SubscriptionTableRow);
+    final current = tester.widget<SubscriptionFailureLine>(find.byType(SubscriptionFailureLine)).highlighted;
+    final fill = tester.widget<Capsule>(find.byKey(const ValueKey('subscription_failure_action'))).color;
+    final light = DesktopLook.fill(AppTone.of(tester.element(row)));
+    expect(fill, current ? isNot(light) : light);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('跳过了节点：同样', (tester) async {

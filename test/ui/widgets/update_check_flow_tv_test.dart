@@ -84,7 +84,9 @@ void main() {
       final l10n = S.of(context);
       await openDialog(tester, context);
 
-      expect(find.textContaining('v9.9.9'), findsOneWidget);
+      // 两个版本号都不带 v
+      expect(find.textContaining('最新版本 9.9.9，'), findsOneWidget);
+      expect(find.textContaining('v9.9.9'), findsNothing);
       expect(find.byType(QrCodeView), findsNothing);
       expect(find.text(l10n.goToDownload), findsNothing, reason: '很多电视盒子没有浏览器');
       expect(find.text(l10n.cancel), findsOneWidget);
@@ -100,7 +102,7 @@ void main() {
       (const Locale('en'), true, 'https://clashsing.com/en/docs/download/'),
       (const Locale('zh'), false, releasesPageUrl),
     ]) {
-      testWidgets('App 内更新没有成功：二维码是下载页（版本号从${site ? '官网' : ' GitHub '}读到，$locale）', (tester) async {
+      testWidgets('App 内更新没有成功：二维码是下载页（版本号从${site ? '下载站' : ' GitHub '}读到，$locale）', (tester) async {
         final original = AppUpdater.instance;
         AppUpdater.instance = _FailingUpdater();
         addTearDown(() => AppUpdater.instance = original);

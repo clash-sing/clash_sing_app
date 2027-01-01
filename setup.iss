@@ -17,6 +17,8 @@
 #define MyAppPublisher "com.clashsing"
 #define MyAppURL       "https://github.com/clash-sing/clash_sing_app"
 #define MyAppExeName   "clash_sing_app.exe"
+; ARM 版的内核等三个运行时二进制在产物里的位置
+#define ArmKernelDir   "data\flutter_assets\packages\flutter_sing_box\assets\windows\arm64"
 
 [Setup]
 ; 固定 AppId（升级识别同一应用的关键）
@@ -35,6 +37,8 @@ DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 ; 装到 Program Files，必须管理员权限
 PrivilegesRequired=admin
+; Flutter 和 Go 都不再支持更早的系统。不写时安装程序放行到 Windows 7，装完打不开
+MinVersion=10.0
 ArchitecturesInstallIn64BitMode=x64compatible
 ArchitecturesAllowed=x64compatible
 OutputDir=build\installer
@@ -52,12 +56,26 @@ WizardStyle=modern dynamic
 ; App 本身是中文，向导语言与其保持一致；单一语言不会弹出语言选择框。
 Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
+[Messages]
+; 系统太旧、处理器不对时都弹这一句；自带的那句不说需要什么系统
+WindowsVersionNotSupported=Clash Sing 需要 x64 的 Windows 10 或 11，或 ARM 的 Windows 11。
+; 卸载会删掉每个账户的数据（见 CurUninstallStepChanged），自带的那句不说。向导只有中文，所以中英文写在一起。
+; 静默卸载（/SILENT、/VERYSILENT）不显示这个窗口
+ConfirmUninstall=确定要卸载 Clash Sing 吗？%n这台电脑上所有账户的 Clash Sing 订阅和设置会一起删除，不能恢复。%n只是更新的话，点「否」，直接安装新版本，订阅会保留。%n%nUninstall Clash Sing?%nThis also deletes the Clash Sing subscriptions and settings of every account on this PC. This can’t be undone.%nTo update, click No and install the new version. Your subscriptions will be kept.
+
 [Files]
 ; 主程序及其依赖。
 ; 三个运行时二进制(sing-box.exe / libcronet.dll / clash_sing_helper.exe) 是 Flutter asset，
 ; App 首次启动时由 flutter_sing_box 释放到 %LocalAppData%\com.clashsing\...，安装器无需也无法触及
 ; （安装目录 Program Files 在运行时只读）。
-Source: "build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion createallsubdirs
+; x64 和 ARM 两种处理器的各几十 MB，x64 电脑不装 ARM 的。ARM 电脑装的也是这个 x64 安装包，两种都装：
+; App 在那里是模拟运行的 x64 程序，插件不一定认得出是 ARM，会用 x64 那套
+Source: "build\windows\x64\runner\Release\*"; DestDir: "{app}"; Excludes: "\{#ArmKernelDir}"; Flags: recursesubdirs ignoreversion createallsubdirs
+Source: "build\windows\x64\runner\Release\{#ArmKernelDir}\*"; DestDir: "{app}\{#ArmKernelDir}"; Flags: ignoreversion; Check: IsArm64
+
+[InstallDelete]
+; v2.4.0 及更早的版本在 x64 电脑上也装了 ARM 的，升级时删掉
+Type: filesandordirs; Name: "{app}\{#ArmKernelDir}"; Check: not IsArm64
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
@@ -214,6 +232,29 @@ begin
   if ResultCode <> 0 then Log('icacls grant failed: ' + Dir);
 end;
 
+// 有的客户端卸载后，把协议注册留在用户自己的 HKCU 里。系统优先用 HKCU 的，留着的话导入链接打不开本程序。
+// 只删打开命令指向的程序已经不在的；还在的是用户装着的另一个客户端，不动。认不出程序路径的也不动。
+// 打开命令有带引号和不带引号两种写法，路径里可能有空格，所以取到第一个 .exe 为止。
+procedure RemoveDeadImportLinkProtocols();
+var
+  Schemes: TArrayOfString;
+  I, P: Integer;
+  Key, Command, Exe: String;
+begin
+  Schemes := ['clash', 'clashmeta', 'sing-box'];
+  for I := 0 to GetArrayLength(Schemes) - 1 do
+  begin
+    Key := 'Software\Classes\' + Schemes[I];
+    if not RegQueryStringValue(HKCU, Key + '\shell\open\command', '', Command) then Continue;
+    P := Pos('.exe', Lowercase(Command));
+    Exe := Copy(Command, 1, P + 3);
+    StringChangeEx(Exe, '"', '', True);
+    if (P = 0) or (Pos('%', Exe) > 0) or FileExists(Exe) then Continue;
+    if not RegDeleteKeyIncludingSubkeys(HKCU, Key) then
+      Log('Failed to delete ' + Key);
+  end;
+end;
+
 // 安装完成时预建 ProgramData 服务部署目录并设置 owner/ACL（SID，避免本地化组名）。
 // 二进制本身由 App 首次安装服务时经提权 helper 部署。
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -221,6 +262,7 @@ var
   TargetDir, BinDir: String;
 begin
   if CurStep <> ssPostInstall then Exit;
+  RemoveDeadImportLinkProtocols();
   TargetDir := ExpandConstant('{commonappdata}\ClashSing');
   BinDir := TargetDir + '\bin';
   ForceDirectories(BinDir);
@@ -305,6 +347,30 @@ begin
     Log('InternetSetOption failed');
 end;
 
+// 卸载时开着「开机自启」：App 写在 Run 键下的值会留下，指向已经删掉的程序。只删指向本程序的
+// （App 写的是「"<路径>" --autostart」）。和上面的系统代理一样，改的是运行卸载器的账户的 HKCU。
+procedure RemoveAutoStart();
+var
+  Key, Command, Expected: String;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Run';
+  Expected := '"' + ExpandConstant('{app}\{#MyAppExeName}') + '"';
+  if not RegQueryStringValue(HKCU, Key, 'ClashSing', Command) or
+     (Pos(Lowercase(Expected), Lowercase(Command)) <> 1) then
+    Exit;
+  if not RegDeleteValue(HKCU, Key, 'ClashSing') then
+    Log('Failed to delete the auto start value');
+end;
+
+// 「代理已断开」通知用的名字和图标是 App 发第一条时登记的（windows/runner/stopped_notice.cpp），
+// 通知设置里的那一项是系统记的。和开机自启一样，只管运行卸载程序的这个用户。
+procedure RemoveNoticeRegistration();
+begin
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\AppUserModelId\com.clashsing.clash_sing_app');
+  RegDeleteKeyIncludingSubkeys(HKCU,
+    'Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\com.clashsing.clash_sing_app');
+end;
+
 // 卸载时遍历所有用户 profile，清理每个人的 %LocalAppData%\com.clashsing（订阅配置文件、MMKV）
 // 和 %AppData%\com.clashsing（Roaming，数据库 clash_sing.db；目录名来自 Runner.rc 的 CompanyName）。
 // 只删 Local 的话，重装后数据库里仍选着旧订阅，它的配置文件却已经没了。
@@ -320,6 +386,8 @@ begin
 
   RemoveImportLinkProtocols();
   DisableLeftoverSystemProxy();
+  RemoveAutoStart();
+  RemoveNoticeRegistration();
 
   // 等待服务退出后，用 ProgramData 下的 helper cleanup 安全删除已知文件；
   // cleanup 返回 0 才 DeleteFile 自身，最后只 RemoveDir（不递归跟随 junction）。

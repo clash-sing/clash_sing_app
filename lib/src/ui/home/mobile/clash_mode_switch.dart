@@ -6,6 +6,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// [mode] 是不是直连（内核给的大小写不固定）：流量不走代理。
+bool isDirectMode(String? mode) => mode?.toLowerCase() == ClashMode.direct.toLowerCase();
+
 /// 出站模式的名字（规则 / 直连 / 全局 / 阻断）。
 String clashModeLabel(S l10n, String mode) {
   final lower = mode.toLowerCase();
@@ -21,10 +24,13 @@ String clashModeLabel(S l10n, String mode) {
 /// 断开的那一刻内核会把模式清空。主页这时正在把这一组收起来，所以这里保留最后一次的样子
 /// （不可点），让收起动画有东西可收；收完以后主页会把整组拿掉。
 class ClashModeSwitch extends StatefulWidget {
-  const ClashModeSwitch({super.key, this.itemHeight});
+  const ClashModeSwitch({super.key, this.itemHeight, this.style});
 
   /// 一格多高。不给就是主页拼块里的那一档；放在主页那一排格子里（电脑上）时给矮的。
   final double? itemHeight;
+
+  /// 字的样式（盖在格子的那一档上面）。
+  final TextStyle? style;
 
   @override
   State<ClashModeSwitch> createState() => _ClashModeSwitchState();
@@ -67,7 +73,7 @@ class _ClashModeSwitchState extends State<ClashModeSwitch> {
         if (frozen || i == selected) return;
         context.read<VpnBloc>().add(VpnClashModeChanged(modes[i]));
       },
-      itemBuilder: (context, i, _) => FitLabel(clashModeLabel(l10n, modes[i])),
+      itemBuilder: (context, i, _) => FitLabel(clashModeLabel(l10n, modes[i]), style: widget.style),
     );
   }
 }

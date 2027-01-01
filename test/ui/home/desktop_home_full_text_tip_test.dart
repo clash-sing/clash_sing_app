@@ -3,8 +3,10 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/data/models/ip_model.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -98,4 +100,35 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  for (final (name, state) in [('没连接', const VpnState()), ('已连接', connectedState())]) {
+    for (final (width, scale, cut) in [(494.0, name == '没连接' ? 1.0 : 1.5, true), (1400.0, 1.0, false)]) {
+      testWidgets('$name、宽 $width、订阅更新失败的原因${cut ? '被截断：停在上面看到整句' : '写得全：停在上面不出'}', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = Size(width, 700);
+          addTearDown(tester.view.reset);
+          final rig = DesktopHomeRig(
+            entry: SubscriptionItemEntry(
+              profile: ProfileEntry(id: 1, userOrder: 0, name: '示例订阅', url: 'https://example.com/sub'),
+              singBox: homeFixture(),
+              syncStatus: SyncStatus.error,
+              failure: SyncFailure.notSubscription,
+            ),
+          );
+          addTearDown(rig.dispose);
+          rig.vpn.push(state);
+          await tester.pump();
+          await tester.pumpWidget(rig.page(textScale: scale, locale: const Locale('en')));
+          await tester.pumpAndSettle();
+          final text = find.textContaining('not a subscription');
+          expect(tester.renderObject<RenderParagraph>(text).didExceedMaxLines, cut, reason: '前提');
+          expect(await hoverTip(tester, text), cut ? tester.widget<Text>(text).data : isEmpty);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
+  }
 }

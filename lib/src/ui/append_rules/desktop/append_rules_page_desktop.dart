@@ -7,6 +7,7 @@ import 'package:clash_sing_app/src/blocs/append_rules/append_rules_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/desktop/mac_scrollbars.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
@@ -15,6 +16,7 @@ import 'package:clash_sing_app/src/ui/append_rules/desktop/rule_table.dart';
 import 'package:clash_sing_app/src/ui/append_rules/desktop/rule_tool_row.dart';
 import 'package:clash_sing_app/src/ui/append_rules/mobile/original_rule_item.dart';
 import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/bottom_fade.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
@@ -41,16 +43,12 @@ class AppendRulesPageDesktop extends StatefulWidget {
   /// 在「全局规则 / 本订阅规则」之间切换。从订阅编辑页进来的那一页只看那一个订阅，不能切。
   final ValueChanged<int?>? onScopeChanged;
 
-  /// 表格最宽这么多：窗口变宽时多出来的给规则内容那一列（长网址、长进程路径少截断）；
-  /// 再宽，内容和去向隔得太远，对不上是哪一行。
-  static const double maxWidth = DesktopLook.wideTableMaxWidth;
-
   @override
   State<AppendRulesPageDesktop> createState() => _AppendRulesPageDesktopState();
 }
 
 class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
-  static const double _edge = 14;
+  static const double _edge = DesktopLook.blockEdge;
 
   final Set<int> _picked = {};
 
@@ -63,6 +61,9 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
   /// 焦点是用鼠标点过来的：不画键盘的焦点框。
   bool _byMouse = false;
   bool _originalOpen = false;
+
+  /// 自带的规则里点开看全部值的是第几条。
+  final Set<int> _openOriginals = {};
 
   final _scroll = ScrollController();
 
@@ -77,6 +78,7 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
       _picked.clear();
       _anchor = null;
       _originalOpen = false;
+      _openOriginals.clear();
     }
   }
 
@@ -151,7 +153,9 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
   void _focusRow(int id) {
     final node = _nodeOf(id);
     node.requestFocus();
-    if (node.context case final row?) {
+    // 那一行滚远了、还没建出来：先滚到它那里，建出来时焦点落上去
+    if (node.context == null || !node.context!.mounted) unawaited(_reveal(id));
+    if (node.context case final row? when row.mounted) {
       Scrollable.ensureVisible(row, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
       Scrollable.ensureVisible(row, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
     }
@@ -188,7 +192,7 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
       final position = _scroll.positions.last;
       // 行高只是最少这么高（有说明的行更高）：跳过去没建出来，就再往下翻一屏
       final guess = tries == 0
-          ? index * scaledExtent(context, RuleTableRow.minHeight)
+          ? index * deskExtent(context, RuleTableRow.minHeight)
           : position.pixels + position.viewportDimension;
       position.jumpTo(guess.clamp(position.minScrollExtent, position.maxScrollExtent));
     }
@@ -227,10 +231,10 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
         (key == LogicalKeyboardKey.backspace && defaultTargetPlatform == TargetPlatform.macOS)) {
       final ids = _shownPicked;
       if (ids.isNotEmpty) {
-        _confirmDelete(ids);
+        _confirmDelete(ids, byKey: true);
       } else if (_focused case final id? when !_byMouse) {
         // 没有选中的：删焦点框所在的那一行。鼠标点过来的焦点不画框，看不见是哪一行，不删
-        _confirmDelete({id});
+        _confirmDelete({id}, byKey: true);
       } else {
         return KeyEventResult.ignored;
       }
@@ -253,10 +257,27 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
       if (_picked.contains(id)) id,
   };
 
-  Future<void> _confirmDelete(Set<int> ids) async {
+  /// 删掉 [gone] 以后焦点去哪一行：同一个位置的那一行，后面没有了就是上一行。
+  /// 焦点不在要删的行上时是 null：它不会丢，不用动。
+  int? _focusAfter(Set<int> gone) {
+    final ids = _ids;
+    // 从菜单里选的时候焦点还没从菜单回来：看这一页记着的是哪一行
+    final at = ids.indexWhere((id) {
+      final node = _nodes[id];
+      return node != null && gone.contains(id) && node.enclosingScope?.focusedChild == node;
+    });
+    if (at < 0) return null;
+    bool stays(int id) => !gone.contains(id);
+    return ids.skip(at).where(stays).firstOrNull ?? ids.take(at).where(stays).lastOrNull;
+  }
+
+  /// [byKey] 是按删除键来的：删完焦点所在的那一行要画焦点框。别的来法照原来的：原来画着就接着画。
+  Future<void> _confirmDelete(Set<int> ids, {bool byKey = false}) async {
     // await 之前取好 Cubit，避免跨异步间隙用 context
     final cubit = context.read<AppendRulesCubit>();
     final l10n = S.of(context);
+    final next = _focusAfter(ids);
+    final byMouse = _byMouse && !byKey;
     final ok = await showConfirmSheet(
       context,
       title: l10n.confirmDelete,
@@ -266,7 +287,15 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
     );
     if (!ok) return;
     await cubit.deleteMany(ids);
-    if (mounted) setState(() => _picked.removeAll(ids));
+    if (!mounted) return;
+    setState(() => _picked.removeAll(ids));
+    if (next == null) return;
+    // 等少了几行的列表排好：往上移的行是重新建的，先给焦点的话新建的那一份不画焦点框；
+    // 要不要滚也得看移过以后的位置
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    setState(() => _byMouse = byMouse);
+    _focusRow(next);
   }
 
   /// 标题。有改动等着重新连接时，提示和按钮在它右边，下面的内容不动。
@@ -275,7 +304,7 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
     return LayoutBuilder(
       builder: (context, box) => ConstrainedBox(
         // 「重新连接」出现前后一样高
-        constraints: BoxConstraints(minHeight: math.max(40, scaledExtent(context, PointerDensity.control))),
+        constraints: BoxConstraints(minHeight: math.max(40, deskExtent(context, PointerDensity.control))),
         child: PageTitle(
           // 在侧栏的框架里和侧栏那一项同一个词
           title: widget.inShell
@@ -349,18 +378,21 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
       l10n.appendRulesGlobalTitle,
       profileName == null ? l10n.appendRulesProfileTitle : '${l10n.appendRulesProfileTitle} · $profileName',
     ];
-    final note = Text(
-      l10n.appendRulesOrderNote,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(fontSize: AppType.s12, height: 1.35, color: AppTone.of(context).mut),
+    // 不在块里的字：两边都停在字的边线上，和下面的说明、表头对齐
+    final note = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: DesktopLook.textEdge - DesktopLook.blockEdge),
+      child: Text(
+        l10n.appendRulesOrderNote,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: AppType.s12, height: 1.35, color: AppTone.of(context).mut),
+      ),
     );
     return LayoutBuilder(
       builder: (context, box) {
         // 名字长时「本订阅规则」这一格截断，鼠标停着看全名：最宽到放下「全局规则」以后剩下的，再宽也不超过 320
-        const pad = 14.0;
         final room = math.min(
-          box.maxWidth - _labelWidth(names[0]) - pad * 4 - 2,
+          box.maxWidth - _labelWidth(names[0]) - SegmentCell.pad * 4 - 2,
           320 * MediaQuery.textScalerOf(context).scale(1),
         );
         final strip = SlideStrip(
@@ -377,8 +409,7 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
               fontSize: AppType.s13,
               child: Text(names[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: _scopeLabel),
             );
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: pad, vertical: 6),
+            return SegmentCell(
               child: i == 0
                   ? label
                   : ConstrainedBox(
@@ -435,10 +466,8 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
         bottom: false,
         child: LayoutBuilder(
           builder: (context, box) {
-            // 窗口很宽时内容不跟着拉满，多出来的留在右边；列表本身占满，滚动条在窗口边上
-            final extraEnd = math.max(0.0, box.maxWidth - AppendRulesPageDesktop.maxWidth - _edge * 2);
-            final inset = EdgeInsetsDirectional.only(start: _edge, end: _edge + extraEnd);
-            final columns = RuleColumns.of(context, box.maxWidth - _edge * 2 - extraEnd);
+            const inset = EdgeInsets.symmetric(horizontal: _edge);
+            final columns = RuleColumns.of(context, box.maxWidth - _edge * 2);
             return ValueListenableBuilder<bool>(
               valueListenable: cubit.pendingReconnect,
               builder: (context, pending, _) => Column(
@@ -446,10 +475,10 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
                 children: [
                   // 标题、范围、输入行（连同下面的说明）、表格：层与层之间都是 DesktopLook.layerGap
                   Padding(
-                    padding: EdgeInsetsDirectional.fromSTEB(
+                    padding: const EdgeInsets.fromLTRB(
                       _edge - PageTitle.edgeInset,
                       12,
-                      _edge - PageTitle.edgeInset + extraEnd,
+                      _edge - PageTitle.edgeInset,
                       DesktopLook.layerGap,
                     ),
                     child: _buildTitle(tone, l10n, pending: pending),
@@ -466,8 +495,6 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
                   Padding(
                     padding: inset,
                     child: RuleToolRow(
-                      // 换范围时换一个新的
-                      key: ValueKey('rule-tools-${widget.profileId}'),
                       profileId: widget.profileId,
                       groups: state.groups,
                       quiet: pending,
@@ -491,12 +518,12 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
     );
   }
 
-  /// 放不下时滚动条一直显示（不只在滚动、悬停时）：字号调大、窗口小时最后一行被下沿切开，
-  /// 看得出下面还有。用列表自己的 key：换范围时外面的 AnimatedSwitcher 靠它淡入新列表。
+  /// 放不下时滚动条一直显示（不只在滚动、悬停时；Mac 上照系统设置）：字号调大、窗口小时最后一行被下沿切开，
+  /// 看得出下面还有；Mac 上靠下沿渐隐。用列表自己的 key：换范围时外面的 AnimatedSwitcher 靠它淡入新列表。
   Widget _barAlways(Widget list) => ScrollbarTheme(
     key: list.key,
-    data: ScrollbarTheme.of(context).copyWith(thumbVisibility: const WidgetStatePropertyAll(true)),
-    child: list,
+    data: ScrollbarTheme.of(context).copyWith(thumbVisibility: overflowThumbVisibility),
+    child: BottomFade.onMac(child: list),
   );
 
   Widget _buildTable(
@@ -536,8 +563,11 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
       skipTraversal: true,
       onKeyEvent: _onKey,
       onFocusChange: (focused) {
+        if (focused || !_byMouse) return;
+        // 只是上面开了菜单、对话框：关上以后焦点还回到这一行，不算走开
+        if (_nodes.containsValue(FocusScope.of(context, createDependency: false).focusedChild)) return;
         // 下次再用键盘走进来时要画焦点框
-        if (!focused && _byMouse) setState(() => _byMouse = false);
+        setState(() => _byMouse = false);
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -586,7 +616,10 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
                             count: originalRows.length,
                             appDefault: state.appDefault,
                             open: _originalOpen,
-                            onTap: () => setState(() => _originalOpen = !_originalOpen),
+                            onTap: () => setState(() {
+                              _originalOpen = !_originalOpen;
+                              _openOriginals.clear();
+                            }),
                           ),
                         ),
                       ),
@@ -595,7 +628,14 @@ class _AppendRulesPageDesktopState extends State<AppendRulesPageDesktop> {
                           padding: inset,
                           sliver: SliverList.builder(
                             itemCount: originalRows.length,
-                            itemBuilder: (context, i) => OriginalRuleTableRow(row: originalRows[i], columns: columns),
+                            itemBuilder: (context, i) => OriginalRuleTableRow(
+                              row: originalRows[i],
+                              columns: columns,
+                              open: _openOriginals.contains(i),
+                              onTap: () => setState(() {
+                                if (!_openOriginals.remove(i)) _openOriginals.add(i);
+                              }),
+                            ),
                           ),
                         ),
                     ],

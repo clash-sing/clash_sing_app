@@ -151,6 +151,8 @@ void main() {
         await tester.sendKeyEvent(key);
         await frames(tester, 2);
         expect(starts(vpn), 1);
+        // 假内核不会有反应：等「连接中」的上限过去，不把它留给下一条
+        await tester.pump(const Duration(seconds: 16));
       });
     }
   });

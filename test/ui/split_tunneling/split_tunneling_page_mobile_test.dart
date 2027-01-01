@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/rendering.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -324,5 +325,64 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
     });
+  });
+
+  testWidgets('应用列表读不到：写一句中文加「重试」，不写异常原文；重试读到了就列出来；转圈时读屏有名字', (tester) async {
+    final semantics = tester.ensureSemantics();
+    Completer<Object?>? reply;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'getLauncherApps') return null;
+      if (reply == null) throw PlatformException(code: 'unavailable', message: 'boom');
+      return reply.future;
+    });
+    CsSettingsStorage().setPerAppProxyMode(SplitTunnelingMode.whitelist.value);
+    await open(tester);
+    expect(find.text('读不到应用列表'), findsOneWidget);
+    expect(find.textContaining('boom'), findsNothing);
+    expect(find.textContaining('PlatformException'), findsNothing);
+
+    reply = Completer();
+    await tester.tap(find.text('重试'));
+    await tester.pump();
+    expect(find.bySemanticsLabel('正在读取应用列表'), findsOneWidget);
+    expect(find.text('读不到应用列表'), findsNothing);
+    reply.complete([
+      {'appName': '应用A', 'packageName': 'com.example.a', 'firstInstallTime': 1, 'isSystemApp': false},
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('应用A'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('搜索框里的字离左边 18，和别的拼块一样', (tester) async {
+    await open(tester);
+    await pickMode(tester, '白名单');
+    final box = find.byType(TextField);
+    expect(tester.getRect(find.descendant(of: box, matching: find.byType(EditableText))).left - tester.getRect(box).left, 18);
+  });
+
+  testWidgets('应用列表下面还有时下沿渐隐，滚到底就不渐隐；搜索框的提示字是常规字重', (tester) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method != 'getLauncherApps'
+          ? null
+          : [
+              for (var i = 0; i < 40; i++)
+                {'appName': '应用$i', 'packageName': 'com.example.a$i', 'firstInstallTime': i, 'isSystemApp': false},
+            ],
+    );
+    await open(tester);
+    await pickMode(tester, '白名单');
+    final fade = find.descendant(of: page, matching: find.byType(ShaderMask));
+    expect(fade, findsOneWidget);
+    expect(tester.widget<Text>(find.text('搜索应用')).style?.fontWeight, FontWeight.w400);
+    final list = tester.state<ScrollableState>(
+      find.descendant(of: find.descendant(of: page, matching: find.byType(CustomScrollView)), matching: find.byType(Scrollable)).first,
+    );
+    list.position.jumpTo(list.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    list.position.jumpTo(list.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(fade, findsNothing);
   });
 }

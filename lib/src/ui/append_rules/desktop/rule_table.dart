@@ -18,8 +18,8 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatf
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:material_ui/material_ui.dart';
 
-/// 一行多高。
-const double _rowHeight = 38;
+/// 一行多高（默认字号下，见 [deskExtent]）。行与行之间没有缝，和节点列表一行加一道缝一样高。
+const double _rowHeight = 42;
 
 /// 表格的列宽：内容占剩下的，匹配方式和去向固定，最右边留给删除键。表头和每一行用同一份。
 /// 窄得放不下三列时没有匹配方式这一列，它写在内容下面。
@@ -30,7 +30,7 @@ class RuleColumns {
   factory RuleColumns.of(BuildContext context, double width) {
     final scale = scaledExtent(context, 1);
     final (type, target) = switch (width / scale) {
-      >= 800 => (190.0, 170.0),
+      >= 800 && final w => (190 + DesktopLook.extraColumn(w, 0.2), 170 + DesktopLook.extraColumn(w, 0.15)),
       >= 560 => (140.0, 130.0),
       >= 460 => (134.0, 96.0),
       _ => (null, 100.0),
@@ -118,7 +118,7 @@ class RuleTableHeader extends StatelessWidget {
       ),
     );
     return SizedBox(
-      height: scaledExtent(context, 30),
+      height: deskExtent(context, 33),
       child: pickedCount > 0
           ? Padding(
               padding: const EdgeInsets.only(left: 10),
@@ -218,7 +218,33 @@ class RuleTableRow extends StatefulWidget {
   State<RuleTableRow> createState() => _RuleTableRowState();
 }
 
-class _RuleTableRowState extends State<RuleTableRow> {
+class _RuleTableRowState extends State<RuleTableRow> with AutomaticKeepAliveClientMixin {
+  /// 键盘焦点在这一行（确认框开着时，关掉以后要回到这一行）：滚远了也不拆掉。拆掉的话焦点丢到表格
+  /// 外面，删除、取消选中、上下键都没有反应。
+  @override
+  bool get wantKeepAlive => widget.focusNode.enclosingScope?.focusedChild == widget.focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.focusNode.addListener(updateKeepAlive);
+  }
+
+  @override
+  void didUpdateWidget(RuleTableRow old) {
+    super.didUpdateWidget(old);
+    if (old.focusNode == widget.focusNode) return;
+    old.focusNode.removeListener(updateKeepAlive);
+    widget.focusNode.addListener(updateKeepAlive);
+    updateKeepAlive();
+  }
+
+  @override
+  void dispose() {
+    widget.focusNode.removeListener(updateKeepAlive);
+    super.dispose();
+  }
+
   /// 去向的菜单开着：鼠标已经在菜单上了，这一行仍是停着的样子，看得出在改哪一条。
   bool _menuOpen = false;
 
@@ -256,7 +282,7 @@ class _RuleTableRowState extends State<RuleTableRow> {
           hoverDim: false,
           onTap: () => _openTargets(anchor, l10n),
           child: Container(
-            height: scaledExtent(context, 28),
+            height: deskExtent(context, PointerDensity.readout),
             padding: const EdgeInsets.only(left: RuleColumns.targetInset, right: 4),
             decoration: BoxDecoration(
               borderRadius: PointerDensity.rowRadius,
@@ -291,6 +317,7 @@ class _RuleTableRowState extends State<RuleTableRow> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final entry = widget.entry;
@@ -336,7 +363,7 @@ class _RuleTableRowState extends State<RuleTableRow> {
                   color: DesktopLook.selectedFill(tone).withValues(alpha: widget.flash ? null : 0),
                 ),
                 child: Container(
-                  constraints: BoxConstraints(minHeight: scaledExtent(context, _rowHeight)),
+                  constraints: BoxConstraints(minHeight: deskExtent(context, _rowHeight)),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
                     borderRadius: radius,
@@ -466,8 +493,8 @@ class OriginalRulesHeader extends StatelessWidget {
           semanticLabel: [title, if (appDefault) l10n.appDefaultRulesNote].join(l10n.a11ySeparator),
           onTap: onTap,
           child: Container(
-            constraints: BoxConstraints(minHeight: scaledExtent(context, PointerDensity.row)),
-            padding: const EdgeInsets.fromLTRB(6, 4, 10, 4),
+            constraints: BoxConstraints(minHeight: deskExtent(context, PointerDensity.row)),
+            padding: const EdgeInsets.fromLTRB(DesktopLook.textIndent - 4, 4, DesktopLook.textIndent, 4),
             decoration: BoxDecoration(
               borderRadius: PointerDensity.rowRadius,
               color: hovered ? DesktopLook.hover(tone) : DesktopLook.hover(tone).withValues(alpha: 0),
@@ -507,57 +534,59 @@ class OriginalRulesHeader extends StatelessWidget {
 }
 
 /// 配置自带的一条规则：和上面同样的三列，只能看。点一下列出全部的值。
-class OriginalRuleTableRow extends StatefulWidget {
-  const OriginalRuleTableRow({super.key, required this.row, required this.columns});
+class OriginalRuleTableRow extends StatelessWidget {
+  const OriginalRuleTableRow({
+    super.key,
+    required this.row,
+    required this.columns,
+    required this.open,
+    required this.onTap,
+  });
 
   final OriginalRuleRow row;
   final RuleColumns columns;
 
-  @override
-  State<OriginalRuleTableRow> createState() => _OriginalRuleTableRowState();
-}
-
-class _OriginalRuleTableRowState extends State<OriginalRuleTableRow> {
-  bool _open = false;
+  /// 列出全部的值。由页面记着：行滚远了会拆掉，放在行里的话再回来就合上了。
+  final bool open;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
-    final row = widget.row;
     // 「是不是局域网地址」这种开关型的规则没有值：名字写在内容里
     final lan = row.type == 'ip_is_private';
     final values = !lan
         ? row.values
         : [row.values.first == 'true' ? l10n.ruleLabelIpIsPrivate : '${l10n.ruleLabelIpIsPrivate} · ${l10n.no}'];
     final type = lan ? l10n.ruleGroupAddresses : row.typeLabel(context);
-    final text = _open ? ruleValuesText(l10n, values) : ruleValuesSummary(l10n, values);
+    final text = open ? ruleValuesText(l10n, values) : ruleValuesSummary(l10n, values);
     final target = row.targetLabel(l10n);
     return HoverBuilder(
       builder: (context, hovered) => Pressable(
         scale: 1,
         hoverDim: false,
-        expanded: _open,
+        expanded: open,
         focusRadius: PointerDensity.rowRadius,
         semanticLabel: [
           text.replaceAll('\n', l10n.a11ySeparator),
           type,
           l10n.a11yRuleTarget(target),
         ].join(l10n.a11ySeparator),
-        onTap: () => setState(() => _open = !_open),
+        onTap: onTap,
         child: Container(
-          constraints: BoxConstraints(minHeight: scaledExtent(context, _rowHeight)),
-          padding: EdgeInsets.symmetric(horizontal: 10, vertical: _open ? 9 : 0),
+          constraints: BoxConstraints(minHeight: deskExtent(context, _rowHeight)),
+          padding: EdgeInsets.symmetric(horizontal: 10, vertical: open ? 9 : 0),
           decoration: BoxDecoration(
             borderRadius: PointerDensity.rowRadius,
-            color: hovered || _open ? DesktopLook.hover(tone) : DesktopLook.hover(tone).withValues(alpha: 0),
+            color: hovered || open ? DesktopLook.hover(tone) : DesktopLook.hover(tone).withValues(alpha: 0),
           ),
-          child: widget.columns.layout(
+          child: columns.layout(
             content: Text(
               text,
-              maxLines: _open ? null : 1,
-              overflow: _open ? TextOverflow.visible : TextOverflow.ellipsis,
-              style: TextStyle(fontSize: AppType.s13, height: _open ? 1.5 : null, color: tone.ink),
+              maxLines: open ? null : 1,
+              overflow: open ? TextOverflow.visible : TextOverflow.ellipsis,
+              style: TextStyle(fontSize: AppType.s13, height: open ? 1.5 : null, color: tone.ink),
             ),
             type: Text(
               type,

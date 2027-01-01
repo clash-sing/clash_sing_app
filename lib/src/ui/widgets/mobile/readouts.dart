@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -188,7 +190,11 @@ class LatencyText extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: latencyTesting,
       builder: (context, testing, child) =>
-          AnimatedOpacity(opacity: testing ? 0.28 : 1, duration: Motion.fade, child: child),
+          AnimatedOpacity(
+            opacity: testing ? 0.28 : 1,
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
+            child: child,
+          ),
       child: _buildText(context),
     );
   }
@@ -230,18 +236,33 @@ class LatencyText extends StatelessWidget {
 /// 今天，含繁体）用到的字。改了这四个词的文案，要重新裁剪字体并更新这里（有测试守着）。
 const String kDisplayCjkGlyphs = '长期不限已到今天長';
 
+/// 标志在几行字的第一行旁边、和这一行上下居中时，它上面留多少。[lineHeight] 是字号 1 倍时一行的高。
+double firstLineIconInset(BuildContext context, {required double lineHeight, required double icon}) =>
+    math.max(0, (MediaQuery.textScalerOf(context).scale(lineHeight) - icon) / 2);
+
 /// 订阅的更新状态，直接写在页面上的读数：更新中转圈，失败写红字「更新失败：原因」
 /// （原因不明时只写「更新失败」），成功时不显示。
 ///
 /// 给它的宽度放不下整句时（英文、字号调大）只写原因：前面的图标已经表示失败，
-/// 被截掉的不能是原因——这一行的用处就是告诉人为什么失败。
+/// 被截掉的不能是原因——这一行的用处就是告诉人为什么失败。要写全的那几类（[syncFailureWraps]）不缩短，换行。
 class SyncNote extends StatelessWidget {
-  const SyncNote({super.key, required this.status, this.failure, this.color, this.badColor, this.fontSize = 11});
+  const SyncNote({
+    super.key,
+    required this.status,
+    this.failure,
+    this.nodes = const [],
+    this.color,
+    this.badColor,
+    this.fontSize = 11,
+  });
 
   final SyncStatus? status;
 
   /// 失败的原因类别：有的话写成「更新失败：超时」。
   final SyncFailure? failure;
+
+  /// 原因里写的名字（[syncFailureLabel] 的 `nodes`），不传时写不带名字的一句。
+  final List<String> nodes;
   final Color? color;
   final Color? badColor;
 
@@ -269,9 +290,10 @@ class SyncNote extends StatelessWidget {
           builder: (context, box) {
             final l10n = S.of(context);
             final style = TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700, color: badColor ?? tone.bad);
-            var text = syncFailedText(l10n, failure);
+            var text = syncFailedText(l10n, failure, nodes: nodes);
             final reason = failure;
-            if (reason != null && reason != SyncFailure.other && box.hasBoundedWidth) {
+            final wraps = syncFailureWraps(failure);
+            if (reason != null && reason != SyncFailure.other && !wraps && box.hasBoundedWidth) {
               final painter = TextPainter(
                 text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
                 textDirection: Directionality.of(context),
@@ -284,11 +306,29 @@ class SyncNote extends StatelessWidget {
             }
             return Row(
               mainAxisSize: MainAxisSize.min,
+              // 有几行时图标在第一行旁边
+              crossAxisAlignment: wraps ? CrossAxisAlignment.start : CrossAxisAlignment.center,
               children: [
-                Icon(CsIcons.syncProblem, size: iconSize, color: badColor ?? tone.bad),
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: wraps
+                        ? firstLineIconInset(
+                            context,
+                            lineHeight: fontSize * (DefaultTextStyle.of(context).style.height ?? 1.2),
+                            icon: iconSize,
+                          )
+                        : 0,
+                  ),
+                  child: Icon(CsIcons.syncProblem, size: iconSize, color: badColor ?? tone.bad),
+                ),
                 const SizedBox(width: 3),
                 Flexible(
-                  child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+                  child: Text(
+                    text,
+                    maxLines: wraps ? null : 1,
+                    overflow: wraps ? null : TextOverflow.ellipsis,
+                    style: style,
+                  ),
                 ),
               ],
             );
@@ -346,7 +386,8 @@ class NodeLabel extends StatelessWidget {
             second,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: secondaryFontSize, color: mutedColor ?? tone.mut, height: 1.35),
+            // 字重写明：外面（例如能滑动选中的一组）给的默认字重可能是粗的
+            style: TextStyle(fontSize: secondaryFontSize, fontWeight: FontWeight.w400, color: mutedColor ?? tone.mut, height: 1.35),
           ),
       ],
     );
@@ -415,6 +456,8 @@ class SubscriptionReadout extends StatelessWidget {
 
   Widget _cell(BuildContext context, String big, String unit, String caption, Color color, Color mut, bool word) {
     final numSize = (small ? 30.0 : 44.0) * scale;
+    // 单位是小字，跟着系统字号放大（大数字本来就大，不跟）；封顶 1.3 倍，不和数字抢
+    final unitSize = MediaQuery.textScalerOf(context).scale(13 * scale).clamp(13 * scale, 13 * scale * 1.3);
     // 大数位置上的词（长期、不限、已到期）：粗体、放宽字距，和旁边的数字落在同一条基线上。
     // 汉字的字面高度要和数字的高度相当（数字高约 0.72 个字号，汉字高约 0.82 个字号），
     // 所以汉字的字号比数字小一档；拉丁字母用特粗。放不下时整个词缩小，不折行。
@@ -431,7 +474,7 @@ class SubscriptionReadout extends StatelessWidget {
             fontWeight: FontWeight.w800,
             letterSpacing: cjk ? wordSize * 0.06 : -0.3,
           )
-        : AppType.numerals(fontSize: numSize, color: color, height: 1);
+        : AppType.numerals(fontSize: numSize, color: color, height: 1, tabular: false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -469,11 +512,11 @@ class SubscriptionReadout extends StatelessWidget {
                     SizedBox(width: 4 * scale),
                     // 「天」这样的汉字单位和「长期」一样上提（汉字底边比基线低）；GB 不动
                     Transform.translate(
-                      offset: Offset(0, CjkLift.hasCjk(unit) ? -CjkLift.baselineRatio * 13 * scale : 0),
+                      offset: Offset(0, CjkLift.hasCjk(unit) ? -CjkLift.baselineRatio * unitSize : 0),
                       child: Text(
                         unit,
                         textScaler: TextScaler.noScaling,
-                        style: TextStyle(fontSize: 13 * scale, fontWeight: FontWeight.w700, color: color),
+                        style: TextStyle(fontSize: unitSize, fontWeight: FontWeight.w700, color: color),
                       ),
                     ),
                   ],
@@ -503,6 +546,12 @@ String spokenLatency(S l10n, {required int delay, required bool tested}) =>
 /// 节点名读给读屏的说法：名字里的「|」是分隔符，读成停顿。
 String spokenNodeName(String name, [String separator = '，']) =>
     displayNodeName(name).split('|').map((part) => part.trim()).where((part) => part.isNotEmpty).join(separator);
+
+/// 代理组的名字和里面有几个节点：「proxy · 10 个节点」。嵌套的代理组不算（订阅页、节点页写的
+/// 也是节点数）；里面全是代理组时写一共几项。[name] 给空就只有后面那一段：名字很长时
+/// 截断的是名字，后面这段留着。
+String groupNameWithCount(S l10n, String name, {required int nodes, required int total}) =>
+    nodes == 0 ? l10n.proxyGroupNamed(name, total) : '$name · ${l10n.nodeTotal('$nodes')}';
 
 /// 订阅那一块读给读屏的一句话。画面上是分开的几段大小字，照着读是
 /// 「87.3，GB，剩余流量，共 100 GB，103，天…」，数字和它的意思对不上。

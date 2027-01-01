@@ -46,9 +46,19 @@ class EdgeFadeState extends State<EdgeFade> {
     if (delta.dy == 0 || delta.dx != 0) return;
     final modifiers = ScrollConfiguration.of(context).pointerAxisModifiers;
     if (HardwareKeyboard.instance.logicalKeysPressed.any(modifiers.contains)) return;
-    final target = (position.pixels + delta.dy).clamp(position.minScrollExtent, position.maxScrollExtent);
-    if (target == position.pixels) return;
-    GestureBinding.instance.pointerSignalResolver.register(event, (_) => position.jumpTo(target));
+    if (_targetOf(event, position) == position.pixels) return;
+    // 每次登记的要是同一个方法：Windows 上一格分成很多小步，SmoothWheel 按回调认这一次滑动归谁，
+    // 每一步给一个新的闭包的话只有第一步走得成
+    GestureBinding.instance.pointerSignalResolver.register(event, _scrollBy);
+  }
+
+  /// 这一下滚完停在哪里：不过头。
+  double _targetOf(PointerScrollEvent event, ScrollPosition position) =>
+      (position.pixels + event.scrollDelta.dy).clamp(position.minScrollExtent, position.maxScrollExtent);
+
+  void _scrollBy(PointerSignalEvent event) {
+    final position = _position!;
+    position.jumpTo(_targetOf(event as PointerScrollEvent, position));
   }
 
   void _track(BuildContext? context, ScrollMetrics metrics) {

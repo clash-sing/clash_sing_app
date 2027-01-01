@@ -17,6 +17,7 @@ dependencies:
     sdk: flutter
   intl: ^0.20.2
   flutter_bloc: ^9.1.1
+  provider: ^6.1.5
   equatable: ^3.0.0
   get_it: ^9.2.1
   mmkv: ^2.4.2
@@ -89,8 +90,13 @@ flutter:
     - path: assets/fonts/
       platforms:
         - windows
-    # 节点国旗的随包图片（取自上面的 emoji 字体，见 assets/fonts/README.md）：同样只给 Windows
+    # 节点国旗的随包图片（取自上面的 emoji 字体，见 assets/fonts/README.md）：Windows 和 macOS 画它
     - path: assets/flags/
+      platforms:
+        - windows
+        - macos
+    # 随包的根证书：Windows 自带的不全，Dart 又不会让系统补下载（见 lib/src/common/bundled_root_certs.dart）
+    - path: assets/certs/
       platforms:
         - windows
     # 下面 fonts 段里的字体全平台打包：它们的许可证也要全平台随包

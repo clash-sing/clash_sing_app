@@ -4,6 +4,7 @@ import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -26,7 +27,8 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   /// 用于区分「已连上后断开途中报错」与「启动阶段未经连接直接经过 ProxyStopping 失败」（如 macOS）。
   bool _wasConnected = false;
 
-  /// 用户在「连接中」时要求停止（取消这一次连接）的时刻；被打断的那一次启动有了回音就清掉。
+  /// 用户在「连接中」时要求停止（取消这一次连接）的时刻；被打断的那一次启动有了回音就清掉，
+  /// Windows 上重新连接时也清掉（见 [_onStart]）。
   ///
   /// 被打断的启动随后会自己给一次结果：通常是报错（内核进程是被停掉的，启动的一方看到的是
   /// 「启动失败」），那不是连接失败，不记、不提示；也可能停止的请求没有赶上、内核还是起来了，
@@ -34,14 +36,17 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   /// 不相干的一次失败或一次连上算到它头上。
   DateTime? _cancelledAt;
 
-  /// 取消以后用户有没有又发起一次连接。发起过：回音里的报错仍然不算，但「连上了」是用户要的，
-  /// 不补停止。
+  /// 取消以后用户有没有又发起一次连接。发起过、还在等回音时：回音里的报错仍然不算，但「连上了」
+  /// 是用户要的，不补停止。
   bool _restartedAfterCancel = false;
 
   /// 等回音的时限。回音通常在停止后一秒内到；这里只是给「一直等不到」封个顶。
   static const _echoWindow = Duration(seconds: 30);
 
   final DateTime Function() _clock;
+
+  /// 连接前问一次：连上也不能上网时返回原因，不去连。
+  final Future<String?> Function()? _whyNotStart;
 
   bool get _echoPending {
     final at = _cancelledAt;
@@ -55,10 +60,14 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   StreamSubscription<List<ClientGroup>>? _groupSub;
   StreamSubscription<ClientStatus>? _clientStatusSub;
 
+  /// 这次连接收到过分组没有。内核重启可以不经过「已停止」，[VpnState.groups] 里留着的是上一次
+  /// 连接的：新连接的第一份内容相同也要送出去，别处靠它知道分组已经是这次连接的。
+  bool _groupsAreCurrent = false;
+
   /// 要不要接收流量状态（见 [VpnTrafficWatchChanged]）。
   bool _watchTraffic = true;
 
-  VpnBloc({FlutterSingBox? singBox, DateTime Function()? clock})
+  VpnBloc({FlutterSingBox? singBox, DateTime Function()? clock, this._whyNotStart})
     : _singBox = singBox ?? sl<FlutterSingBox>(),
       _clock = clock ?? DateTime.now,
       super(const VpnState()) {
@@ -125,11 +134,18 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
 
   Future<void> _onStart(VpnStartRequested event, Emitter<VpnState> emit) {
     if (_cancelledAt != null) _restartedAfterCancel = true;
-    return _run(() => _singBox.startVpn(), 'startVpn', fromStart: true);
+    return _run(() async {
+      if (await _whyNotStart?.call() case final String reason) throw Exception(reason);
+      // Windows 插件一开始启动就作废上一次，上一次的启动结果不再写状态：之后的报错和连上都是这一次的。
+      // 不能在收到不带错误的「已停止」时就清：没有重新连接时，被打断的那一次的报错可以在它之后才到
+      if (defaultTargetPlatform == TargetPlatform.windows) _cancelledAt = null;
+      await _singBox.startVpn();
+    }, 'startVpn', fromStart: true);
   }
 
   Future<void> _onStop(VpnStopRequested event, Emitter<VpnState> emit) {
-    if (state.proxyState is ProxyStarting) {
+    // 安卓的服务被打断时不报错，也不会再连上：没有回音要等
+    if (state.proxyState is ProxyStarting && defaultTargetPlatform != TargetPlatform.android) {
       _cancelledAt = _clock();
       _restartedAfterCancel = false;
     }
@@ -174,6 +190,7 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
     Emitter<VpnState> emit,
   ) {
     final status = event.status;
+    if (status is! ProxyStarted) _groupsAreCurrent = false;
     final stoppingFromConnected = state.proxyState is ProxyStopping && _wasConnected;
     if (status is ProxyStarted) {
       _wasConnected = true;
@@ -208,6 +225,7 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
               proxyState: status,
               error: status.errMessage,
               failure: VpnErrorText.kindOf(status.errMessage!),
+              failureDetail: status.errMessage,
               errorIsFailure: true,
             ),
       );
@@ -221,7 +239,36 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
   }
 
   void _onGroupUpdated(_VpnGroupUpdated event, Emitter<VpnState> emit) {
+    // Windows 上插件每秒拉一次分组，内容多半没变：当成变化的话，界面每秒都要重画一次
+    if (_groupsAreCurrent && _sameGroups(state.groups, event.groups)) return;
+    _groupsAreCurrent = state.proxyState is ProxyStarted;
     emit(state.copyWith(groups: event.groups));
+  }
+
+  /// 插件的分组和条目没有按内容比较的 `==`，逐项比。
+  static bool _sameGroups(List<ClientGroup>? a, List<ClientGroup> b) {
+    if (a == null || a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final (x, y) = (a[i], b[i]);
+      if (x.tag != y.tag ||
+          x.type != y.type ||
+          x.selectable != y.selectable ||
+          x.selected != y.selected ||
+          x.isExpand != y.isExpand) {
+        return false;
+      }
+      final (xs, ys) = (x.items ?? const <ClientGroupItem>[], y.items ?? const <ClientGroupItem>[]);
+      if (xs.length != ys.length) return false;
+      for (var j = 0; j < xs.length; j++) {
+        if (xs[j].tag != ys[j].tag ||
+            xs[j].type != ys[j].type ||
+            xs[j].urlTestTime != ys[j].urlTestTime ||
+            xs[j].urlTestDelay != ys[j].urlTestDelay) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   void _onClientStatusUpdated(
@@ -245,6 +292,7 @@ class VpnBloc extends Bloc<VpnEvent, VpnState> {
         state.copyWith(
           error: event.error,
           failure: VpnErrorText.kindOf('${event.error}'),
+          failureDetail: '${event.error}',
           errorIsFailure: true,
         ),
       );

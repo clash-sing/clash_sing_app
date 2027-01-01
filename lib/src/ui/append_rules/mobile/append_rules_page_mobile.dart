@@ -55,6 +55,9 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
   bool _selecting = false;
   final Set<int> _picked = {};
 
+  /// 换范围时整个列表换成新的一个，正在填的那一条靠这个 key 搬过去。
+  final _form = GlobalKey();
+
   void _setSelecting(bool on) => setState(() {
     _selecting = on;
     _picked.clear();
@@ -63,9 +66,8 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
   @override
   void didUpdateWidget(AppendRulesPageMobile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 换了范围：表单换成新的一个（key 带着数据域），是收着的；多选也退出
+    // 换了范围：退出多选。正在填的那一条留着
     if (oldWidget.profileId != widget.profileId) {
-      _formOpen = false;
       _selecting = false;
       _picked.clear();
     }
@@ -101,7 +103,13 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
     };
     final allPicked = entries.isNotEmpty && picked.length == entries.length;
     final originalRows = originalRowsOf(rulesState.originalRules);
-    return Scaffold(
+    // 正在多选时按返回：先退出多选。平板上打开了日志、这一页盖在下面时不归它管
+    return PopScope(
+      canPop: !_selecting || !TickerMode.valuesOf(context).enabled,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selecting) _setSelecting(false);
+      },
+      child: Scaffold(
       backgroundColor: inShell ? Colors.transparent : tone.page,
       body: MobileContent(child: SafeArea(
         bottom: false,
@@ -115,9 +123,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                 // 能切范围的那一页叫「附加规则」，范围由下面的切换表示；
                 // 单独打开的页按数据域写标题
                 // 在侧栏的框架里（平板）和侧栏那一项同一个词
-                title: inShell
-                    ? l10n.navRules
-                    : onScopeChanged != null
+                title: inShell || onScopeChanged != null
                     ? l10n.appendRules
                     : (profileId == null
                           ? l10n.appendRulesGlobalTitle
@@ -170,7 +176,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                 ),
               ),
             Expanded(
-              // 换范围时，列表 200ms 淡入。加减规则不重建列表，滚动位置不动
+              // 换范围时，列表淡入。加减规则不重建列表，滚动位置不动
               child: AnimatedSwitcher(
                 duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
                 reverseDuration: Duration.zero,
@@ -261,16 +267,17 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(14, 0, 14, Tiles.gap),
-                      // 换范围时换一个新的（key 带着数据域）
                       child: ValueListenableBuilder<bool>(
                         valueListenable: cubit.pendingReconnect,
                         builder: (context, pending, _) => AddRuleInline(
-                          key: ValueKey('add-rule-$profileId'),
+                          key: _form,
                           profileId: profileId,
                           groups: rulesState.groups,
                           joinBottom: entries.isNotEmpty,
                           // 有改动等着「重新连接」：深蓝让给它
                           quiet: pending,
+                          // 多选时返回先退出多选；平板侧栏里换走再回来，填的内容还在
+                          askOnBack: !inShell && !_selecting,
                           onOpenChanged: (open) => setState(() => _formOpen = open),
                           onAdded: (entry) {
                             cubit.afterAdd(entry);
@@ -333,6 +340,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
           ],
         ),
       )),
+      ),
     );
   }
 

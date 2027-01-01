@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
 import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
@@ -46,6 +47,7 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
   SubscriptionAutoUpdater({
     DateTime Function()? now,
     List<ProfileEntry> Function()? profiles,
+    int? Function()? last,
     ProfileSync? syncProfile,
     this.tick = const Duration(seconds: 60),
     this.failureBackoff = const Duration(minutes: 5),
@@ -54,12 +56,17 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
     this.catchUp,
   })  : _now = now ?? DateTime.now,
         _profiles = profiles ?? (() => sl<ProfileRepository>().getProfiles()),
+        _last = last ??
+            (() => sl<VpnBloc>().state.kernelActive ? sl<ProfileRepository>().selectedProfileId : null),
         _syncProfile = syncProfile ??
             ((id, {silent = true}) =>
                 sl<SubscriptionItemCubit>().sync(id, silent: silent));
 
   final DateTime Function() _now;
   final List<ProfileEntry> Function() _profiles;
+
+  /// 放到最后更新的订阅：连着时是当前订阅。它的新内容会让内核重启，正在下载的另一个会中断。
+  final int? Function() _last;
   final ProfileSync _syncProfile;
 
   /// 轮询周期。
@@ -173,9 +180,7 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
   }
 
   /// 自动检查：受退避约束，串行更新全部到期订阅；绝不向调用方抛出。
-  ///
-  /// 最旧的先更新；[last] 是要放到最后的那个订阅。
-  Future<void> checkDue({int? last}) async {
+  Future<void> checkDue() async {
     // 上一轮尚未结束时直接返回（网络慢时一轮可能超过轮询周期）
     if (_checking) return;
     _checking = true;
@@ -190,8 +195,6 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
       }
       // 最旧的先更新（null = 从未更新，排最前）
       candidates.sort((a, b) {
-        if (a.id == last) return 1;
-        if (b.id == last) return -1;
         final aLast = a.lastUpdated;
         final bLast = b.lastUpdated;
         if (aLast == null && bLast == null) return 0;
@@ -199,8 +202,17 @@ class SubscriptionAutoUpdater with WidgetsBindingObserver {
         if (bLast == null) return 1;
         return aLast.compareTo(bLast);
       });
+      if (candidates.length > 1) {
+        final last = _last();
+        candidates = [
+          ...candidates.where((p) => p.id != last),
+          ...candidates.where((p) => p.id == last),
+        ];
+      }
       // 串行执行：避免多个订阅同时抓取抢占带宽，与证书策略窗口天然串行一致
       for (final p in candidates) {
+        // 等前面几个的时候，连接前可能已经更新过它
+        if (!_dueProfiles().any((due) => due.id == p.id)) continue;
         await _update(p.id);
       }
       if (_inBackground && candidates.isNotEmpty) _handOver();

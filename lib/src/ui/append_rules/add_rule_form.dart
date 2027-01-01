@@ -17,7 +17,7 @@ mixin AddRuleForm<T extends StatefulWidget> on State<T> {
   /// 数据域：null = 保存到全局层，否则保存到对应订阅层。
   int? get formProfileId;
 
-  late final AddRuleCubit formCubit = AddRuleCubit(profileId: formProfileId);
+  late AddRuleCubit formCubit = AddRuleCubit(profileId: formProfileId);
   final ruleText = TextEditingController();
   final ruleFocus = FocusNode();
 
@@ -28,6 +28,16 @@ mixin AddRuleForm<T extends StatefulWidget> on State<T> {
   String? chosenType;
   String? ruleError;
   bool _submitting = false;
+
+  /// 换了数据域：填的内容、匹配方式和去向都留着，存到新的那一层。代理组是原来那个订阅里的，换回默认。
+  @override
+  void didUpdateWidget(T oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final old = formCubit;
+    if (old.profileId == formProfileId) return;
+    formCubit = AddRuleCubit(profileId: formProfileId)..updateTarget(old.state.target);
+    old.close();
+  }
 
   @override
   void dispose() {

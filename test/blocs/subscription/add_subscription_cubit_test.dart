@@ -134,20 +134,44 @@ void main() {
     final cubit = AddSubscriptionCubit();
     addTearDown(cubit.close);
 
-    expect(cubit.validateLink('', 'empty', 'invalid'), 'empty');
-    expect(cubit.validateLink('https://example.com', 'empty', 'invalid'), isNull);
+    expect(cubit.validateLink('', 'empty', 'invalid', 'scheme'), 'empty');
+    expect(cubit.validateLink('https://example.com', 'empty', 'invalid', 'scheme'), isNull);
   });
 
   test('链接首尾的空白不影响校验结果', () {
     final cubit = AddSubscriptionCubit();
     addTearDown(cubit.close);
 
-    String? check(String? value) => cubit.validateLink(value, 'empty', 'invalid');
+    String? check(String? value) => cubit.validateLink(value, 'empty', 'invalid', 'scheme');
 
     expect(check(' https://example.com/sub'), isNull, reason: '前面带空格的正常链接应当通过校验');
     expect(check('   '), 'empty', reason: '只有空格的按没有填处理');
     expect(check(' http://['), 'invalid', reason: '去掉空格后仍解析不了的照样报错');
     expect(check(null), 'empty', reason: '没有值的按没有填处理');
+  });
+
+  test('开头不是 http://、https:// 的说清楚要怎么开头；本地文件和单个节点链接不在这里拦', () {
+    final cubit = AddSubscriptionCubit();
+    addTearDown(cubit.close);
+
+    String? check(String value) => cubit.validateLink(value, 'empty', 'invalid', 'scheme');
+
+    for (final wrong in ['example.com/sub', 'https：//example.com/sub', '192.0.2.1:8080/sub', 'ftp://example.com/sub', 'htt', 'abc', 'https:/']) {
+      expect(check(wrong), 'scheme', reason: wrong);
+    }
+    for (final right in [
+      'http://example.com/sub',
+      'HTTPS://example.com/sub',
+      'file:///sdcard/sub.yaml',
+      r'C:\sub.yaml',
+      r'\\server\share\sub.yaml',
+      // 保存时另有一句说明它是什么
+      'ss://example-node',
+    ]) {
+      expect(check(right), isNull, reason: right);
+    }
+    // 存进去以后编辑页解析不了，会打不开
+    expect(check('vless://id@2001:db8::1:443'), 'invalid', reason: '单个节点的链接也要解析得了');
   });
 
   test('validateInterval 小于 15 返回错误', () {

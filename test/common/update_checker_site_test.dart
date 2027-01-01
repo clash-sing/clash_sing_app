@@ -2,12 +2,12 @@ import 'package:clash_sing_app/src/common/update_checker.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 检查更新先读官网的 version.json，读不到再读 GitHub releases/latest 的跳转。
+/// 检查更新先读下载站的 version.json，读不到再读 GitHub releases/latest 的跳转。
 void main() {
   late Dio dio;
   late List<RequestOptions> requests;
 
-  /// [site] 决定官网那一次请求怎么回：返回 Response，或抛出 DioException。
+  /// [site] 决定下载站那一次请求怎么回：返回 Response，或抛出 DioException。
   void answer(Object Function(RequestOptions o) site) {
     dio.interceptors.add(
       InterceptorsWrapper(
@@ -43,7 +43,7 @@ void main() {
     requests = [];
   });
 
-  test('官网正常：用官网的版本号，不再请求 GitHub', () async {
+  test('下载站正常：用下载站的版本号，不再请求 GitHub', () async {
     answer(
       (o) => Response(
         requestOptions: o,
@@ -53,10 +53,11 @@ void main() {
     );
 
     expect(await checker().fetchLatestTagName(), 'v2.5.0');
-    expect(requests.map((o) => o.uri.toString()), [siteVersionUrl]);
+    // 和清单 manifest.json 在同一个站点：发版和撤回时两份一起换
+    expect(requests.map((o) => o.uri.toString()), ['https://dl.clashsing.com/version.json']);
   });
 
-  test('官网超时：回退到 GitHub 的跳转', () async {
+  test('下载站超时：回退到 GitHub 的跳转', () async {
     answer(
       (o) => DioException(
         requestOptions: o,
@@ -69,7 +70,7 @@ void main() {
     expect(requests.last.uri.toString(), endsWith('/releases/latest'));
   });
 
-  test('官网的 tag 在版本号后面还带别的文字：不用它，回退到 GitHub 的跳转', () async {
+  test('下载站的 tag 在版本号后面还带别的文字：不用它，回退到 GitHub 的跳转', () async {
     // 弹窗会原样显示 tag：版本号后面的文字不能进弹窗
     answer(
       (o) => Response(requestOptions: o, statusCode: 200, data: '{"tag":"v9.9.9 请到 example.com 下载"}'),
@@ -79,14 +80,14 @@ void main() {
     expect(requests, hasLength(2));
   });
 
-  test('官网的 tag 带预发布或构建号：照常使用', () async {
+  test('下载站的 tag 带预发布或构建号：照常使用', () async {
     answer((o) => Response(requestOptions: o, statusCode: 200, data: '{"tag":"v2.5.0-beta.1+90"}'));
 
     expect(await checker().fetchLatestTagName(), 'v2.5.0-beta.1+90');
     expect(requests, hasLength(1));
   });
 
-  test('官网返回坏 JSON：回退到 GitHub 的跳转', () async {
+  test('下载站返回坏 JSON：回退到 GitHub 的跳转', () async {
     answer(
       (o) => Response(requestOptions: o, statusCode: 200, data: '<html>oops'),
     );
@@ -95,7 +96,7 @@ void main() {
     expect(requests, hasLength(2));
   });
 
-  test('官网的 tag 不像版本号：回退到 GitHub 的跳转', () async {
+  test('下载站的 tag 不像版本号：回退到 GitHub 的跳转', () async {
     answer(
       (o) => Response(requestOptions: o, statusCode: 200, data: '{"tag":""}'),
     );
@@ -103,7 +104,7 @@ void main() {
     expect(await checker().fetchLatestTagName(), 'v2.3.0');
   });
 
-  test('官网回非 200：回退到 GitHub 的跳转', () async {
+  test('下载站回非 200：回退到 GitHub 的跳转', () async {
     answer(
       (o) => Response(requestOptions: o, statusCode: 404, data: 'not found'),
     );
@@ -111,7 +112,7 @@ void main() {
     expect(await checker().fetchLatestTagName(), 'v2.3.0');
   });
 
-  test('去哪里下载跟着版本号的来源走：官网读到的去官网下载页，GitHub 读到的去 Releases', () async {
+  test('去哪里下载跟着版本号的来源走：下载站读到的去官网下载页，GitHub 读到的去 Releases', () async {
     var siteUp = true;
     answer(
       (o) => siteUp
@@ -132,7 +133,7 @@ void main() {
     expect(fromGitHub.downloadPageUrl('en'), releasesPageUrl);
   });
 
-  test('官网那次请求只带版本和平台的 User-Agent，没有查询参数，超时 5 秒', () async {
+  test('下载站那次请求只带版本和平台的 User-Agent，没有查询参数，超时 5 秒', () async {
     answer(
       (o) => Response(
         requestOptions: o,
