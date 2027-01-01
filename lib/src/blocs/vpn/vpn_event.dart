@@ -56,6 +56,12 @@ final class VpnFailureCleared extends VpnEvent {
   const VpnFailureCleared();
 }
 
+/// 要不要接着收流量状态（[VpnState.clientStatus]）。内核每秒推送一次，界面看不见时停掉省电。
+final class VpnTrafficWatchChanged extends VpnEvent {
+  final bool watching;
+  const VpnTrafficWatchChanged(this.watching);
+}
+
 /// 内部事件：proxyState 流推送。
 final class _VpnProxyStateUpdated extends VpnEvent {
   final ProxyState status;

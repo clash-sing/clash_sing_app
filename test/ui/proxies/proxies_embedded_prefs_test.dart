@@ -130,6 +130,7 @@ void main() {
         expect(shown(tester).$2, greaterThan(1));
         await go(tester, router, '/proxies');
         await tap(tester, find.byKey(const ValueKey('proxies-view-inline')));
+        await tap(tester, find.text('单列').last);
         expect(SettingsStorage().proxiesViewMode, 1);
         await go(tester, router, '/');
         expect(shown(tester).$2, 1, reason: '主页的节点要和节点页一样排成单列');
@@ -171,4 +172,13 @@ void main() {
     await go(tester, router, '/');
     expect(shown(tester), isA<(List<String>, int)>().having((s) => s.$2, '列数', 1).having((s) => s.$1, '顺序', byName));
   });
+
+  testWidgets('鼠标操作的平台、窗口很宽：节点排成多列铺满；主页的出口 IP、「测速」「全部代理组」都和节点的右边对齐', (tester) async {
+    await pump(tester, const Size(1318, 780), connected: true);
+    // 多列的右边（列表左右各留 14）
+    final right = tester.getRect(find.byType(GridView)).right - 14;
+    expect(right, greaterThan(1200));
+    expect(tester.getRect(find.byKey(const ValueKey('proxies-all-groups'))).right, closeTo(right, 14));
+    expect(tester.getRect(find.byKey(const ValueKey('home-strip'))).right, closeTo(right, 14));
+  }, variant: TargetPlatformVariant.desktop());
 }

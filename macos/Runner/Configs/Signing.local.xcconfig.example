@@ -1,0 +1,11 @@
+// 复制为同目录下的 Signing.local.xcconfig（已被 macos/.gitignore 忽略）
+// 用于在开发阶段隔离个人 Apple Developer 账号和临时 Bundle ID，避免污染公司仓库或抢占公司正式 App ID。
+
+// 1. 填入你的 10 位 Apple Developer Team ID（Xcode -> Settings -> Accounts 或 developer.apple.com -> Membership）
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+
+// 2. 启用真机/VPN 签名（NEPacketTunnelProvider 必须使用真实开发证书，不能用 Ad-hoc "-"）
+CODE_SIGN_IDENTITY = Apple Development
+
+// 3. 开发期临时 Bundle ID（PacketTunnel 会自动派生为 $(BASE_BUNDLE_IDENTIFIER).PacketTunnel）
+BASE_BUNDLE_IDENTIFIER = com.yourname.dev.clashSingApp

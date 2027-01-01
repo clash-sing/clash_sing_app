@@ -1,20 +1,28 @@
+import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
 import 'package:clash_sing_app/src/common/import_link.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/ui/widgets/content_swap.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
+import 'package:clash_sing_app/src/common/pubspec_reader.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/failure_help.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/desktop/mac_scrollbars.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
+import 'package:clash_sing_app/src/utils/help_page.dart';
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/theme/design_scale.dart';
+import 'dart:async' show Timer;
 import 'dart:io' as io;
 
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
-import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/page_parts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/bottom_fade.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/blocs/global_settings/global_settings_cubit.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/db/db.dart';
@@ -22,18 +30,20 @@ import 'package:clash_sing_app/src/storage/db/profile_repository.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/input_formatter.dart';
+import 'package:clash_sing_app/src/utils/problem_text.dart';
 import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/ui/subscription/mobile/scan_layer.dart';
 import 'package:clash_sing_app/src/ui/widgets/responsive_layout.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/semantics.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/field_frame.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'package:clash_sing_app/src/blocs/subscription/add_subscription_cubit.dart';
 
@@ -51,7 +61,7 @@ class SubscriptionPageMobile extends StatefulWidget {
     super.key,
   });
 
-  /// 打开后滚到「跳过证书校验」那一节。
+  /// 打开后滚到「允许不安全连接」那一节。
   final bool focusCertificate;
 
   /// 添加时预先填进链接和名称（订阅面板的一键导入）。只是填好，保存仍由用户点。
@@ -128,12 +138,14 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
       if (_controllerInterval.text == '0') {
         _controllerInterval.text = '';
       }
+      // 改了数字：没通过校验的那一句（和红框）到此为止
+      if (_controllerInterval.text != _failedInterval) _intervalInvalid.value = false;
       setState(() {});
     });
     _linkForChoice = _controllerSubscriptionLink.text.trim();
     _controllerSubscriptionLink.addListener(() {
       // 添加时换了链接（手打、粘贴、扫码、选文件都走这里；只是前后多了空白不算）：
-      // 「跳过证书校验」回到跟随全局。那个选择是为上一个站做的，不能带到另一个站去——
+      // 「允许不安全连接」回到跟随全局。那个选择是为上一个站做的，不能带到另一个站去——
       // 三格留着（见 [_certOffered]），要的话再选一次。
       final link = _controllerSubscriptionLink.text.trim();
       if (link != _linkForChoice) {
@@ -143,9 +155,10 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           if (cubit.state.allowInsecure != null) cubit.updateAllowInsecure(null);
         }
       }
-      // 改了链接：上一次保存失败的那一句（和红框）到此为止
-      if (_saveFailed && _controllerSubscriptionLink.text != _failedLink) {
+      // 改了链接：上一次保存时的那一句（和红框）到此为止
+      if ((_saveFailed || _linkError != null) && _controllerSubscriptionLink.text != _failedLink) {
         _saveFailed = false;
+        _linkError = null;
         _linkInvalid.value = false;
       }
       setState(() {});
@@ -154,6 +167,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     for (final c in [_controllerName, _controllerUserAgent, _controllerTestUrl]) {
       c.addListener(() => setState(() {}));
     }
+    _controllerTestUrl.addListener(() {
+      if (_controllerTestUrl.text != _failedTestUrl) _testUrlInvalid.value = false;
+    });
     _initial = _snapshot();
     if (widget.focusCertificate) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -169,7 +185,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     }
   }
 
-  /// 「跳过证书校验」那一节的小标题：从失败行的「证书设置」进来时滚到这里。
+  /// 「允许不安全连接」那一节的小标题：从失败行的「证书设置」进来时滚到这里。
   final _certificateKey = GlobalKey();
 
   /// 打开这一页时各栏的内容：用来判断有没有没保存的修改。
@@ -199,16 +215,33 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     return _profile != null && state.allowInsecure != _profile!.allowInsecure;
   }
 
-  /// 正在保存（从点下「保存」到结果回来）。这期间按返回不问「放弃修改？」。
+  /// 正在保存（从点下「保存」到结果回来）。这期间按返回不问「放弃添加？」「放弃修改？」。
   bool _saving = false;
+
+  /// 取消正在进行的添加保存：不再转圈，留在这一页，链接留着；上一次失败的那一句也撤掉，
+  /// 免得被当成这一次的结果。迟到的下载结果由 cubit 丢掉。
+  ///
+  /// 下载已经回来、正在写库时取消不了：说一句「正在保存」，等它保存完关页。
+  void _cancelSave(AddSubscriptionCubit cubit) {
+    if (!cubit.cancelSave()) {
+      SnackBarUtil.show(S.of(context).a11ySaving);
+      return;
+    }
+    _linkInvalid.value = false;
+    setState(() {
+      _saving = false;
+      _saveFailed = false;
+    });
+  }
 
   /// 有没保存的修改时返回：先问一句。
   Future<void> _confirmLeave() async {
     final l10n = S.of(context);
+    final adding = widget.profileId == null;
     final leave = await showConfirmSheet(
       context,
-      title: l10n.discardChangesTitle,
-      message: l10n.discardChangesMessage,
+      title: adding ? l10n.discardAddTitle : l10n.discardChangesTitle,
+      message: adding ? l10n.discardAddMessage : l10n.discardChangesMessage,
       confirmLabel: l10n.discard,
       cancelLabel: l10n.keepEditing,
       destructive: true,
@@ -228,11 +261,16 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           // 已经保存、等着关页：也不放行。这时 pop 这一页会连带删掉路由表里刚打开、还没画出来的页
           canPop: !_dirty(state) && !_saving && !state.isLoading && !closingOwnRoute,
           onPopInvokedWithResult: (didPop, result) {
-            // 扫码层开着时，返回是关扫码层（它自己管）。已经保存、等着关页时不问「放弃修改？」
+            // 扫码层开着时，返回是关扫码层（它自己管）。已经保存、等着关页时不问
             if (didPop || showScanner || closingOwnRoute) return;
-            // 正在保存：不问。问了也没有意义——结果马上回来，成功就关掉这一页。
-            // 但要说一句：网慢时要等一会儿，按了返回没有任何反应会以为卡住了
-            if (_saving || state.isLoading) {
+            // 添加时正在下载（盖着转圈）：返回就是取消这次保存，留在这一页
+            if (state.isLoading) {
+              _cancelSave(cubit);
+              return;
+            }
+            // 编辑时正在写库：不问。问了也没有意义——结果马上回来，成功就关掉这一页。
+            // 但要说一句，按了返回没有任何反应会以为卡住了
+            if (_saving) {
               SnackBarUtil.show(S.of(context).a11ySaving);
               return;
             }
@@ -247,83 +285,19 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                   showScanner = false;
                   setState(() {});
                 },
-                // 相机画面铺满整屏。上面要有看得见的出口和一句说明：
-                // 只靠系统返回退出的话，用手势导航的人会以为卡住了
-                // Material 提供文字的默认样式（少了它文字下面会出现黄色下划线）
                 // 读屏：扫码层打开时，后面的表单读不到（那里的「返回」会退出整页）
                 child: BlockSemantics(
-                child: Material(
-                  color: Colors.black,
-                  child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    MobileScanner(
-                      tapToFocus: true,
-                      onDetect: (barcodes) {
-                        if (barcodes.barcodes.isNotEmpty) {
-                          _controllerSubscriptionLink.text =
-                              barcodes.barcodes.first.displayValue ?? '';
-                        }
-                        showScanner = false;
-                        setState(() {});
-                      },
-                    ),
-                    SafeArea(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                RoundIconButton(
-                                  key: const ValueKey('close-scanner'),
-                                  icon: CsIcons.arrowBack,
-                                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                                  color: const Color(0x99000000),
-                                  iconColor: Colors.white,
-                                  onTap: () => setState(() => showScanner = false),
-                                ),
-                                const SizedBox(width: 8),
-                                // 相机画面可能很亮：标题和底部说明一样垫一块深色底
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                                  decoration: const ShapeDecoration(
-                                    shape: StadiumBorder(),
-                                    color: Color(0x99000000),
-                                  ),
-                                  child: Text(
-                                    S.of(context).scanQRCode,
-                                    style: const TextStyle(
-                                      fontSize: AppType.s16,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const Spacer(),
-                            Center(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                decoration: const ShapeDecoration(
-                                  shape: StadiumBorder(),
-                                  color: Color(0x99000000),
-                                ),
-                                child: Text(
-                                  S.of(context).scanHint,
-                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+                  child: ScanLayer(
+                    onDetect: (barcodes) {
+                      if (barcodes.barcodes.isNotEmpty) {
+                        _controllerSubscriptionLink.text =
+                            barcodes.barcodes.first.displayValue ?? '';
+                      }
+                      showScanner = false;
+                      setState(() {});
+                    },
+                    onClose: () => setState(() => showScanner = false),
                   ),
-                ),
                 ),
               )
             : SizedBox.shrink(),
@@ -332,7 +306,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         // 永不落定，非加载期也无谓地排帧
         state.isLoading
             // 读屏：遮罩出现时读「正在保存」，后面的表单读不到；遮罩自己不是一颗没名字的按钮
-            ? BlockSemantics(
+            // 铺在表单上面，自己不占地方：对话框的高度由表单定
+            ? Positioned.fill(child: BlockSemantics(
                 child: Semantics(
                   container: true,
                   liveRegion: true,
@@ -344,28 +319,126 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                       color: Theme.of(context).colorScheme.surface
                           .withValues(alpha: 0.5),
                       alignment: Alignment.center,
-                      child: CircularProgressIndicator(),
+                      // 服务器不回应时要等到超时（二十来秒）：给一个看得见的出口，返回键也能取消
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(),
+                          const SizedBox(height: 16),
+                          TextButton(
+                            key: const ValueKey('cancel-save'),
+                            onPressed: () => _cancelSave(cubit),
+                            child: Text(S.of(context).cancel),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              )
+              ))
             : const SizedBox.shrink(),
       ],
     );
   }
 
-  /// 保存时表单没通过校验：响一次，订阅链接那一块抖一下。
-  final _invalid = ValueNotifier<int>(0);
+  /// 保存时没通过校验：响一次，那一块抖一下。
+  final _shakeLink = ValueNotifier<int>(0);
+  final _shakeInterval = ValueNotifier<int>(0);
+
+  /// 测试 URL 填的不是网址：红框，标签换成要怎么写，留到改了内容为止。
+  final _testUrlInvalid = ValueNotifier<bool>(false);
+  String? _failedTestUrl;
+  final _testUrlBox = GlobalKey();
+
+  /// 链接、更新周期这两栏，连同各自下面的那一句。
+  final _linkBox = GlobalKey();
+  final _intervalBox = GlobalKey();
+
+  /// 出错的那一栏可能滚到了屏幕外面，或者下面那一句露不全：滚到看得见。
+  void _reveal(GlobalKey box) {
+    final context = box.currentContext;
+    if (context == null) return;
+    Scrollable.ensureVisible(
+      context,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
+      curve: Motion.slide,
+    );
+    _revealing?.cancel();
+    _revealing = revealAfterExpand(context);
+  }
+
+  Timer? _revealing;
+
+  /// 保存前看看链接和更新周期填得对不对。不对的那一栏是红框，抖一下，原因写在它的下面，
+  /// 留到改了那一栏为止。
+  bool _check(AddSubscriptionCubit cubit) {
+    final l10n = S.of(context);
+    // 编辑时没动链接：不拦。以前存下的可能没有 https://，要让人能改名字和别的几项
+    final link = _controllerSubscriptionLink.text.trim() == _profile?.url
+        ? null
+        : cubit.validateLink(
+            _controllerSubscriptionLink.text,
+            l10n.pleaseEnterSubscriptionLink,
+            l10n.notALinkHint,
+            l10n.linkNeedsScheme,
+          );
+    // 添加时「更新周期」那一栏不在页面上
+    final interval = _profile == null ? null : cubit.validateInterval(_controllerInterval.text, l10n.updateIntervalError);
+    // 改了内容，更新周期的那一句就收起了：在不在页面上，看这一次改写之前的值
+    final intervalShown = _intervalInvalid.value;
+    _linkInvalid.value = link != null;
+    _intervalInvalid.value = interval != null;
+    final testUrl = _profile != null && GlobalSettingsCubit.normalizeTestUrl(_controllerTestUrl.text) == null;
+    if (testUrl) {
+      _failedTestUrl = _controllerTestUrl.text;
+      _testUrlInvalid.value = true;
+      // 桌面上这一节可能收着：展开才看得到是哪一栏
+      setState(() => _advancedOpen = true);
+    }
+    if (link == null && interval == null) {
+      if (!testUrl) return true;
+      SemanticsService.sendAnnouncement(View.of(context), l10n.testUrlInvalid, Directionality.of(context));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reveal(_testUrlBox);
+      });
+      return false;
+    }
+    // 那一句已经在页面上（内容没改又点了一次，或者输入时提醒的就是这一句）：
+    // 不会再自己播报，替读屏说一遍
+    final (said, shown) = link != null
+        ? (
+            link,
+            link ==
+                (_linkError ??
+                    (looksLikeSubscriptionLink(_controllerSubscriptionLink.text) ? null : l10n.notALinkHint)),
+          )
+        : (interval!, intervalShown);
+    if (shown) SemanticsService.sendAnnouncement(View.of(context), said, Directionality.of(context));
+    setState(() {
+      _linkError = link;
+      if (link != null) {
+        _saveFailed = false;
+        _failedLink = _controllerSubscriptionLink.text;
+      }
+      if (interval != null) {
+        _intervalNote = interval;
+        _failedInterval = _controllerInterval.text;
+      }
+    });
+    if (link != null) _shakeLink.value++;
+    if (interval != null) _shakeInterval.value++;
+    _reveal(link != null ? _linkBox : _intervalBox);
+    return false;
+  }
 
   Future<void> _save(AddSubscriptionCubit cubit) async {
     // 上一次保存还没回来：不接第二次（编辑保存没有遮罩，按钮可以连点）。
     // 已经保存成功、等着关页：也不接（关页要等一帧，盖着另一页时等它关掉）
     if (_saving || closingOwnRoute) return;
-    if (_formKey.currentState?.validate() != true) {
-      // 没填对：输入框抖一下（错误文字和红线由表单自己显示）
-      _invalid.value++;
-      return;
-    }
+    // 光标下面的手柄浮在输入框外面，会盖住接下来写在那里的那一句：先收起，焦点不动
+    FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>()?.hideToolbar();
+    if (!_check(cubit)) return;
     _formKey.currentState?.save();
     // 再保存一次：上一次失败的那一行原样留着，结果回来再更新（先收起再展开，页面会跳一下）
     // 添加时「更新周期」那一栏不在页面上，表单的保存走不到它：按链接算
@@ -374,8 +447,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     if (_profile == null) cubit.updateInterval(defaultUpdateIntervalFor(_controllerSubscriptionLink.text));
     // 保存之前一个订阅都没有：这是第一个
     final first = _profile == null && sl<ProfileRepository>().getProfiles().isEmpty;
-    // 「右下角的电源键」只在手机的主框架里成立
-    final onPhone = ResponsiveLayout.isMobile(context) && !TvDetectService.instance.isTv;
+    // 「右下角的电源键」只在手机的主框架里成立（鼠标操作的平台上窗口再窄也是带侧栏的桌面框架）
+    final onPhone = ResponsiveLayout.isMobile(context) && !TvDetectService.instance.isTv && !isDesktopPlatform;
     final l10n = S.of(context);
     // 这一次保存的是哪个链接。添加时失败是这个链接的失败：结果回来时输入框里已经是别的
     // 链接，就不写（改了链接本来也会撤掉这一行）
@@ -390,6 +463,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
       } else {
         saveResult = await cubit.saveSubscription();
       }
+      // 取消了：页面已经回到能编辑的样子，什么都不写
+      if (saveResult.cancelled) return;
       if (mounted) {
         if (saveResult.isSuccess) {
           // 关掉的是这一页自己：保存期间上面要是盖了面板，连它一起关；盖的是另一页就等它关掉再关
@@ -413,7 +488,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         } else if (!stale()) {
           // 失败：原因按类别写中文，写在链接输入框下面并留着（原文已进日志）。
           // 不弹提示条：页面上已经有了，提示条几秒就走，人还来不及看
-          _showSaveFailure(saveResult.failure, detail: saveResult.errorMsg, nodes: saveResult.nodes);
+          _showSaveFailure(
+            saveResult.failure,
+            detail: saveResult.errorMsg,
+            nodes: saveResult.nodes,
+            statusCode: saveResult.statusCode,
+          );
         }
       }
     } catch (e) {
@@ -439,10 +519,15 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         filled: true,
         fillColor: DesktopLook.fill(tone),
         isDense: true,
-        hintText: hint,
-        hintStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: tone.mut),
+        hint: hint == null ? null : FieldHint(hint),
         suffixText: suffix,
-        contentPadding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        // 框的高度由前面这块空白撑起来（只写 constraints 的话底色不跟着高）；字从它后面 4 开始
+        prefixIcon: const SizedBox.shrink(),
+        prefixIconConstraints: BoxConstraints.tightFor(
+          width: DesktopLook.textIndent - 4,
+          height: deskExtent(context, PointerDensity.control),
+        ),
+        contentPadding: const EdgeInsets.fromLTRB(0, 7, DesktopLook.textIndent - 4, 7),
         border: shape,
         enabledBorder: shape,
         disabledBorder: shape,
@@ -460,9 +545,10 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
       labelText: label,
       labelStyle: TextStyle(fontSize: 14, color: tone.mut),
       hintText: hint,
-      hintStyle: TextStyle(fontSize: 14, color: tone.mut),
+      hintStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: tone.mut),
       suffixText: suffix,
-      contentPadding: const EdgeInsets.fromLTRB(18, 10, 14, 12),
+      // 有底色的输入框自己在左右各多留 4：字从 18 开始，和别的拼块一样
+      contentPadding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       border: shape,
       enabledBorder: shape,
       disabledBorder: shape,
@@ -476,28 +562,45 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   bool _saveFailed = false;
   SyncFailure? _saveFailure;
 
-  /// 添加时保存遇到过证书问题：在失败那一行下面给出这个订阅的「跳过证书校验」。给出以后
+  /// 添加时保存遇到过证书问题：在失败那一行下面给出这个订阅的「允许不安全连接」。给出以后
   /// 留着（改了链接、失败那一行撤掉了也留着）：三格不跟着消失，但选择回到「跟随全局」。
   bool _certOffered = false;
 
-  /// 鼠标操作的平台上「个性化设置」那一节是不是展开着。
+  /// 鼠标操作的平台上「覆盖订阅的默认值」那一节是不是展开着。
   bool _advancedOpen = false;
 
-  /// 「跳过证书校验」的选择是对着哪个链接做的（去掉首尾空白）。
+  /// 默认 User-Agent（设置页显示的那个值，由根部的全局设置异步取到）。还没取到或没挂全局设置时为 null。
+  String? _defaultUserAgent(BuildContext context) {
+    final ua = context.select<GlobalSettingsCubit?, String?>((c) => c?.state.defaultUserAgent);
+    return ua == null || ua.isEmpty ? null : ua;
+  }
+
+  /// 「允许不安全连接」的选择是对着哪个链接做的（去掉首尾空白）。
   String _linkForChoice = '';
 
   /// 失败的原文：只在原因不明时用它的第一行（见 `saveFailedText`）。
   String? _saveFailureDetail;
+
+  /// 保存失败、或者没通过校验的是哪个链接：链接还是它，那一句就留着。
   String _failedLink = '';
 
   /// 「节点不能用、配置离不开它」时是哪几个节点（见 `rejectedNodesOf`）。
   List<String> _saveFailureNodes = const [];
 
-  void _showSaveFailure(SyncFailure? failure, {String? detail, List<String> nodes = const []}) {
+  /// 服务器回的错误状态码（见 `saveFailedText`）。
+  int? _saveFailureStatus;
+
+  void _showSaveFailure(SyncFailure? failure, {String? detail, List<String> nodes = const [], int? statusCode}) {
+    // 单个节点的链接没改又保存一次：没有下载，不出「正在保存」的遮罩，那一句一直在页面上，
+    // 不会再自己播报，替读屏说一遍。有遮罩的失败，遮罩撤掉时那一句会自己播报
+    if (_saveFailed && failure == SyncFailure.nodeLink) {
+      SemanticsService.sendAnnouncement(View.of(context), _linkNote, Directionality.of(context));
+    }
     setState(() {
       _saveFailed = true;
       _saveFailure = failure;
       _saveFailureNodes = nodes;
+      _saveFailureStatus = statusCode;
       if (_profile == null && failure == SyncFailure.certificate) _certOffered = true;
       _saveFailureDetail = detail;
       _failedLink = _controllerSubscriptionLink.text;
@@ -505,21 +608,44 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     // 添加时失败多半是链接的问题：链接那一块标红。编辑时的失败是写库、写配置文件出错，
     // 和链接无关：只写那一行，不标红
     if (_profile == null) _linkInvalid.value = true;
+    // 手打链接后保存的：小屏上键盘会挡住说明下面的动作。只收键盘，焦点留在输入框里
+    if (!isDesktopPlatform) SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    _reveal(_linkBox);
   }
 
-  /// 链接、更新周期这两个框有校验：校验没过时记在这里，框变红。
+  /// 链接、更新周期这两个框有校验（见 [_check]）：没过时记在这里，框变红。
   final _linkInvalid = ValueNotifier(false);
   final _intervalInvalid = ValueNotifier(false);
 
+  /// 链接没通过校验的原因；没有时为 null。
+  String? _linkError;
+
+  /// 更新周期没通过校验的原因（收起的那一小段时间里继续写它），和当时填的内容。
+  String _intervalNote = '';
+  String _failedInterval = '';
+
+  /// 输入框下面的那一句，左边和框里的字对齐：输入框的内边距，加上描边样式在框里多留的 4。
+  static double get _noteLeft => isDesktopPlatform ? DesktopLook.textIndent : 18;
+
+  Widget _note(String text, {Key? key}) => Semantics(
+    key: key,
+    // 出现时给读屏播报一次
+    liveRegion: true,
+    child: Text(
+      text,
+      style: TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w700, color: AppTone.of(context).bad),
+    ),
+  );
+
   /// 输入框外面的那一圈：聚焦是深蓝框，[invalid] 为真时是红框。圆角和输入框这一块的一致。
   /// 鼠标操作的平台：[label] 写在框的上面。
-  Widget _framed(BorderRadius radius, Widget field, {ValueNotifier<bool>? invalid, String? label}) {
+  Widget _framed(BorderRadius radius, Widget field, {ValueNotifier<bool>? invalid, bool alsoInvalid = false, String? label}) {
     final r = isDesktopPlatform ? _deskRadius : radius;
     final framed = invalid == null
         ? FieldFrame(radius: r, child: field)
         : ValueListenableBuilder<bool>(
             valueListenable: invalid,
-            builder: (context, bad, child) => FieldFrame(radius: r, error: bad, child: child!),
+            builder: (context, bad, child) => FieldFrame(radius: r, error: bad || alsoInvalid, child: child!),
             child: field,
           );
     if (!isDesktopPlatform || label == null) return framed;
@@ -531,8 +657,8 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 5),
-            child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTone.of(context).mut)),
+            padding: const EdgeInsets.only(bottom: 5),
+            child: Text(label, style: _deskLabel(AppTone.of(context))),
           ),
           framed,
         ],
@@ -540,10 +666,34 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     );
   }
 
+  /// 更新周期的分钟数能整除成天或小时时的换算（「= 1 天」「= 6 小时」），不用自己心算；
+  /// 除不尽时为 null。
+  static String? _intervalInLargerUnit(S l10n, String text) {
+    final minutes = int.tryParse(text);
+    if (minutes == null || minutes <= 0) return null;
+    if (minutes % 1440 == 0) return l10n.intervalInDays(minutes ~/ 1440);
+    if (minutes % 60 == 0) return l10n.intervalInHours(minutes ~/ 60);
+    return null;
+  }
+
   /// 输入框之间隔多少。鼠标操作的平台上每个框是单独的一条，隔开一些。
   static SizedBox get _fieldGap => SizedBox(height: isDesktopPlatform ? 14 : Tiles.gap);
 
-  static const _text = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+  /// 输入框里的字。鼠标操作的平台上用常规字重，和规则页、设置页的输入框一样（Windows 的微软雅黑 UI
+  /// 没有半粗，w600 会画成粗体）。
+  TextStyle get _text => isDesktopPlatform
+      ? DesktopLook.fieldText(AppTone.of(context))
+      : const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0);
+
+  /// 鼠标操作的平台上框比一行字高（和别的页的输入框一样高）：字在框的中间。
+  static TextAlignVertical? get _textAlign => isDesktopPlatform ? TextAlignVertical.center : null;
+
+  /// 鼠标操作的平台上的小标签：输入框上面的标签（见 [_framed]）和「允许不安全连接」那一栏的标签共用。
+  static TextStyle _deskLabel(AppTone tone) => TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: tone.mut);
+
+  /// 鼠标操作的平台：平时没有底的按钮往左挪出它的内边距 [pad]，字和上下的标签、输入框在一条竖线上。
+  static Widget _hang(double pad, Widget child) =>
+      isDesktopPlatform ? Transform.translate(offset: Offset(-pad, 0), child: child) : child;
 
   /// 一排动作里的一格：手机上各占一份宽度；鼠标操作的平台上按内容的宽度，靠左排。
   static Widget _slot({required Widget child}) => isDesktopPlatform ? child : Expanded(child: child);
@@ -583,16 +733,21 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 是两步，而且不是人人都知道。
   Future<void> _paste() async {
     final l10n = S.of(context);
-    String text;
+    String? copied;
     try {
-      // 复制来的常常是「链接 + 换行 + 说明文字」：只取第一段
-      text = pastedLink((await Clipboard.getData(Clipboard.kTextPlain))?.text);
+      copied = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
     } catch (e, s) {
       // 读不了剪贴板（系统不给、平台通道出错）：当作没有内容
       AppLogger.w('读剪贴板失败', tag: 'SubscriptionPage', error: e, stackTrace: s);
-      text = '';
     }
     if (!mounted) return;
+    // 「复制问题」复制的那段话不是链接，填进去会冲掉原来的
+    if (copied != null && isProblemText(copied)) {
+      SnackBarUtil.show(l10n.clipboardHasProblem);
+      return;
+    }
+    // 复制来的常常是「链接 + 换行 + 说明文字」：只取第一段
+    final text = pastedLink(copied);
     if (text.isEmpty) {
       SnackBarUtil.show(l10n.clipboardEmpty);
       return;
@@ -609,17 +764,64 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
   /// 那一行的标识，和文字一起只在打开时更新：收起的途中文字没换，标识也不换。
   Key _linkNoteKey = const ValueKey('save-failure');
 
+  /// 那句话下面「查看解决办法」打开的地址，和文字一起更新；没有对应的帮助页时为 null。
+  String? _linkHelpUrl;
+
+  /// 「复制问题」复制的文字，和 [_linkHelpUrl] 一起更新、一起为 null。
+  String? _linkProblem;
+
   Widget _buildForm(AddSubscriptionState state, AddSubscriptionCubit cubit) {
     final l10n = S.of(context);
     final editing = widget.profileId != null;
-    // 填的内容明显不是链接（本地文件订阅的链接不能改，不提醒）
-    final notLink = !_isLocalFileSub && !looksLikeSubscriptionLink(_controllerSubscriptionLink.text);
+    // 填的内容明显不是链接（本地文件订阅的链接不能改，不提醒）；开头对、后面解析不了的，点了「保存」才说
+    final notLink = !_isLocalFileSub &&
+        (!looksLikeSubscriptionLink(_controllerSubscriptionLink.text) || _linkError == l10n.notALinkHint || _linkError == l10n.linkNeedsScheme);
+    final locale = Localizations.localeOf(context);
+    final version = PubspecReader().version;
     if (_saveFailed) {
-      _linkNote = saveFailedText(l10n, _saveFailure, detail: _saveFailureDetail, nodes: _saveFailureNodes);
+      final localFile = isLocalFileSubscription(_failedLink.trim());
+      _linkNote = saveFailedText(
+        l10n,
+        _saveFailure,
+        detail: _saveFailureDetail,
+        nodes: _saveFailureNodes,
+        statusCode: _saveFailureStatus,
+        localFile: localFile,
+      );
       _linkNoteKey = const ValueKey('save-failure');
+      // 编辑时的失败是写库、写配置文件出错，帮助页没有写
+      _linkHelpUrl = editing
+          ? null
+          : subscriptionHelpUrl(locale, _saveFailure, link: _failedLink);
+      _linkProblem = editing
+          ? null
+          : subscriptionProblemText(
+              locale,
+              _saveFailure,
+              // 不带节点名。原因不明时页面上带着报错的第一行：是 App 自己写的那一句才照抄，
+              // 系统或网络库返回的原文不带
+              message: saveFailedText(
+                l10n,
+                _saveFailure,
+                detail: _saveFailureDetail == l10n.errSubscriptionDownloadFailed ? _saveFailureDetail : null,
+                statusCode: _saveFailureStatus,
+                localFile: localFile,
+              ),
+              version: version,
+              link: _failedLink,
+            );
     } else if (notLink) {
-      _linkNote = l10n.notALinkHint;
+      // 点过「保存」的写得更清楚：要以什么开头
+      _linkNote = _linkError ?? l10n.notALinkHint;
+      final link = _controllerSubscriptionLink.text;
+      _linkHelpUrl = subscriptionHelpUrl(locale, null, link: link);
+      _linkProblem = subscriptionProblemText(locale, null, message: _linkNote, version: version, link: link);
       _linkNoteKey = const ValueKey('not-a-link');
+    } else if (_linkError case final error?) {
+      _linkNote = error;
+      _linkHelpUrl = null;
+      _linkProblem = null;
+      _linkNoteKey = const ValueKey('link-error');
     }
     final canScan = io.Platform.isAndroid || io.Platform.isIOS;
     const inner = Radius.circular(Tiles.inner);
@@ -628,23 +830,18 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     const top = BorderRadius.vertical(top: outer, bottom: inner);
     const bottom = BorderRadius.vertical(top: inner, bottom: outer);
     final gap = _fieldGap;
+    // 触控的平台：底部整行的「保存」。鼠标操作的平台在 buttonBar 里另有一颗
     final save = PressScale(
       key: _saveKey,
       child: FilledButton(
         key: const ValueKey('save-subscription'),
         style: FilledButton.styleFrom(
-          // 鼠标操作的平台：正常大小的一颗按钮，在右下角
-          minimumSize: isDesktopPlatform ? const Size(96, 36) : const Size.fromHeight(52),
-          padding: isDesktopPlatform ? const EdgeInsets.symmetric(horizontal: 22) : null,
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          minimumSize: const Size.fromHeight(52),
+          // 按钮的字样不和主题合并：从主题的这一档改，字体和汉字的回退表才和别处一样
+          textStyle: Theme.of(context).textTheme.labelLarge!.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
         ),
         onPressed: state.isLoading ? null : () => _save(cubit),
-        // 鼠标操作的平台：添加时写「添加」，编辑时写「保存」
-        child: CjkLift(
-          text: !editing && isDesktopPlatform ? l10n.add : l10n.save,
-          fontSize: 14,
-          child: Text(!editing && isDesktopPlatform ? l10n.add : l10n.save),
-        ),
+        child: CjkLift(text: l10n.save, fontSize: 14, child: Text(l10n.save)),
       ),
     );
     // 平板：屏幕很高、表单很短，按钮钉在最底下会离表单很远。紧跟在表单后面，提示条出现在它下面的
@@ -655,75 +852,93 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     // 「保存」在表单后面时加在它下面，在底栏时加在表单末尾：两种排法下「放不放得下」是同一个条件，
     // 不会来回换。取整，免得小数误差让两种排法算出不同的结果
     final toastRoom = tablet ? (MediaQuery.textScalerOf(context).scale(13) * 1.35 * 2 + 22 + 8).ceilToDouble() : 0.0;
-    return Scaffold(
-      // 保存只有一个入口：底部的整行按钮，拇指够得着。鼠标操作的平台：右下角，旁边是取消
-      bottomNavigationBar: saveInForm ? null : MobileContent(shrinkHeight: true, child: SafeArea(
-        child: Padding(
-          // 宽窗口（桌面）下面没有手势条：多留一点，按钮不贴着窗口的边
-          padding: EdgeInsets.fromLTRB(
-            14,
-            6,
-            14,
-            (MediaQuery.sizeOf(context).width >= kDesignMobileBelow ? 16 : 10) + MediaQuery.viewInsetsOf(context).bottom,
-          ),
-          child: !isDesktopPlatform
-              ? save
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  // 两颗键的先后按平台的习惯（见 primaryActionFirst）
-                  children: [
-                    if (primaryActionFirst) ...[save, const SizedBox(width: 8)],
-                    Capsule(
-                      key: const ValueKey('cancel-subscription'),
-                      size: CapsuleSize.header,
-                      grow: false,
-                      color: AppTone.of(context).card,
-                      onTap: () => Navigator.of(context).maybePop(),
-                      child: Text(l10n.cancel),
-                    ),
-                    if (!primaryActionFirst) ...[const SizedBox(width: 8), save],
-                  ],
-                ),
-        ),
-      )),
-      body: MobileContent(child: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
+    final titleBar = isDesktopPlatform
+        // 鼠标操作的平台上这一页是对话框：没有返回箭头，右下角有取消，Esc 也是取消
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(DesktopLook.dialogInset, DesktopLook.dialogInset, DesktopLook.dialogInset, 14),
+            child: Semantics(
+              header: true,
+              child: Text(
+                editing ? l10n.editSubscription : l10n.addSubscription,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: DesktopLook.dialogTitle(AppTone.of(context)),
+              ),
+            ),
+          )
+        : Padding(
               padding: const EdgeInsets.fromLTRB(14 - PageTitle.edgeInset, 12, 14 - PageTitle.edgeInset, 6),
               child: PageTitle(
                 title: editing ? l10n.editSubscription : l10n.addSubscription,
-                // 鼠标操作的平台上这一页是对话框：没有返回箭头，右下角有取消，Esc 也是取消
-                leading: isDesktopPlatform
-                    ? null
-                    : RoundIconButton(
-                        icon: CsIcons.arrowBack,
-                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                        onTap: () => Navigator.of(context).maybePop(),
-                      ),
+                leading: RoundIconButton(
+                  icon: CsIcons.arrowBack,
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onTap: () => Navigator.of(context).maybePop(),
+                ),
               ),
-            ),
-            Flexible(
-              fit: tablet ? FlexFit.loose : FlexFit.tight,
-              // 鼠标操作的平台：下面还有内容时下沿渐隐（滚动条平时不显示，被按钮栏切掉的地方看不出还能滚）
-              child: _fadeEnd(NotificationListener<ScrollMetricsNotification>(
+            );
+    // 保存只有一个入口：底部的整行按钮，拇指够得着。鼠标操作的平台：右下角，旁边是取消
+    final buttonBar = MobileContent(shrinkHeight: true, child: SafeArea(
+        child: Padding(
+          // 宽窗口（桌面）下面没有手势条：多留一点，按钮不贴着窗口的边
+          padding: isDesktopPlatform
+              ? const EdgeInsets.fromLTRB(DesktopLook.dialogInset, _barTop, DesktopLook.dialogInset, DesktopLook.dialogInset)
+              : EdgeInsets.fromLTRB(
+                  14,
+                  6,
+                  14,
+                  (MediaQuery.sizeOf(context).width >= kDesignMobileBelow ? 16 : 10) + MediaQuery.viewInsetsOf(context).bottom,
+                ),
+          child: !isDesktopPlatform
+              ? save
+              : DesktopPanelActions([
+                  DesktopPanelButton(
+                    key: const ValueKey('cancel-subscription'),
+                    label: l10n.cancel,
+                    // 正在保存：转圈下面有一颗「取消」，不同时放两颗
+                    hidden: state.isLoading,
+                    onTap: () => Navigator.of(context).maybePop(),
+                  ),
+                  DesktopPanelButton(
+                    key: const ValueKey('save-subscription'),
+                    // 添加时写「添加」，编辑时写「保存」
+                    label: editing ? l10n.save : l10n.add,
+                    primary: true,
+                    // 链接还空着时不能点（按回车会说明原因）
+                    onTap: state.isLoading || (!editing && _controllerSubscriptionLink.text.trim().isEmpty)
+                        ? null
+                        : () => _save(cubit),
+                  ),
+                ]),
+        ),
+      ));
+    // 鼠标操作的平台：下面还有内容时下沿渐隐（滚动条平时不显示，被按钮栏切掉的地方看不出还能滚）
+    final fields = _fadeEnd(NotificationListener<ScrollMetricsNotification>(
                 onNotification: _onFormMetrics,
                 child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(14, 0, 14, tablet ? 10 + (saveInForm ? 0 : toastRoom) : 16),
+                padding: isDesktopPlatform
+                    ? const EdgeInsets.fromLTRB(DesktopLook.dialogInset, 0, DesktopLook.dialogInset, 16)
+                    : EdgeInsets.fromLTRB(14, 0, 14, tablet ? 10 + (saveInForm ? 0 : toastRoom) : 16),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Column(
+                        key: _linkBox,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                       Shake(
-                        signal: _invalid,
+                        signal: _shakeLink,
                         child: _framed(
                           top,
                           label: l10n.subscriptionLink,
                           invalid: _linkInvalid,
+                          // 说明写着「这不像订阅链接」（红字）时框也是红的
+                          alsoInvalid: isDesktopPlatform && notLink,
                           TextFormField(
+                            contextMenuBuilder: buildFieldMenu,
+                            textAlignVertical: _textAlign,
                             // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应。
                             // 手机上不这样：输入法的「完成」键只是收起键盘，不该顺手把表单存了
                             onFieldSubmitted: isDesktopPlatform
@@ -748,40 +963,41 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                           hint: l10n.addSubscriptionLinkHint,
                         ),
                         onSaved: (value) => cubit.updateLink(value!),
-                        validator: (value) {
-                          final problem = cubit.validateLink(
-                            value,
-                            l10n.pleaseEnterSubscriptionLink,
-                            l10n.subscriptionLinkError,
-                          );
-                          _linkInvalid.value = problem != null;
-                          return problem;
-                        },
                       ),
                         ),
                       ),
-                      // 链接下面的一句话：保存失败的原因（留到改了链接或再保存一次）；
-                      // 或者填的内容明显不是链接时提醒一句（不拦保存）。两句不同时出现
+                      // 链接下面的一句话：保存失败或没通过校验的原因（留到改了链接或再保存一次）；
+                      // 或者填的内容明显不是链接时提醒一句。几句不同时出现
                       Unfold(
-                        open: _saveFailed || notLink,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(18, 6, 14, 4),
-                          // 靠左，和上面输入框里的字对齐（Unfold 里的内容默认按自己的宽度居中）
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Semantics(
-                            key: _linkNoteKey,
-                            // 出现时给读屏播报一次
-                            liveRegion: true,
-                            child: Text(
-                              _linkNote,
-                              style: TextStyle(fontSize: 12, height: 1.4, fontWeight: FontWeight.w700, color: AppTone.of(context).bad),
+                        open: _saveFailed || notLink || _linkError != null,
+                        fade: true,
+                        // 已经写着一句、换成另一句：几句的高度不同，下面的几块平滑地让开
+                        child: ContentSwap(
+                          id: (_linkNoteKey, _linkNote, _linkHelpUrl == null),
+                          child: Padding(
+                            // 有「查看解决办法」那一行时，它自己带着上下的留白
+                            padding: _linkHelpUrl == null
+                                ? EdgeInsets.fromLTRB(_noteLeft, 8, 14, 4)
+                                : EdgeInsets.only(left: _noteLeft, right: 14),
+                            // 靠左，和上面输入框里的字对齐（Unfold 里的内容默认按自己的宽度居中）
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: FailureHelp(
+                                linkKey: const ValueKey('link-note-help'),
+                                copyKey: const ValueKey('link-note-copy'),
+                                url: _linkHelpUrl,
+                                problem: _linkProblem,
+                                color: AppTone.of(context).ink,
+                                fill: AppTone.of(context).card,
+                                note: _note(_linkNote, key: _linkNoteKey),
+                              ),
                             ),
                           ),
-                          ),
                         ),
                       ),
-                      // 添加时证书校验没过：就地给出这个订阅自己的「跳过证书校验」（编辑页在下面的
+                        ],
+                      ),
+                      // 添加时证书校验没过：就地给出这个订阅自己的「允许不安全连接」（编辑页在下面的
                       // 个性化一节里）。只影响这一个订阅，不用去开全局的开关
                       if (!editing)
                         Unfold(
@@ -795,17 +1011,17 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                           ),
                         ),
                       gap,
-                      Row(
+                      _hang(CapsuleSize.header.padding.left, Row(
                         children: [
+                          // 编辑时换不了来源：不放一块点不了的「选择文件」
+                          if (!editing)
                           _slot(
                             child: _action(
                               mid,
                               CsIcons.folderOpen,
                               l10n.selectFile,
                               // from local file
-                              editing
-                                  ? null
-                                  : () async {
+                              () async {
                                       // Android 上不按扩展名过滤（.yaml 会变灰、点不了，见
                                       // isLocalSubscriptionFileName），选完再判断
                                       final filter = !io.Platform.isAndroid;
@@ -830,7 +1046,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                             ),
                           ),
                           if (canScan) ...[
-                            const SizedBox(width: Tiles.gap),
+                            if (!editing) const SizedBox(width: Tiles.gap),
                             _slot(
                             child: _action(
                                 mid,
@@ -841,7 +1057,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                               ),
                             ),
                           ],
-                          const SizedBox(width: Tiles.gap),
+                          if (!editing || canScan) const SizedBox(width: Tiles.gap),
                           _slot(
                             child: _action(
                               mid,
@@ -852,12 +1068,14 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                             ),
                           ),
                         ],
-                      ),
+                      )),
                       gap,
                       _framed(
                         editing ? mid : bottom,
                         label: l10n.subscriptionName,
                         TextFormField(
+                          contextMenuBuilder: buildFieldMenu,
+                          textAlignVertical: _textAlign,
                           // 桌面上填完按回车就保存，不用去点最下面的按钮；保存中再按没有反应。
                           // 手机上不这样：输入法的「完成」键只是收起键盘，不该顺手把表单存了
                           onFieldSubmitted: isDesktopPlatform
@@ -877,11 +1095,22 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                       // 更新周期：添加时不露出来（用默认值，第一次用的人不需要先懂它），编辑时才有
                       if (editing) gap,
                       if (editing)
-                      _framed(
+                      Column(
+                        key: _intervalBox,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                      Shake(signal: _shakeInterval, child: _framed(
                         bottom,
                         label: l10n.updateInterval,
                         invalid: _intervalInvalid,
                         TextFormField(
+                        contextMenuBuilder: buildFieldMenu,
+                        textAlignVertical: _textAlign,
+                        onFieldSubmitted: isDesktopPlatform
+                            ? (_) {
+                                if (!state.isLoading) _save(cubit);
+                              }
+                            : null,
                         // update interval
                         key: const ValueKey('subscription-interval'),
                         controller: _controllerInterval,
@@ -894,30 +1123,84 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                           bottom,
                           label: l10n.updateInterval,
                           hint: l10n.disabled,
-                          suffix: _controllerInterval.text.isNotEmpty ? l10n.minutes : null,
+                          suffix: _controllerInterval.text.isNotEmpty
+                              ? [l10n.minutes, ?_intervalInLargerUnit(l10n, _controllerInterval.text)].join(' ')
+                              : null,
                         ),
                         onSaved: (value) => cubit.updateInterval(int.tryParse(value ?? '0')),
-                        validator: (value) {
-                          final problem = cubit.validateInterval(value, l10n.updateIntervalError);
-                          _intervalInvalid.value = problem != null;
-                          return problem;
-                        },
                       ),
+                      )),
+                        ValueListenableBuilder<bool>(
+                          valueListenable: _intervalInvalid,
+                          builder: (context, bad, _) => Unfold(
+                            open: bad,
+                            fade: true,
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(_noteLeft, 8, 14, 4),
+                              child: Align(alignment: AlignmentDirectional.centerStart, child: _note(_intervalNote)),
+                            ),
+                          ),
+                        ),
+                        ],
                       ),
-                      // 个性化设置区：仅编辑模式展示（新订阅无行，建立后才可定制）
+                      // 「覆盖订阅的默认值」那一节：仅编辑模式展示（新订阅无行，建立后才可定制）
                       if (editing) _buildPersonalizationSection(state, cubit),
                     ],
                   ),
                 ),
                 ),
-              )),
-            ),
+              ));
+    if (isDesktopPlatform) return _deskForm(titleBar, fields, buttonBar);
+    return Scaffold(
+      bottomNavigationBar: saveInForm ? null : buttonBar,
+      body: MobileContent(child: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            titleBar,
+            Flexible(fit: tablet ? FlexFit.loose : FlexFit.tight, child: fields),
             if (saveInForm) SafeArea(top: false, child: Padding(padding: EdgeInsets.fromLTRB(14, 6, 14, 16 + toastRoom), child: save)),
           ],
         ),
       )),
     );
   }
+
+  /// 鼠标操作的平台上这一页是一块对话框：标题、输入框、按钮从上往下排，有多少内容就多高；
+  /// 窗口放不下时输入框那一段滚动，按钮一直在。
+  ///
+  /// [Scaffold] 总是占满给它的高度，所以只拿它当提示条出现的地方：透明的一层盖在上面，不接鼠标，
+  /// 底下空出按钮那一截，提示条落在按钮上面。
+  Widget _deskForm(Widget titleBar, Widget fields, Widget buttonBar) => Stack(
+    children: [
+      Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [titleBar, Flexible(child: fields), buttonBar],
+        ),
+      ),
+      Positioned.fill(
+        child: IgnorePointer(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            // 按钮那一截：上 [_barTop]、下 [DesktopLook.dialogInset]，中间是键可点的高度（36，字号大时跟着键长高，和键一样取整）
+            bottomNavigationBar: SizedBox(
+              height:
+                  _barTop +
+                  deskExtent(context, PointerDensity.control) +
+                  DesktopLook.dialogInset,
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+
+  /// 鼠标操作的平台：表单和下面那排键之间。
+  static const double _barTop = 6;
 
   /// 平板上「保存」在表单后面和底栏之间换地方时仍是同一颗：焦点和按着的状态不丢。
   final _saveKey = GlobalKey();
@@ -933,9 +1216,19 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     return false;
   }
 
-  static Widget _fadeEnd(Widget scrollable) => isDesktopPlatform ? BottomFade(child: scrollable) : scrollable;
+  /// 鼠标操作的平台：放不下时滚动条一直显示（不只在滚动、悬停时；Mac 上照系统设置），下面还有内容时下沿渐隐。
+  static Widget _fadeEnd(Widget scrollable) => isDesktopPlatform
+      ? BottomFade(
+          child: Builder(
+            builder: (context) => ScrollbarTheme(
+              data: ScrollbarTheme.of(context).copyWith(thumbVisibility: overflowThumbVisibility),
+              child: scrollable,
+            ),
+          ),
+        )
+      : scrollable;
 
-  /// 这个订阅的「跳过证书校验」：小标题加三格。
+  /// 这个订阅的「允许不安全连接」：小标题加三格。
   ///
   /// 三态（null 跟随全局 / true 开 / false 关）：三块并排，原地选，不弹下拉菜单。
   /// 选中态由 state.allowInsecure 驱动。编辑页的个性化一节里有它；添加时保存遇到证书问题，
@@ -945,11 +1238,17 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     final tone = AppTone.of(context);
     return [
       Padding(
-        padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+        // 鼠标操作的平台：和输入框上面的标签同一个样子、同一个位置（见 [_framed]）
+        padding: isDesktopPlatform ? const EdgeInsets.only(bottom: 5) : const EdgeInsets.fromLTRB(6, 12, 6, 6),
         child: Semantics(
           key: _certificateKey,
           header: true,
-          child: Text(l10n.skipCertificateCheck, style: TextStyle(fontSize: 11, color: tone.mut)),
+          child: Text(
+            l10n.skipCertificateCheck,
+            style: isDesktopPlatform
+                ? _deskLabel(tone)
+                : TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: tone.mut),
+          ),
         ),
       ),
       SlideGrid(
@@ -960,17 +1259,23 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         joinTop: true,
         joinBottom: true,
         selected: state.allowInsecure == null ? 0 : (state.allowInsecure! ? 1 : 2),
-        labelOf: (i) => [l10n.followGlobalDefault, l10n.on, l10n.off][i],
+        labelOf: (i) => [_followDefault(l10n), l10n.on, l10n.off][i],
         onSelect: (i) => cubit.updateAllowInsecure(i == 0 ? null : i == 1),
         itemBuilder: (context, i, selected) => FitLabel(
-          [l10n.followGlobalDefault, l10n.on, l10n.off][i],
+          [_followDefault(l10n), l10n.on, l10n.off][i],
           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
         ),
       ),
     ];
   }
 
-  /// 「个性化设置」区：按订阅覆盖 UA / 测速 URL / 证书校验，空值回退全局。
+  /// 空着、用设置页的值时怎么写。桌面的设置页没有「全局设置」这一层，那一组叫「订阅的默认值」：
+  /// 桌面上写「跟随默认值」；手机的设置页里有「全局设置」，写「跟随全局」。
+  String _followDefault(S l10n) => isDesktopPlatform ? l10n.followDefault : l10n.followGlobalDefault;
+  String _followDefaultWith(S l10n, String value) =>
+      isDesktopPlatform ? l10n.followDefaultWith(value) : l10n.followGlobalWith(value);
+
+  /// 「覆盖订阅的默认值」区：按订阅覆盖 UA / 测速 URL / 证书校验，空值回退全局。
   Widget _buildPersonalizationSection(
     AddSubscriptionState state,
     AddSubscriptionCubit cubit,
@@ -997,7 +1302,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
             padding: const EdgeInsets.only(top: 10),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: Pressable(
+              child: _hang(6, Pressable(
                 key: const ValueKey('subscription-advanced-toggle'),
                 expanded: open,
                 focusRadius: PointerDensity.rowRadius,
@@ -1017,7 +1322,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
                     ],
                   ),
                 ),
-              ),
+              )),
             ),
           )
         else
@@ -1025,7 +1330,7 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
             padding: const EdgeInsets.fromLTRB(6, 16, 6, 6),
             child: Semantics(header: true, child: title),
           ),
-        Visibility(
+        _grow(Visibility(
           visible: open,
           maintainState: true,
           child: Column(
@@ -1035,33 +1340,55 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
           const BorderRadius.vertical(top: outer, bottom: inner),
           label: l10n.userAgent,
           TextFormField(
+          contextMenuBuilder: buildFieldMenu,
+          textAlignVertical: _textAlign,
+          onFieldSubmitted: isDesktopPlatform
+              ? (_) {
+                  if (!state.isLoading) _save(cubit);
+                }
+              : null,
           // per-subscription user agent
           controller: _controllerUserAgent,
           style: _text,
           decoration: _deco(
             const BorderRadius.vertical(top: outer, bottom: inner),
             label: l10n.userAgent,
-            // 空输入 = 跟随全局，占位展示当前全局值（未设则提示跟随全局）
-            hint: SettingsStorage().userAgent ?? l10n.followGlobalDefault,
+            // 空输入 = 跟随全局：占位写「跟随全局（当前全局值）」（桌面写「跟随默认值」，见 _followDefault）。全局未设时：桌面上括号里是默认 User-Agent
+            // （设置页的框里显示的同一个值，和测试 URL 一个写法），手机上只写「跟随全局」
+            hint: switch (SettingsStorage().userAgent ?? (isDesktopPlatform ? _defaultUserAgent(context) : null)) {
+              final ua? => _followDefaultWith(l10n, ua),
+              null => _followDefault(l10n),
+            },
           ),
           onSaved: (value) => cubit.updateUserAgent(value),
         ),
         ),
         gap,
-        _framed(
+        KeyedSubtree(
+          key: _testUrlBox,
+          child: _framed(
           mid,
-          label: l10n.testUrl,
+          label: _testUrlInvalid.value ? l10n.testUrlInvalid : l10n.testUrl,
+          invalid: _testUrlInvalid,
           TextFormField(
+          contextMenuBuilder: buildFieldMenu,
+          textAlignVertical: _textAlign,
+          onFieldSubmitted: isDesktopPlatform
+              ? (_) {
+                  if (!state.isLoading) _save(cubit);
+                }
+              : null,
           // per-subscription test url
           controller: _controllerTestUrl,
           style: _text,
           decoration: _deco(
             mid,
-            label: l10n.testUrl,
-            // 空输入 = 跟随全局，占位展示当前全局回退值（全局未设则插件默认）
-            hint: SettingsStorage().testUrl ?? FlutterSingBoxConstants.defaultTestUrl,
+            label: _testUrlInvalid.value ? l10n.testUrlInvalid : l10n.testUrl,
+            // 空输入 = 跟随全局：和 User-Agent 一个写法，括号里是当前全局回退值（全局未设则插件默认）
+            hint: _followDefaultWith(l10n, SettingsStorage().testUrl ?? FlutterSingBoxConstants.defaultTestUrl),
           ),
           onSaved: (value) => cubit.updateTestUrl(value),
+        ),
         ),
         ),
         gap,
@@ -1077,7 +1404,12 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
               Expanded(
                 child: Text(
                   l10n.subscriptionAppendRules,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.ink),
+                  // 鼠标操作的平台：和设置页的行名一样用常规字重
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: isDesktopPlatform ? FontWeight.w400 : FontWeight.w700,
+                    color: tone.ink,
+                  ),
                 ),
               ),
               Icon(CsIcons.chevronRight, size: 20, color: tone.mut),
@@ -1086,13 +1418,24 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
         ),
             ],
           ),
-        ),
+        )),
       ],
     );
   }
 
+  /// 鼠标操作的平台：展开、收起时高度慢慢变，对话框跟着长高、变矮。
+  Widget _grow(Widget child) => isDesktopPlatform
+      ? AnimatedSize(
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.select,
+          curve: Motion.slide,
+          alignment: Alignment.topCenter,
+          child: child,
+        )
+      : child;
+
   @override
   void dispose() {
+    _revealing?.cancel();
     _linkInvalid.dispose();
     _intervalInvalid.dispose();
     _controllerName.dispose();
@@ -1100,7 +1443,9 @@ class _SubscriptionPageMobileState extends State<SubscriptionPageMobile>
     _controllerInterval.dispose();
     _controllerUserAgent.dispose();
     _controllerTestUrl.dispose();
-    _invalid.dispose();
+    _testUrlInvalid.dispose();
+    _shakeLink.dispose();
+    _shakeInterval.dispose();
     super.dispose();
   }
 }

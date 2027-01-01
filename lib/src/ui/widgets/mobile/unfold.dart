@@ -7,11 +7,15 @@ import 'package:material_ui/material_ui.dart';
 /// 内容一直在，收完才撤掉。不能写成「`open` 一变就把内容换成空的、再让高度慢慢收」：
 /// 那样收起时内容先消失，露出一块空白，然后才合上。
 ///
-/// 时长和曲线跟主页的代理组展开区一样（展开 340ms，收起 280ms）。
+/// 时长和曲线跟主页的代理组展开区一样（[Motion.open]、[Motion.close]）。
 class Unfold extends StatefulWidget {
-  const Unfold({super.key, required this.open, required this.child});
+  const Unfold({super.key, required this.open, this.fade = false, required this.child});
 
   final bool open;
+
+  /// 内容在高度露出六成以后才淡入，收起时先淡掉再合上。只有一两行字时用：不淡、或者一开始就淡入，
+  /// 会看到字和按钮被横着切开。
+  final bool fade;
 
   /// 展开时显示的内容。收起着的时候不会被构建。
   final Widget child;
@@ -32,6 +36,8 @@ class _UnfoldState extends State<Unfold> with SingleTickerProviderStateMixin {
     curve: Motion.slide,
     reverseCurve: Motion.slide.flipped,
   );
+
+  late final Animation<double> _opacity = _t.drive(CurveTween(curve: const Interval(0.6, 1)));
 
   @override
   void didUpdateWidget(Unfold old) {
@@ -59,10 +65,14 @@ class _UnfoldState extends State<Unfold> with SingleTickerProviderStateMixin {
         if (_c.value == 0 && !widget.open) return const SizedBox(width: double.infinity);
         return ClipRect(
           child: Align(
-            alignment: Alignment.topCenter,
+            // 内容可能比这一栏窄（按钮折行以后）：靠左，和上下的内容对齐
+            alignment: AlignmentDirectional.topStart,
             heightFactor: _t.value,
             // 正在收起的内容不再接点击（例如收到一半的「删除」）
-            child: IgnorePointer(ignoring: !widget.open, child: widget.child),
+            child: IgnorePointer(
+              ignoring: !widget.open,
+              child: widget.fade ? FadeTransition(opacity: _opacity, child: widget.child) : widget.child,
+            ),
           ),
         );
       },

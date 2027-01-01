@@ -1,8 +1,12 @@
+import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/widgets/pixel_border.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 输入框的焦点框：里面的输入框获得焦点时，整块一圈 2 宽的深蓝框；出错时是红框
-/// （没聚焦也在）。没聚焦、没出错时没有任何线。
+/// （没聚焦也在）。没聚焦、没出错时，触控的平台没有任何线；鼠标操作的平台有一圈 1 宽的灰线：
+/// 那里输入框的底色和它所在的面只差一点。
 ///
 /// 为什么不用 `InputDecoration` 自己的边框：
 /// - 底线（`UnderlineInputBorder`）只加深下边一条，两头还会沿着圆角翘起来，不像是这一块
@@ -30,7 +34,6 @@ class _FieldFrameState extends State<FieldFrame> {
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
-    final shown = _focused || widget.error;
     return Focus(
       // 只用来知道里面有没有焦点：自己不接焦点，也不在 Tab 的顺序里
       canRequestFocus: false,
@@ -39,24 +42,50 @@ class _FieldFrameState extends State<FieldFrame> {
       child: Stack(
         children: [
           widget.child,
-          Positioned.fill(
-            child: IgnorePointer(
-              child: AnimatedOpacity(
-                opacity: shown ? 1 : 0,
-                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.press,
-                // 颜色直接取色调，不做渐变（不追着色调跑）
-                child: DecoratedBox(
-                  key: const ValueKey('field-frame'),
-                  decoration: BoxDecoration(
-                    borderRadius: widget.radius,
-                    border: Border.all(color: widget.error ? tone.bad : tone.sel, width: 2),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          // 两圈各自淡入淡出：聚焦时出错、改对，是一圈换成另一圈，不是一帧里换颜色
+          if (isDesktopPlatform)
+            _ring('field-line', DesktopLook.fieldLine(tone), width: 1, shown: !_focused && !widget.error),
+          _ring('field-frame', tone.sel, shown: _focused && !widget.error),
+          _ring('field-frame-error', tone.bad, shown: widget.error),
         ],
       ),
     );
   }
+
+  Widget _ring(String key, Color color, {double width = 2, required bool shown}) {
+    final decoration = BoxDecoration(
+      borderRadius: widget.radius,
+      border: Border.all(color: color, width: width),
+    );
+    return Positioned.fill(
+    child: IgnorePointer(
+      child: AnimatedOpacity(
+        opacity: shown ? 1 : 0,
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.press,
+        // 颜色直接取色调，不做渐变（不追着色调跑）
+        // 鼠标操作的平台屏幕的缩放低，线落在半个像素上看得出来
+        child: isDesktopPlatform
+            ? PixelBorder(key: ValueKey(key), decoration: decoration)
+            : DecoratedBox(key: ValueKey(key), decoration: decoration),
+      ),
+    ),
+    );
+  }
+}
+
+/// 鼠标操作的平台上输入框里的占位字，给 [InputDecoration.hint]。
+///
+/// 不用 hintText：它的行高跟着主题的输入字走，汉字在一行高的框里偏低一个多像素。
+class FieldHint extends StatelessWidget {
+  const FieldHint(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: DesktopLook.fieldHint(AppTone.of(context)),
+  );
 }

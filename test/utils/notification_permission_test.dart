@@ -44,14 +44,31 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 13));
   });
 
-  testWidgets('手机上：已被永久拒绝，提示去手机的设置里打开，带「确定」', (tester) async {
-    PermissionHandlerPlatform.instance = _FakePermissionHandler(status: PermissionStatus.permanentlyDenied);
+  testWidgets('手机上：已被永久拒绝，提示去手机的设置里打开，按钮写「去设置」，点了打开系统设置', (tester) async {
+    final fake = _FakePermissionHandler(status: PermissionStatus.permanentlyDenied);
+    PermissionHandlerPlatform.instance = fake;
     final context = await pumpContext(tester);
 
     expect(await requestNotificationPermission(context), isFalse);
     await tester.pumpAndSettle();
     expect(find.text(S.of(context).permanentlyDeniedNotificationPermissionTip), findsOneWidget);
-    expect(find.text(S.of(context).ok), findsOneWidget);
+    expect(find.text(S.of(context).ok), findsNothing);
+    await tester.tap(find.text(S.of(context).goToSettings));
+    expect(fake.settingsOpened, 1);
+    await tester.pumpAndSettle(const Duration(seconds: 13));
+  });
+
+  testWidgets('手机上：这一次选了不再询问，按钮同样写「去设置」', (tester) async {
+    PermissionHandlerPlatform.instance = _FakePermissionHandler(
+      status: PermissionStatus.denied,
+      requestResult: PermissionStatus.permanentlyDenied,
+    );
+    final context = await pumpContext(tester);
+
+    expect(await requestNotificationPermission(context), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.text(S.of(context).goToSettings), findsOneWidget);
+    expect(find.text(S.of(context).ok), findsNothing);
     await tester.pumpAndSettle(const Duration(seconds: 13));
   });
 
@@ -105,6 +122,11 @@ class _FakePermissionHandler extends PermissionHandlerPlatform {
     for (final permission in permissions) permission: requestResult ?? status,
   };
 
+  int settingsOpened = 0;
+
   @override
-  Future<bool> openAppSettings() async => true;
+  Future<bool> openAppSettings() async {
+    settingsOpened++;
+    return true;
+  }
 }

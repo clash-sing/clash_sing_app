@@ -11,7 +11,8 @@ import '../widgets/responsive_layout.dart';
 class LogPage extends StatelessWidget {
   const LogPage({super.key, this.cubit});
 
-  /// 仅测试注入；生产由页面创建并在退出时 close。
+  /// 由外面拿着的那一份（平板的主框架：侧栏要知道有没有日志可看），也由外面 close。
+  /// 不给就由页面创建，退出时 close。
   final LogCubit? cubit;
 
   @override

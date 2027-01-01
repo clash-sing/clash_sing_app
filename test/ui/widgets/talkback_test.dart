@@ -107,21 +107,21 @@ void main() {
     expect(tester.getSemantics(find.byType(ProxyTile)).label, '自动选择，香港，当前使用 🇭🇰 香港 01，延迟 92 毫秒');
   });
 
-  testWidgets('主页展开的代理组：每一项读出这个组当前用的节点', (tester) async {
+  testWidgets('主页展开的代理组：每一项读出这个组当前用的节点和延迟', (tester) async {
     await pump(
       tester,
       HomeGroupPicker(
         open: true,
         options: const [
           GroupOption(tag: 'a', label: '节点选择 (3)', current: '🇭🇰 香港 01'),
-          GroupOption(tag: 'b', label: 'DIRECT'),
+          GroupOption(tag: 'b', label: 'DIRECT', delay: 92, tested: true),
         ],
         selected: 0,
         onSelect: (_) {},
       ),
     );
-    expect(find.bySemanticsLabel('节点选择 (3)，当前使用 🇭🇰 香港 01'), findsOneWidget);
-    expect(find.bySemanticsLabel('DIRECT'), findsOneWidget);
+    expect(find.bySemanticsLabel('节点选择 (3)，当前使用 🇭🇰 香港 01，未测速'), findsOneWidget);
+    expect(find.bySemanticsLabel('DIRECT，延迟 92 毫秒'), findsOneWidget);
   });
 
   testWidgets('自己加的规则展开后，三块去向带「去向」两个字', (tester) async {
@@ -177,6 +177,19 @@ void main() {
     await pump(tester, at(ConnectionPhase.idle));
     await pump(tester, at(ConnectionPhase.failed));
     expect(said, ['连接中', '已连接', '正在断开', '未连接', '连接失败']);
+  });
+
+  testWidgets('连着时换成直连、再换回来：各播报一次', (tester) async {
+    final said = captureAnnouncements(tester);
+    Widget at(ConnectionPhase p, {required bool direct}) =>
+        PhaseAnnouncer(phase: p, direct: direct, child: const SizedBox());
+    await pump(tester, at(ConnectionPhase.connecting, direct: true));
+    await pump(tester, at(ConnectionPhase.connected, direct: true));
+    await pump(tester, at(ConnectionPhase.connected, direct: false));
+    // 没连着时模式变了不播报
+    await pump(tester, at(ConnectionPhase.idle, direct: false));
+    await pump(tester, at(ConnectionPhase.idle, direct: true));
+    expect(said, ['直连中', '已连接', '未连接']);
   });
 
   testWidgets('更新中的转圈读「正在更新订阅」，不是动作名「更新订阅」', (tester) async {

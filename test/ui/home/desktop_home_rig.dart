@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc_provider.dart';
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/data/models/ip_model.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
@@ -20,7 +21,13 @@ import '../../helpers/recording_vpn_bloc.dart';
 class _FixedSubscriptionItemCubit extends SubscriptionItemCubit {
   _FixedSubscriptionItemCubit(this._state);
 
-  final SubscriptionItemsState _state;
+  SubscriptionItemsState _state;
+
+  /// 每次更新的订阅 id，按先后。
+  final List<int> syncCalls = [];
+
+  /// 更新的结果；不给就是成功。
+  Future<bool> Function()? onSync;
 
   @override
   SubscriptionItemsState get state => _state;
@@ -29,7 +36,21 @@ class _FixedSubscriptionItemCubit extends SubscriptionItemCubit {
   Future<void> ensureLoaded(int profileId) async {}
 
   @override
-  Future<bool> sync(int profileId, {bool silent = false, bool rerunIfInFlight = false, bool toast = true}) async => true;
+  Future<bool> sync(int profileId, {bool silent = false, bool rerunIfInFlight = false, bool toast = true}) async {
+    syncCalls.add(profileId);
+    // 更新期间这一条的状态是 loading（条目原来有没有 profile 都照旧），和真的一样；
+    // 更新完放回原来的条目，这一点和真的不同（真的成功时换成新条目，失败时记下原因）
+    final before = _state.items[profileId];
+    if (before != null) _put(profileId, before.copyWith(syncStatus: SyncStatus.loading));
+    final ok = onSync == null ? true : await onSync!();
+    if (before != null && !isClosed) _put(profileId, before);
+    return ok;
+  }
+
+  void _put(int profileId, SubscriptionItemEntry entry) {
+    _state = SubscriptionItemsState(items: {..._state.items, profileId: entry});
+    emit(_state);
+  }
 }
 
 class _FixedGroupCubit extends GroupCubit {
@@ -147,6 +168,10 @@ class DesktopHomeRig {
   final vpn = RecordingVpnBloc();
   late final ProfileCubit profile;
   late final SubscriptionItemCubit subscription;
+
+  /// 订阅更新被调用的次数和结果（见 [_FixedSubscriptionItemCubit]）。
+  List<int> get syncCalls => (subscription as _FixedSubscriptionItemCubit).syncCalls;
+  set onSync(Future<bool> Function()? value) => (subscription as _FixedSubscriptionItemCubit).onSync = value;
   late final GroupCubit group;
   late final HomeProxiesCubit proxies;
   late final HomeConnectCubit connect;
@@ -163,9 +188,16 @@ class DesktopHomeRig {
   }
 
   /// [stubNodes] 为假时节点列表用真的那一份（外面要给 ProxiesCubit）。
-  Widget page({bool stubNodes = true}) => MultiBlocProvider(
+  /// [locale]、[textScale]：看字多的语言、系统字号调大时的排法。[phone]：放在手机的主框架里。
+  Widget page({
+    bool stubNodes = true,
+    bool phone = false,
+    VoidCallback? openLogs,
+    Locale locale = const Locale('zh'),
+    double textScale = 1,
+  }) => MultiBlocProvider(
     providers: [
-      BlocProvider<VpnBloc>.value(value: vpn),
+      VpnBlocProvider.value(value: vpn),
       BlocProvider<ProfileCubit>.value(value: profile),
       BlocProvider<SubscriptionItemCubit>.value(value: subscription),
       BlocProvider<GroupCubit>.value(value: group),
@@ -175,10 +207,17 @@ class DesktopHomeRig {
     ],
     child: MaterialApp(
       theme: lightTheme,
-      locale: const Locale('zh'),
+      locale: locale,
       localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
       supportedLocales: S.supportedLocales,
-      home: DesktopShellScope(
+      builder: textScale == 1
+          ? null
+          : (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+              child: child!,
+            ),
+      home: phone ? const MobileShellScope(child: HomePageMobile()) : DesktopShellScope(
+        openLogs: openLogs,
         child: HomePageMobile(nodesPane: stubNodes ? const SizedBox.expand(key: ValueKey('nodes-stub')) : null),
       ),
     ),

@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:clash_sing_app/src/theme/app_theme.dart';
+import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection_slide.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
@@ -191,5 +194,61 @@ void main() {
     expect(left(), closeTo(before, 2));
     await tester.pumpAndSettle();
     expect(left(), closeTo(tester.getRect(find.text('1')).center.dx - 50, 60));
+  });
+
+  testWidgets('半透明的选中块换成着色来画（连上、断开的途中），和直接用这个颜色画一样浓', (tester) async {
+    const color = Color(0xB8FFFFFF), line = Color(0x80051A48);
+    ui.Shader flat(Color c) => LinearGradient(colors: [c, c]).createShader(const Rect.fromLTWH(0, 0, 20, 20));
+    Future<List<int>> draw(ui.Shader? Function({required bool line})? shader) async {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder)..drawColor(const Color(0xFF808080), BlendMode.src);
+      SlideSlabPainter(
+        const AlwaysStoppedAnimation(1),
+        () => RRect.fromLTRBR(0, 0, 20, 20, Radius.zero),
+        color,
+        line: line,
+        shader: shader,
+      ).paint(canvas, const Size(20, 20));
+      final image = await recorder.endRecording().toImage(20, 20);
+      final data = (await image.toByteData())!;
+      int at(int x, int y) => data.getUint8((y * 20 + x) * 4);
+      return [at(10, 10), at(0, 10)];
+    }
+
+    await tester.runAsync(() async {
+      final plain = await draw(null);
+      final shaded = await draw(({required bool line}) => flat(line ? const Color(0x80051A48) : color));
+      for (var i = 0; i < 2; i++) {
+        expect(shaded[i], closeTo(plain[i], 2), reason: i == 0 ? '填充' : '细边');
+      }
+    });
+  });
+
+  testWidgets('标签条打开的第一帧：选中的那一项已经有深蓝底，不会浅字压在浅底上', (tester) async {
+    Widget strip() => MaterialApp(
+      theme: lightTheme,
+      home: Scaffold(
+        body: SlideStrip(
+          count: 2,
+          selected: 0,
+          onSelect: (_) {},
+          itemBuilder: (_, i, _) => Padding(padding: const EdgeInsets.all(10), child: Text('t$i')),
+        ),
+      ),
+    );
+    final blue = AppTone.resolve(Brightness.light, connected: false).sel;
+    Finder under(String text) => find.ancestor(
+      of: find.text(text),
+      matching: find.byWidgetPredicate(
+        (w) => w is DecoratedBox && w.decoration is ShapeDecoration && (w.decoration as ShapeDecoration).color == blue,
+      ),
+    );
+    await tester.pumpWidget(strip());
+    expect(under('t0'), findsOneWidget);
+    expect(under('t1'), findsNothing);
+    await tester.pump();
+    // 量到位置以后换成会滑动的那一块，不叠两层
+    expect(under('t0'), findsNothing);
+    expect(find.byKey(const ValueKey('slide-capsule')), findsOneWidget);
   });
 }

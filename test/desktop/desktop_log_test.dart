@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/log/log_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/constants/log_level.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
+import 'package:clash_sing_app/src/ui/main/destop/desktop_status.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -16,9 +18,13 @@ import '../helpers/noop_flutter_sing_box.dart';
 
 class _FakeSingBox extends NoopFlutterSingBox {
   final logController = StreamController<List<ClientLog>>.broadcast();
+  final proxyStateController = StreamController<ProxyState>.broadcast();
 
   @override
   Stream<List<ClientLog>> get logStream => logController.stream;
+
+  @override
+  Stream<ProxyState> get proxyStateStream => proxyStateController.stream;
 }
 
 class _FakeVpnBloc extends VpnBloc {
@@ -49,6 +55,7 @@ void main() {
     await vpn.close();
     await cubit.close();
     await singBox.logController.close();
+    await singBox.proxyStateController.close();
     DesktopLog.cubit = null;
     DesktopLog.failureReason.value = null;
   });
@@ -89,6 +96,47 @@ void main() {
     expect(DesktopLog.failureReason.value, contains('address already in use'));
     expect(cubit.state.logs.map((l) => l.log).join('\n'), contains('starting inbound'));
     expect(cubit.state.logs.last.log, contains('address already in use'));
+    expect(cubit.state.logs.last.level, LogLevel.error);
+  });
+
+  testWidgets('Windows 上内核起不来、透出的错误很长：端口被占用的那一句提示照样认得出', (tester) async {
+    const raw =
+        'start failed: sing-box exited: exit status 1; recent output: FATAL[0000] start service: start inbound: '
+        'start inbound/mixed[mixed]: listen tcp 127.0.0.1:7890: bind: Only one usage of each socket address '
+        '(protocol/network address/port) is normally permitted.';
+    await pump(tester);
+    await push(tester, const VpnState(proxyState: ProxyStarting()));
+    await push(tester, VpnState(error: Exception(raw), errorIsFailure: true, failure: VpnErrorKind.other));
+    final zh = lookupS(const Locale('zh'));
+    final text = DesktopStatus.reasonText(zh, VpnErrorKind.other, DesktopLog.failureReason.value)!;
+    expect(text.split('\n').first, zh.connectFailPortInUseAt('7890'));
+    expect(cubit.state.logs.last.log, contains('normally permitted'), reason: '日志里那一行是完整的');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('macOS 启动失败经过 ProxyStopping：DesktopLog 保留 failureReason 并写入日志', (tester) async {
+    final realVpn = VpnBloc(singBox: singBox);
+    addTearDown(realVpn.close);
+    realVpn.add(const VpnInitRequested());
+    await tester.pump();
+    await tester.pumpWidget(
+      BlocProvider<VpnBloc>.value(
+        value: realVpn,
+        child: const DesktopLogBinding(enabled: true, child: SizedBox()),
+      ),
+    );
+    await tester.pump();
+
+    const err = 'listen tcp 127.0.0.1:8890: bind: address already in use';
+    singBox.proxyStateController
+      ..add(const ProxyStarting())
+      ..add(const ProxyStopping())
+      ..add(const ProxyStopped(errMessage: err));
+    await tester.pump();
+    await tester.pump();
+
+    expect(realVpn.state.failure, VpnErrorKind.other);
+    expect(DesktopLog.failureReason.value, err);
+    expect(cubit.state.logs.last.log, err);
     expect(cubit.state.logs.last.level, LogLevel.error);
   });
 

@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io' show Directory, File;
+import 'dart:io' show Directory, File, Platform;
 import 'dart:typed_data' show ByteData;
 
 import 'package:clash_sing_app/src/injection.dart';
@@ -28,7 +28,7 @@ List<Inbound> _sampleInbounds() => [
 
 /// merge 全链路 fixture：必填四段齐备 + 一条既有 route 规则 +
 /// selector/urltest 分组（match 规则兜底与测速 URL 覆盖均依赖它们）。
-const kMergeConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
+const kMergeConfigJson = '{"dns":{},"inbounds":[{"type":"tun","tag":"tun"}],"outbounds":'
     '[{"type":"selector","tag":"proxy","outbounds":["direct","reject"]},'
     '{"type":"urltest","tag":"auto","outbounds":["direct"]},'
     '{"type":"direct","tag":"direct"},'
@@ -37,7 +37,7 @@ const kMergeConfigJson = '{"dns":{},"inbounds":[],"outbounds":'
 
 /// 带 sniff 动作的配置：自定义域名规则必须插在嗅探之后才能匹配到域名
 /// （TUN 流量在 sniff 前只有目标 IP）。
-const kMergeConfigWithSniffJson = '{"dns":{},"inbounds":[],"outbounds":'
+const kMergeConfigWithSniffJson = '{"dns":{},"inbounds":[{"type":"tun","tag":"tun"}],"outbounds":'
     '[{"type":"selector","tag":"proxy","outbounds":["direct","reject"]},'
     '{"type":"direct","tag":"direct"},'
     '{"type":"block","tag":"reject"}],'
@@ -45,7 +45,7 @@ const kMergeConfigWithSniffJson = '{"dns":{},"inbounds":[],"outbounds":'
     '{"domain":["preexisting.example"],"outbound":"direct"}]}}';
 
 /// 带两个 remote 规则集的配置：验证 merge 时给官方规则集注入本地兜底路径。
-const kMergeConfigWithRuleSetsJson = '{"dns":{},"inbounds":[],"outbounds":'
+const kMergeConfigWithRuleSetsJson = '{"dns":{},"inbounds":[{"type":"tun","tag":"tun"}],"outbounds":'
     '[{"type":"selector","tag":"proxy","outbounds":["direct","reject"]},'
     '{"type":"direct","tag":"direct"},'
     '{"type":"block","tag":"reject"}],'
@@ -85,7 +85,9 @@ const kMergeConfigWithExtraFieldsJson = '{'
 
 /// 组装一份原生 sing-box JSON 订阅；只给出测试关心的段。
 String _subscription({
-  List<Map<String, dynamic>> inbounds = const [],
+  List<Map<String, dynamic>> inbounds = const [
+    {'type': 'tun', 'tag': 'tun'},
+  ],
   required List<Map<String, dynamic>> outbounds,
   List<Object?>? endpoints,
   Map<String, dynamic>? route,
@@ -147,6 +149,13 @@ String? _urltestUrl(Map<String, dynamic> merged) {
   return null;
 }
 
+/// 合并结果里的路由规则，不含最前面补上的那条识别域名的。
+List<Map<String, dynamic>> _afterSniff(Map<String, dynamic> merged) {
+  final rules = ((merged['route'] as Map<String, dynamic>)['rules'] as List).cast<Map<String, dynamic>>();
+  expect(rules.first, {'action': 'sniff'});
+  return rules.sublist(1);
+}
+
 void main() {
   group('applyModeToInbounds', () {
     test('systemProxy 模式移除 tun,端口注入', () {
@@ -163,6 +172,43 @@ void main() {
       );
       expect(result.whereType<TunInbound>().single.interfaceName, 'Clash-Sing-Tun');
       expect(result.whereType<MixedInbound>().single.listenPort, 8890);
+    });
+
+    test('订阅只写了 tun：systemProxy 模式补一个只监听本机的入口，系统代理指向的端口上有人在听', () {
+      final result = MergeSingboxConfig.applyModeToInbounds(
+        [TunInbound(tag: 'tun-in')], ProxyMode.systemProxy, 7890, isDesktop: true,
+      );
+      expect(result.single.toJson(), {
+        'type': 'mixed', 'tag': 'tun-in', 'listen': '127.0.0.1', 'listen_port': 7890, //
+      }, reason: '订阅的规则按 tun 的 tag 匹配入站，换了 tag 就都不命中');
+    });
+
+    test('订阅没有写入站：systemProxy 模式补的入口 tag 是 mixed-in', () {
+      final result = MergeSingboxConfig.applyModeToInbounds(
+        [], ProxyMode.systemProxy, 7890, isDesktop: true,
+      );
+      expect(result.single.toJson(), {
+        'type': 'mixed', 'tag': 'mixed-in', 'listen': '127.0.0.1', 'listen_port': 7890, //
+      });
+    });
+
+    test('订阅自己写了 mixed：systemProxy 模式不补入口，tag 不变，有没有 tun 都一样', () {
+      for (final hasTun in [true, false]) {
+        final result = MergeSingboxConfig.applyModeToInbounds(
+          [if (hasTun) TunInbound(tag: 'tun-in'), MixedInbound(tag: 'local')],
+          ProxyMode.systemProxy, 7890, isDesktop: true,
+        );
+        expect(result.single.toJson(), {'type': 'mixed', 'tag': 'local', 'listen_port': 7890});
+      }
+    });
+
+    test('订阅只写了 tun：tun 模式不多开端口', () {
+      for (final isDesktop in [true, false]) {
+        final result = MergeSingboxConfig.applyModeToInbounds(
+          [TunInbound(tag: 'tun')], ProxyMode.tun, 7890, isDesktop: isDesktop,
+        );
+        expect(result.map((e) => e.type), ['tun']);
+      }
     });
 
     test('移动端(isDesktop=false)tun 模式不设 interfaceName', () {
@@ -204,6 +250,7 @@ void main() {
 
     tearDown(() async {
       MergeSingboxConfig.debugKernelRunsAsService = null;
+      MergeSingboxConfig.debugSupportsProcessRules = null;
       sl.reset();
       await db.close();
       try {
@@ -218,10 +265,26 @@ void main() {
       return jsonDecode(await file.readAsString()) as Map<String, dynamic>;
     }
 
+    test('重写生效配置时，新的写完之前旧的一直完整：中途进程被结束也不会留下半截文件', () async {
+      await profileRepo.addProfile(entry: _entryOf('示例订阅'), configJson: kMergeConfigJson);
+      await MergeSingboxConfig.merge();
+      final file = await CoreStorage().getUsingConfig();
+      final before = await file.readAsString();
+      // 一直开着旧文件：直接在原文件上清空再写的话，从这里读到的就不是原来的内容了
+      final old = await file.open();
+      addTearDown(old.close);
+
+      SettingsStorage().testUrl = 'https://example.com/changed';
+      await MergeSingboxConfig.merge();
+
+      expect(utf8.decode(await old.read(before.length * 4)), before);
+      expect(await file.readAsString(), contains('https://example.com/changed'));
+    }, skip: Platform.isWindows ? 'Windows 上直接写原文件（内核可能正在读，换不了）' : false);
+
     test('指定了代理组的规则:走那个组;组不在了、没有成员、同名的不是组时走默认代理', () async {
       final id = await profileRepo.addProfile(
         entry: _entryOf('示例订阅'),
-        configJson: '{"dns":{},"inbounds":[],"outbounds":['
+        configJson: '{"dns":{},"inbounds":[{"type":"tun","tag":"tun"}],"outbounds":['
             '{"type":"selector","tag":"proxy","outbounds":["direct"]},'
             '{"type":"urltest","tag":"auto","outbounds":["direct"]},'
             '{"type":"selector","tag":"empty","outbounds":[]},'
@@ -233,7 +296,7 @@ void main() {
       }
 
       final merged = await mergeAndRead();
-      final rules = (merged['route'] as Map<String, dynamic>)['rules'] as List<dynamic>;
+      final rules = _afterSniff(merged);
 
       expect({for (final r in rules.cast<Map<String, dynamic>>()) (r['domain'] as List).single: r['outbound']}, {
         'auto.example': 'auto',
@@ -244,10 +307,67 @@ void main() {
       expect(rules.cast<Map<String, dynamic>>().map((r) => r['action']), everyElement(RuleAction.route));
     });
 
+    test('进程名、进程路径规则:写成不分大小写的路径正则;走代理的不含局域网地址和 DNS 查询', () async {
+      final id = await profileRepo.addProfile(
+        entry: _entryOf('示例订阅'),
+        configJson: '{"dns":{},"inbounds":[{"type":"tun","tag":"tun"}],"outbounds":['
+            '{"type":"selector","tag":"proxy","outbounds":["direct"]},'
+            '{"type":"urltest","tag":"auto","outbounds":["direct"]},'
+            '{"type":"direct","tag":"direct"}],'
+            '"route":{"final":"proxy","rules":[]}}',
+      );
+      for (final target in ['direct', 'reject', 'match', 'match:auto']) {
+        await ruleRepo.add(profileId: id, target: target, ruleType: 'process_name', value: 'Example.exe');
+      }
+      await ruleRepo.add(profileId: id, target: 'direct', ruleType: 'process_path', value: r'C:\Tools (x86)\a.exe');
+
+      final merged = await mergeAndRead();
+      final rules = _afterSniff(merged);
+      const name = r'(?i)(^|[\\/])Example\.exe$';
+      expect(rules, [
+        {'process_path_regex': [name], 'outbound': 'direct'},
+        {'process_path_regex': [name], 'action': 'reject'},
+        for (final group in ['proxy', 'auto'])
+          {
+            'type': 'logical',
+            'mode': 'and',
+            'rules': [
+              {'process_path_regex': [name]},
+              {'ip_is_private': true, 'invert': true},
+              {'protocol': 'dns', 'invert': true},
+            ],
+            'action': 'route',
+            'outbound': group,
+          },
+        {'process_path_regex': [r'(?i)^C:[\\/]Tools \(x86\)[\\/]a\.exe$'], 'outbound': 'direct'},
+      ]);
+      // 库里留着用户写的原文
+      expect(ruleRepo.effectiveRules(id).first.value, 'Example.exe');
+    });
+
+    test('不支持进程规则的平台（如 macOS 沙盒）：合并时跳过 process_name / process_path，其余规则照常保留', () async {
+      MergeSingboxConfig.debugSupportsProcessRules = false;
+      final id = await profileRepo.addProfile(
+        entry: _entryOf('macOS 订阅'),
+        configJson: kMergeConfigJson,
+      );
+      await ruleRepo.add(profileId: id, target: 'reject', ruleType: 'process_name', value: 'clash_sing_app');
+      await ruleRepo.add(profileId: id, target: 'direct', ruleType: 'process_path', value: '/usr/bin/curl');
+      await ruleRepo.add(profileId: id, target: 'direct', ruleType: 'domain', value: 'keep.example.com');
+
+      final merged = await mergeAndRead();
+      final rules = _afterSniff(merged);
+
+      expect(rules.any((r) => r.containsKey('process_path_regex') || r.containsKey('process_name') || r.containsKey('process_path')), isFalse);
+      expect(rules.first['domain'], ['keep.example.com']);
+      // 数据库中存量规则不被静默删除
+      expect(ruleRepo.effectiveRules(id), hasLength(3));
+    });
+
     test('订阅的 route.final 是直连:「代理」规则走第一个代理组,不跟着直连', () async {
       final id = await profileRepo.addProfile(
         entry: _entryOf('示例订阅'),
-        configJson: '{"dns":{},"inbounds":[],"outbounds":['
+        configJson: '{"dns":{},"inbounds":[{"type":"tun","tag":"tun"}],"outbounds":['
             '{"type":"direct","tag":"direct"},'
             '{"type":"selector","tag":"proxy","outbounds":["direct"]}],'
             '"route":{"final":"direct","rules":[]}}',
@@ -258,7 +378,7 @@ void main() {
 
       final merged = await mergeAndRead();
       final route = merged['route'] as Map<String, dynamic>;
-      expect((route['rules'] as List).map((r) => (r as Map)['outbound']), ['proxy', 'proxy']);
+      expect(_afterSniff(merged).map((r) => r['outbound']), ['proxy', 'proxy']);
       expect(route['final'], 'direct');
     });
 
@@ -289,27 +409,27 @@ void main() {
 
       final merged = await mergeAndRead();
       final rules =
-          (merged['route'] as Map<String, dynamic>)['rules'] as List<dynamic>;
+          _afterSniff(merged);
 
       // 顺序:订阅 p0 → 订阅 p1 → 全局 p0 → 原有规则
       expect(rules.length, 4);
-      final subP0 = rules[0] as Map<String, dynamic>;
+      final subP0 = rules[0];
       expect(subP0['domain'], ['sub-direct.example']);
       expect(subP0['outbound'], OutboundType.direct);
       expect(subP0.containsKey('action'), isFalse);
 
-      final subP1 = rules[1] as Map<String, dynamic>;
+      final subP1 = rules[1];
       expect(subP1['ip_cidr'], ['10.0.0.0/8']);
       expect(subP1['action'], RuleAction.reject);
       expect(subP1.containsKey('outbound'), isFalse);
 
-      final globalP0 = rules[2] as Map<String, dynamic>;
+      final globalP0 = rules[2];
       expect(globalP0['domain_keyword'], ['global-match']);
       expect(globalP0['action'], RuleAction.route);
       // route.final 缺省 → 兜底首个带成员的分组 tag(selector "proxy")
       expect(globalP0['outbound'], 'proxy');
 
-      final original = rules[3] as Map<String, dynamic>;
+      final original = rules[3];
       expect(original['domain'], ['preexisting.example']);
     });
 
@@ -339,13 +459,13 @@ void main() {
 
       final merged = await mergeAndRead();
       final rules =
-          (merged['route'] as Map<String, dynamic>)['rules'] as List<dynamic>;
+          _afterSniff(merged);
 
-      final portRule = rules[0] as Map<String, dynamic>;
+      final portRule = rules[0];
       expect(portRule['port'], [8080]);
       expect((portRule['port'] as List<dynamic>).single, isA<int>());
 
-      final sourcePortRule = rules[1] as Map<String, dynamic>;
+      final sourcePortRule = rules[1];
       expect(sourcePortRule['source_port'], [12345]);
       expect(
         (sourcePortRule['source_port'] as List<dynamic>).single,
@@ -413,7 +533,9 @@ void main() {
               'servers': [{'type': 'local', 'tag': 'dns-a'}],
               'rules': [for (final (from, _) in dnsRules) from],
             },
-            'inbounds': <Object>[],
+            'inbounds': [
+              {'type': 'tun', 'tag': 'tun'},
+            ],
             'outbounds': [{'type': 'direct', 'tag': 'direct'}],
             'route': {
               'rules': [for (final (from, _) in routeRules) from],
@@ -422,7 +544,7 @@ void main() {
         );
 
         final merged = await mergeAndRead();
-        expect((merged['route'] as Map)['rules'], [for (final (_, to) in routeRules) to]);
+        expect(_afterSniff(merged), [for (final (_, to) in routeRules) to]);
         expect((merged['dns'] as Map)['rules'], [for (final (_, to) in dnsRules) to]);
       });
     }
@@ -487,6 +609,8 @@ void main() {
       await MergeSingboxConfig.merge();
 
       expect(CoreStorage.storage.getString('selected_profile_name'), '选中订阅');
+      // 通知栏「下一个节点」在哪个组里换
+      expect(CoreStorage.storage.getString('default_group'), 'proxy');
       // using_config 目录键同点写入,产物文件确实落盘
       final file = await CoreStorage().getUsingConfig();
       expect(await file.exists(), isTrue);
@@ -662,6 +786,243 @@ void main() {
       expect(_outboundOf(merged, 'auto')?['outbounds'], ['node-a', 'node-b']);
     });
 
+    // 内核只在开着缓存时存下各分组选着的节点；不存的话，断开再连、更新订阅后都回到分组的默认成员
+    // （没写时是第一个），它是直连时流量就不再走代理。安卓的内核总是开着缓存
+    for (final (name, experimental) in <(String, Map<String, dynamic>?)>[
+      ('没有 experimental', null),
+      ('没写缓存设置', {}),
+      ('写了关闭', {
+        'cache_file': {'enabled': false, 'store_fakeip': true, 'store_dns': true},
+      }),
+    ]) {
+      test('订阅$name：缓存照样打开，只用来记选着的节点，不存访问过的域名', () async {
+        final config = jsonDecode(kMergeConfigWithExtraFieldsJson) as Map<String, dynamic>..remove('experimental');
+        if (experimental != null) config['experimental'] = experimental;
+        await profileRepo.addProfile(entry: _entryOf('示例订阅'), configJson: jsonEncode(config));
+        final written = (await mergeAndRead())['experimental'] as Map<String, dynamic>;
+        expect(written['cache_file'], {'enabled': true, 'cache_id': startsWith('profile-')});
+        expect(written['clash_api'], isNotNull);
+      });
+    }
+
+    test('订阅自己写了控制接口的设置：不用它的，只允许本机来源', () async {
+      final config = jsonDecode(kMergeConfigWithExtraFieldsJson) as Map<String, dynamic>;
+      config['experimental'] = {
+        'clash_api': {'external_controller': '0.0.0.0:9999', 'access_control_allow_origin': ['*']},
+      };
+      await profileRepo.addProfile(entry: _entryOf('示例订阅'), configJson: jsonEncode(config));
+      final written = (await mergeAndRead())['experimental'] as Map<String, dynamic>;
+      expect(written['clash_api'], {
+        'external_controller': startsWith('127.0.0.1:'),
+        'access_control_allow_origin': ['http://127.0.0.1'],
+      });
+    });
+
+    test('订阅没开缓存：选着的节点按订阅分开记，不拿别的订阅在同名分组里选的；自己开了的不动', () async {
+      final config = jsonDecode(kMergeConfigWithExtraFieldsJson) as Map<String, dynamic>;
+      final id = await profileRepo.addProfile(entry: _entryOf('自己开了'), configJson: jsonEncode(config));
+      Map<String, dynamic> cacheOf(Map<String, dynamic> merged) =>
+          (merged['experimental'] as Map<String, dynamic>)['cache_file'] as Map<String, dynamic>;
+      expect(cacheOf(await mergeAndRead()).containsKey('cache_id'), isFalse);
+
+      final off = await profileRepo.addProfile(
+        entry: _entryOf('没开'),
+        configJson: jsonEncode(config..remove('experimental')),
+      );
+      await profileRepo.selectProfile(off);
+      expect(off, isNot(id));
+      expect(cacheOf(await mergeAndRead())['cache_id'], 'profile-$off');
+    });
+
+    // 内核自己记着时用它记的；没有记（升级前的内核没开缓存、缓存文件没了）时用配置里的默认成员
+    group('主页写着「连接后使用」的节点，写成分组的默认成员', () {
+      const nodes = [
+        {'type': 'socks', 'tag': 'node-a', 'server': 'example.com', 'server_port': 1080},
+        {'type': 'socks', 'tag': 'node-b', 'server': 'example.com', 'server_port': 1081},
+        {'type': 'direct', 'tag': 'direct'},
+      ];
+      const proxy = {'type': 'selector', 'tag': 'proxy', 'outbounds': ['direct', 'auto', 'node-a', 'node-b']};
+      const auto = {'type': 'urltest', 'tag': 'auto', 'outbounds': ['node-a', 'node-b']};
+
+      Future<int> add(List<Map<String, dynamic>> groups) => profileRepo.addProfile(
+        entry: _entryOf('示例订阅'),
+        configJson: _subscription(
+          outbounds: [...groups, ...nodes],
+          route: {'rules': <Object>[], 'final': groups.first['tag']},
+        ),
+      );
+
+      Object? defaultOf(Map<String, dynamic> merged, String tag) => _outboundOf(merged, tag)!['default'];
+
+      test('选着的节点还在：连上就是它；没有记着的分组不动', () async {
+        final id = await add([
+          proxy,
+          {...proxy, 'tag': 'video', 'default': 'node-a'},
+          auto,
+        ]);
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'node-b'});
+        final merged = await mergeAndRead();
+        expect(defaultOf(merged, 'proxy'), 'node-b');
+        expect(defaultOf(merged, 'video'), 'node-a');
+      });
+
+      test('不是主页显示的分组，选着直连的还是直连', () async {
+        final id = await add([proxy, {...proxy, 'tag': 'video', 'outbounds': ['node-a', 'direct']}, auto]);
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'node-b', 'video': 'direct'});
+        expect(defaultOf(await mergeAndRead(), 'video'), 'direct');
+      });
+
+      test('别的订阅记着的不用', () async {
+        final id = await add([proxy, auto]);
+        SettingsStorage().rememberSelectedOutbounds(id + 1, {'proxy': 'node-b'});
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'auto', reason: '自己的没有选过，直连排第一位的换成第一个走代理的');
+      });
+
+      test('选着的节点不在订阅里了，默认成员是直连：换成组里第一个走代理的，不落到直连', () async {
+        final id = await add([
+          {'type': 'selector', 'tag': 'proxy', 'outbounds': ['direct', 'cn', 'missing-is-fine', 'auto', 'node-a']},
+          // 这一组自己也落到直连，不算走代理
+          {'type': 'selector', 'tag': 'cn', 'outbounds': ['direct', 'node-a']},
+          {'type': 'socks', 'tag': 'missing-is-fine', 'server': 'example.com', 'server_port': 1082},
+          auto,
+        ]);
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'gone'});
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'missing-is-fine');
+      });
+
+      test('几层分组里选着的都不在了：上面一层也不落到直连', () async {
+        final id = await add([
+          {'type': 'selector', 'tag': 'proxy', 'outbounds': ['direct', 'japan']},
+          {'type': 'selector', 'tag': 'japan', 'outbounds': ['direct', 'node-a']},
+        ]);
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'gone', 'japan': 'gone'});
+        final merged = await mergeAndRead();
+        expect([defaultOf(merged, 'proxy'), defaultOf(merged, 'japan')], ['japan', 'node-a']);
+      });
+
+      test('分组后面有同名的直连出站，选着的节点不在了：合并照样结束，默认成员换成走代理的', () async {
+        final id = await add([
+          {'type': 'selector', 'tag': 'proxy', 'outbounds': ['direct', 'node-a']},
+          {'type': 'direct', 'tag': 'proxy'},
+        ]);
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'gone'});
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'node-a');
+      });
+
+      test('安卓上 endpoint 也算走代理', () async {
+        MergeSingboxConfig.debugKernelRunsAsService = false;
+        final id = await profileRepo.addProfile(
+          entry: _entryOf('示例订阅'),
+          configJson: _subscription(
+            outbounds: [
+              {'type': 'selector', 'tag': 'proxy', 'outbounds': ['direct', 'wg', 'node-a']},
+              ...nodes,
+            ],
+            route: {'rules': <Object>[], 'final': 'proxy'},
+            endpoints: [
+              {'type': 'wireguard', 'tag': 'wg'},
+            ],
+          ),
+        );
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'gone'});
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'wg');
+      });
+
+      test('选着的节点不在订阅里了，默认成员走代理，或整组只有直连：照订阅写的', () async {
+        final id = await add([
+          {'type': 'selector', 'tag': 'proxy', 'outbounds': ['auto', 'node-a', 'direct']},
+          {'type': 'selector', 'tag': 'cn', 'outbounds': ['direct']},
+          auto,
+        ]);
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'gone', 'cn': 'gone'});
+        final merged = await mergeAndRead();
+        expect(defaultOf(merged, 'proxy'), isNull);
+        expect(defaultOf(merged, 'cn'), isNull);
+      });
+
+      test('旧版本没有记各组选着的节点，只记了主页写的那一个：从默认分组一路选到它', () async {
+        final id = await add([
+          proxy,
+          {'type': 'selector', 'tag': 'video', 'outbounds': ['direct', 'auto', 'proxy']},
+          auto,
+        ]);
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'auto');
+        SettingsStorage().rememberLast(profileId: id, node: 'node-b', group: 'proxy', mode: 'Rule');
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'node-b');
+
+        // 用的是自动选择组：节点由它自己挑，只把上面那一层选到它
+        SettingsStorage().forgetSelectedOutbounds(id);
+        SettingsStorage().rememberLast(profileId: id, node: 'node-b', group: 'auto', mode: 'Rule');
+        final merged = await mergeAndRead();
+        expect(defaultOf(merged, 'proxy'), 'auto');
+        expect(defaultOf(merged, 'video'), isNull, reason: '不在这条路上的分组不动');
+      });
+
+      test('只记了主页写的那一个，隔着几层分组：选最短的一条路，别的分组不动', () async {
+        final id = await add([
+          {'type': 'selector', 'tag': 'proxy', 'outbounds': ['direct', 'video', 'asia']},
+          {'type': 'selector', 'tag': 'video', 'outbounds': ['direct', 'asia']},
+          {'type': 'selector', 'tag': 'asia', 'outbounds': ['direct', 'japan']},
+          {'type': 'selector', 'tag': 'japan', 'outbounds': ['direct', 'node-a', 'node-b']},
+        ]);
+        SettingsStorage().rememberLast(profileId: id, node: 'node-b', group: 'japan', mode: 'Rule');
+        final merged = await mergeAndRead();
+        expect(
+          [for (final tag in ['proxy', 'video', 'asia', 'japan']) defaultOf(merged, tag)],
+          ['asia', null, 'japan', 'node-b'], //
+        );
+      });
+
+      test('只记了主页写的那一个，订阅更新后一个组都没有：配置照常写出来', () async {
+        final id = await profileRepo.addProfile(
+          entry: _entryOf('示例订阅'),
+          configJson: _subscription(
+            outbounds: [
+              {'type': 'socks', 'tag': 'only-node', 'server': 'example.com', 'server_port': 1083},
+            ],
+          ),
+        );
+        SettingsStorage().rememberLast(profileId: id, node: 'node-b', group: 'proxy', mode: 'Rule');
+        expect(_outboundOf(await mergeAndRead(), 'only-node'), isNotNull);
+      });
+
+      test('换到别的订阅再换回来：还是这个订阅原来选着的', () async {
+        final first = await add([proxy, auto]);
+        final second = await add([proxy, auto]);
+        SettingsStorage().rememberSelectedOutbounds(first, {'proxy': 'node-b'});
+        await profileRepo.selectProfile(second);
+        SettingsStorage().rememberSelectedOutbounds(second, {'proxy': 'node-a'});
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'node-a');
+        await profileRepo.selectProfile(first);
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'node-b');
+      });
+
+      test('旧版本只记了主页写的那一个：打开过新版本以后换到别的订阅，再换回来还是它', () async {
+        final first = await add([proxy, auto]);
+        final second = await add([proxy, auto]);
+        SettingsStorage().rememberLast(profileId: first, node: 'node-b', group: 'proxy', mode: 'Rule');
+        await MergeSingboxConfig.merge();
+        SettingsStorage().rememberLast(profileId: second, node: 'node-a', group: 'proxy', mode: 'Rule');
+        SettingsStorage().rememberSelectedOutbounds(second, {'proxy': 'node-a'});
+        expect(defaultOf(await mergeAndRead(), 'proxy'), 'node-b');
+      });
+
+      test('合并以后又换了节点：连接前补写；没有换就不重写', () async {
+        final id = await add([proxy, auto]);
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'node-a'});
+        await MergeSingboxConfig.merge();
+        final file = await CoreStorage().getUsingConfig();
+
+        SettingsStorage().rememberSelectedOutbounds(id, {'proxy': 'node-b'});
+        await MergeSingboxConfig.refreshSelected();
+        expect(defaultOf(jsonDecode(await file.readAsString()) as Map<String, dynamic>, 'proxy'), 'node-b');
+
+        await file.delete();
+        await MergeSingboxConfig.refreshSelected();
+        expect(await file.exists(), isFalse);
+      });
+    });
+
     group('订阅只决定节点、DNS 和路由', () {
       late Map<String, dynamic> merged;
 
@@ -701,7 +1062,7 @@ void main() {
         expect(inbounds.last['listen'], '127.0.0.1');
       });
 
-      test('未建模类型的出站与 endpoint 换成同 tag 的 block 出站，分组引用保留', () {
+      test('未建模类型的出站与 endpoint 换成同 tag 的 block 出站，分组里改用别的节点', () {
         final outbounds =
             (merged['outbounds'] as List<dynamic>).cast<Map<String, dynamic>>();
         expect(
@@ -711,9 +1072,9 @@ void main() {
         expect(_outboundOf(merged, 'node-x'), {'type': 'block', 'tag': 'node-x'});
         expect(_outboundOf(merged, 'ep-a'), {'type': 'block', 'tag': 'ep-a'});
         final selector = outbounds.first;
-        expect(selector['outbounds'], ['node-a', 'node-x', 'direct']);
-        expect(selector['default'], 'node-x');
-        expect(outbounds[1]['outbounds'], ['node-a', 'node-x']);
+        expect(selector['outbounds'], ['node-a', 'direct']);
+        expect(selector['default'], 'node-a');
+        expect(outbounds[1]['outbounds'], ['node-a']);
       });
     });
 
@@ -911,7 +1272,7 @@ void main() {
     });
 
     group('被删出站与 endpoint 的引用', () {
-      test('失效引用改为 block 占位：只有 endpoint 被删时分组与 route.final 仍能解析', () async {
+      test('失效引用改为 block 占位：只有 endpoint 被删时 route.final 仍能解析，分组里改用别的节点', () async {
         await profileRepo.addProfile(
           entry: _entryOf('只有 endpoint 的订阅'),
           configJson: _subscription(
@@ -939,7 +1300,7 @@ void main() {
           {'type': 'block', 'tag': 'ep-a'},
           reason: '被删的 endpoint 应保留为同 tag 的 block 占位（不带原字段）',
         );
-        expect(_outboundOf(merged, 'proxy')?['outbounds'], ['ep-a', 'node-a']);
+        expect(_outboundOf(merged, 'proxy')?['outbounds'], ['node-a']);
         expect((merged['route'] as Map<String, dynamic>)['final'], 'ep-a');
       });
 
@@ -1004,7 +1365,7 @@ void main() {
         expect(_outboundOf(merged, 'ep-a'), {'type': 'block', 'tag': 'ep-a'});
       });
 
-      test('按下标起 tag 的 endpoint：无 tag 时用下标作 block 占位，route.final 与分组成员仍能解析', () async {
+      test('按下标起 tag 的 endpoint：无 tag 时用下标作 block 占位，route.final 仍能解析，分组里改用别的节点', () async {
         await profileRepo.addProfile(
           entry: _entryOf('endpoint 无 tag 的订阅'),
           configJson: _subscription(
@@ -1031,7 +1392,7 @@ void main() {
           {'type': 'block', 'tag': '0'},
           reason: '没有 tag 的 endpoint 应保留为以下标为 tag 的 block 占位',
         );
-        expect(_outboundOf(merged, 'proxy')?['outbounds'], ['0', 'node-a']);
+        expect(_outboundOf(merged, 'proxy')?['outbounds'], ['node-a']);
         expect((merged['route'] as Map<String, dynamic>)['final'], '0');
       });
 
@@ -1194,8 +1555,8 @@ void main() {
         }
         expect(tun, expected, reason: 'tun 入站的取值应与插件模板相同');
         final rules =
-            (merged['route'] as Map<String, dynamic>)['rules'] as List<dynamic>;
-        expect((rules.single as Map<String, dynamic>)['inbound'], ['tun-a']);
+            _afterSniff(merged);
+        expect(rules.single['inbound'], ['tun-a']);
       });
 
       test('tun 入站由 App 决定：内核不由系统服务启动的平台原样保留订阅的 tun', () async {
@@ -1214,23 +1575,165 @@ void main() {
         expect(tun['mtu'], 9000);
       });
 
-      test('tun 入站由 App 决定：没有 tun 的订阅不新增 tun', () async {
+      test('订阅自己写了 tun：不加入站，路由只补上识别域名和按网卡出去', () async {
         await profileRepo.addProfile(
-          entry: _entryOf('没有 tun 的订阅'),
+          entry: _entryOf('带 tun 的订阅'),
           configJson: _subscription(
-            inbounds: [
-              {'type': 'mixed', 'tag': 'mixed'},
-            ],
             outbounds: [
               {'type': 'direct', 'tag': 'direct'},
             ],
           ),
         );
-        final merged = await mergeAndRead();
-        expect(
-          (merged['inbounds'] as List<dynamic>).map((e) => (e as Map)['type']),
-          ['mixed'],
-        );
+        for (final service in [true, false]) {
+          MergeSingboxConfig.debugKernelRunsAsService = service;
+          final merged = await mergeAndRead();
+          expect((merged['inbounds'] as List).map((e) => (e as Map)['tag']), ['tun']);
+          final route = merged['route'] as Map<String, dynamic>;
+          expect(route['rules'], [{'action': 'sniff'}]);
+          expect(route['auto_detect_interface'], isTrue);
+        }
+      });
+
+      // 订阅是给 mixed 入站写的：进来的连接带着域名，规则可能按它的 tag 匹配，DNS 段可能是空的
+      group('订阅没有写 tun，用 Tun 模式：补上插件模板的 tun，流量不会不出声地直连', () {
+        Future<Map<String, dynamic>> mergeWith({
+          List<Map<String, dynamic>> inbounds = const [
+            {'type': 'mixed', 'tag': 'mixed-in'},
+          ],
+          Map<String, dynamic> dns = const {},
+          List<Map<String, dynamic>> rules = const [],
+          bool service = true,
+        }) async {
+          MergeSingboxConfig.debugKernelRunsAsService = service;
+          final id = await profileRepo.addProfile(
+            entry: _entryOf('没有 tun 的订阅'),
+            configJson: jsonEncode({
+              'dns': dns,
+              'inbounds': inbounds,
+              'outbounds': [
+                {'type': 'selector', 'tag': 'proxy', 'outbounds': ['node-a']},
+                {'type': 'socks', 'tag': 'node-a', 'server': 'example.com', 'server_port': 1080},
+                {'type': 'direct', 'tag': 'lan'},
+              ],
+              'route': {'rules': rules, 'final': 'proxy'},
+            }),
+          );
+          await profileRepo.selectProfile(id);
+          return mergeAndRead();
+        }
+
+        List<Map<String, dynamic>> rulesOf(Map<String, dynamic> merged) =>
+            ((merged['route'] as Map)['rules'] as List).cast<Map<String, dynamic>>();
+
+        for (final service in [true, false]) {
+          test('只认 mixed 入站的规则，对 tun 也生效；从本地端口进来的照旧（系统服务启动内核：$service）', () async {
+            final merged = await mergeWith(
+              service: service,
+              rules: [
+                {'inbound': 'mixed-in', 'action': 'route', 'outbound': 'proxy'},
+                {
+                  'type': 'logical',
+                  'mode': 'and',
+                  'rules': [
+                    {'inbound': ['mixed-in']},
+                    {'port': [443]},
+                  ],
+                  'action': 'route',
+                  'outbound': 'proxy',
+                },
+                {'inbound': 'dns-in', 'action': 'hijack-dns'},
+              ],
+            );
+            final String tag = tunOf(merged)['tag'];
+            expect(tunOf(merged)['auto_route'], isTrue);
+            final tags = [for (final inbound in merged['inbounds'] as List) (inbound as Map)['tag']];
+            expect(tags, [tag, 'mixed-in']);
+            final [single, nested, dnsIn] = rulesOf(merged).sublist(rulesOf(merged).length - 3);
+            expect(single['inbound'], ['mixed-in', tag]);
+            expect((nested['rules'] as List).first, {'inbound': ['mixed-in', tag]});
+            expect(dnsIn['inbound'], 'dns-in', reason: '别的入站不是代理的入口，流量不能都当成 DNS 查询');
+            expect((merged['route'] as Map)['auto_detect_interface'], isTrue, reason: '不设的话连节点的流量会绕回 tun');
+          });
+        }
+
+        test('系统代理模式：不补 tun，路由和 DNS 也不动', () async {
+          CsSettingsStorage().proxyMode = ProxyMode.systemProxy;
+          final merged = await mergeWith();
+          expect((merged['inbounds'] as List).map((e) => (e as Map)['type']), ['mixed']);
+          expect((merged['route'] as Map)['rules'], isEmpty);
+          expect(merged['dns'], isEmpty);
+        });
+
+        test('一个入站都没有：也补上', () async {
+          final merged = await mergeWith(inbounds: const []);
+          expect((merged['inbounds'] as List).map((e) => (e as Map)['type']), ['tun']);
+        });
+
+        test('先识别域名，再看用户加的规则，DNS 查询由内核回答，局域网直连，然后才是订阅的规则', () async {
+          final own = {'domain_suffix': ['example.net'], 'action': 'route', 'outbound': 'proxy'};
+          await ruleRepo.add(profileId: null, target: 'match', ruleType: 'domain', value: 'user.example.com');
+          final rules = rulesOf(await mergeWith(rules: [own]));
+          expect(rules, hasLength(5));
+          // 对全部连接都识别：订阅自己写的可能只对某个入站，或者排在按域名的规则后面
+          expect(rules[0], {'action': 'sniff'});
+          expect(rules[1]['domain'], ['user.example.com']);
+          expect(rules[2], {'protocol': ['dns'], 'action': 'hijack-dns'});
+          expect(rules[3], {'ip_is_private': true, 'action': 'route', 'outbound': 'lan'});
+          expect(rules[4], own);
+        });
+
+        test('域名交给节点解析：App 查到的是 fakeip，不是本地 DNS 给的地址', () async {
+          final merged = await mergeWith();
+          expect(merged['dns'], {
+            // 默认的 DNS 服务器不能是 fakeip
+            'servers': [
+              {'type': 'local', 'tag': 'app-local'},
+              {'type': 'fakeip', 'tag': 'app-fakeip', 'inet4_range': '198.18.0.0/15', 'inet6_range': 'fc00::/18'},
+            ],
+            'rules': [
+              {'query_type': ['HTTPS', 'SVCB'], 'action': 'predefined', 'rcode': 'NOERROR'},
+              {'domain_suffix': ['lan', 'local'], 'action': 'route', 'server': 'app-local'},
+              {'query_type': ['A', 'AAAA'], 'action': 'route', 'server': 'app-fakeip'},
+            ],
+          });
+          final cache = (merged['experimental'] as Map)['cache_file'] as Map;
+          expect(cache['enabled'], isTrue);
+          expect(cache['store_fakeip'], isTrue, reason: '重连以后系统还缓存着上一次的 fakeip');
+        });
+
+        test('订阅写了 DNS：服务器都留着，节点的地址用系统的 DNS 查，不经过节点；规则不留，内核会拒收', () async {
+          final merged = await mergeWith(
+            dns: {
+              'servers': [
+                {'type': 'https', 'tag': 'far', 'server': '192.0.2.1', 'detour': 'proxy'},
+                {'type': 'hosts', 'tag': 'near'},
+              ],
+              'rules': [
+                {'ip_is_private': true, 'action': 'route', 'server': 'near'},
+                {'domain': ['example.com'], 'action': 'route', 'server': 'near', 'strategy': 'ipv4_only'},
+              ],
+              'final': 'far',
+            },
+          );
+          final dns = merged['dns'] as Map;
+          expect((dns['servers'] as List).map((e) => (e as Map)['tag']), ['far', 'near', 'app-local', 'app-fakeip']);
+          expect(dns['final'], 'far');
+          expect((merged['route'] as Map)['default_domain_resolver'], 'app-local');
+          expect(jsonEncode(dns['rules']), isNot(anyOf(contains('ip_is_private'), contains('strategy'))));
+        });
+
+        test('订阅自己写了 fakeip：不再加一个，只补上查节点地址用的', () async {
+          final dns = {
+            'servers': [
+              {'type': 'local', 'tag': 'own'},
+              {'type': 'fakeip', 'tag': 'fake', 'inet4_range': '198.18.0.0/15'},
+            ],
+          };
+          final merged = await mergeWith(dns: dns);
+          expect((merged['dns'] as Map)['servers'], [...dns['servers']!, {'type': 'local', 'tag': 'app-local'}]);
+          expect((merged['route'] as Map)['default_domain_resolver'], 'app-local');
+          expect(((merged['experimental'] as Map)['cache_file'] as Map)['store_fakeip'], isTrue);
+        });
       });
     });
 
@@ -1252,31 +1755,6 @@ void main() {
             .setMockMessageHandler('flutter/assets', null);
         rootBundle.evict(FlutterSingBoxConstants.templateConfig);
       });
-
-      final mixedOnly = _subscription(
-        inbounds: [
-          {'type': 'mixed', 'tag': 'mixed'},
-        ],
-        outbounds: [
-          {'type': 'direct', 'tag': 'direct'},
-        ],
-      );
-
-      for (final (label, content) in [('读取失败', null), ('不是合法 JSON', '{')]) {
-        test('读取插件模板的 tun：模板$label时，没有 tun 的订阅照常合并', () async {
-          replaceTemplate(content);
-          await profileRepo.addProfile(
-            entry: _entryOf('没有 tun 的订阅'),
-            configJson: mixedOnly,
-          );
-          final merged = await mergeAndRead();
-          expect(
-            (merged['inbounds'] as List<dynamic>).map((e) => (e as Map)['type']),
-            ['mixed'],
-          );
-          expect(_outboundOf(merged, 'direct')?['type'], 'direct');
-        });
-      }
 
       test('读取插件模板的 tun：模板里没有 tun 入站时，带 tun 的订阅合并失败、不写生效配置', () async {
         final template = jsonDecode(

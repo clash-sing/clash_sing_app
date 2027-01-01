@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
+import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -34,6 +36,7 @@ void main() {
   });
 
   tearDown(() async {
+    writeSelected = MergeSingboxConfig.refreshSelected;
     connectClock = DateTime.now;
     freshGate = ensureSubscriptionFresh;
     await vpn.close();
@@ -69,11 +72,35 @@ void main() {
     gate.complete();
     await tester.pump();
     await tester.pump();
-    // 发出请求后最多等三秒看内核有没有反应
-    await tester.pump(const Duration(seconds: 4));
+    // 发出请求后等一会儿看内核有没有反应（鼠标操作的平台三秒，触控的十五秒）
+    await tester.pump(const Duration(seconds: 16));
   }
 
   Iterable<VpnStartRequested> starts() => vpn.events.whereType<VpnStartRequested>();
+
+  testWidgets('先写好选着的节点，再发启动请求；写不成也照样连接', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      for (final fails in [false, true]) {
+        vpn.events.clear();
+        final written = Completer<void>();
+        writeSelected = () => written.future;
+        await tester.pumpWidget(host(['a'], first: true));
+        unawaited(requestConnect(contexts['a']!));
+        await tester.pump();
+        gate.complete();
+        await tester.pump();
+        await tester.pump();
+        expect(starts(), isEmpty);
+        fails ? written.completeError('写不成') : written.complete();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 16));
+        expect(starts(), hasLength(1));
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 
   testWidgets('入口 A 发起、取消，A 卸载以后入口 B 再连：检查走完发出一次启动请求', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -161,17 +188,76 @@ void main() {
     }
   });
 
-  testWidgets('触控的平台：用的是调用方自己的 context，它卸载了就不发', (tester) async {
+  testWidgets('触控的平台：发起的入口卸载了、没有人接手，检查走完不发启动请求', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     try {
       await tester.pumpWidget(host(['a', 'b'], first: true));
       unawaited(requestConnect(contexts['a']!));
       await tester.pump();
-      expect(connectPreparing.value, isFalse);
+      expect(connectPreparing.value, isTrue);
       await tester.pumpWidget(host(['b']));
-      gate.complete();
+      await release(tester);
+      expect(starts(), isEmpty);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('检查途中转了屏幕，发起的那一套界面换掉了、App 还在：检查走完照常连接', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    gate = Completer<void>();
+    late BuildContext context;
+    Widget app(Widget home) => BlocProvider<VpnBloc>.value(
+      value: vpn,
+      child: MaterialApp(navigatorKey: navigatorKey, home: home),
+    );
+    Widget entry(String name) => Builder(
+      key: ValueKey(name),
+      builder: (c) {
+        context = c;
+        return Text(name);
+      },
+    );
+    try {
+      await tester.pumpWidget(app(entry('portrait')));
+      final asked = context;
+      unawaited(requestConnect(asked));
       await tester.pump();
+      await tester.pumpWidget(app(entry('landscape')));
+      expect(asked.mounted, isFalse);
+      await release(tester);
+      expect(starts(), hasLength(1));
+      expect(connectPreparing.value, isFalse);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('检查途中转了屏幕，又点了取消：不连接', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    gate = Completer<void>();
+    late BuildContext context;
+    Widget app(String name) => BlocProvider<VpnBloc>.value(
+      value: vpn,
+      child: MaterialApp(
+        navigatorKey: navigatorKey,
+        home: Builder(
+          key: ValueKey(name),
+          builder: (c) {
+            context = c;
+            return Text(name);
+          },
+        ),
+      ),
+    );
+    try {
+      await tester.pumpWidget(app('portrait'));
+      unawaited(requestConnect(context));
       await tester.pump();
+      await tester.pumpWidget(app('landscape'));
+      now = now.add(const Duration(seconds: 1));
+      requestCancelConnect(context);
+      await release(tester);
       expect(starts(), isEmpty);
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -184,9 +270,7 @@ void main() {
       await tester.pumpWidget(host(['a'], first: true));
       unawaited(requestConnect(contexts['a']!));
       await tester.pump();
-      gate.complete();
-      await tester.pump();
-      await tester.pump();
+      await release(tester);
       expect(starts(), hasLength(1));
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -214,9 +298,7 @@ void main() {
       await tester.pumpWidget(host(['a'], first: true));
       unawaited(requestConnect(contexts['a']!));
       await tester.pump();
-      gate.complete();
-      await tester.pump();
-      await tester.pump();
+      await release(tester);
       expect(calls, ['notification', 'localNetwork'], reason: '两个权限都申请完才发启动请求');
       expect(starts(), hasLength(1), reason: '权限被拒是 best-effort，不阻断启动');
     } finally {

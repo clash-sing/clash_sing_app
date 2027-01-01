@@ -43,16 +43,35 @@ class SEn extends S {
   String get pleaseEnterSubscriptionLink => 'Please enter subscription link';
 
   @override
-  String get subscriptionLinkError => 'Invalid subscription link';
+  String get minutes => 'minutes';
 
   @override
-  String get minutes => 'minutes';
+  String intervalInDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '= $days days',
+      one: '= 1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String intervalInHours(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: '= $hours hours',
+      one: '= 1 hour',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get updateIntervalError => 'At least 15 minutes';
 
   @override
-  String get disabled => 'Disabled';
+  String get disabled => 'Never';
 
   @override
   String get subscriptionUpdating => 'Updating subscription…';
@@ -79,15 +98,15 @@ class SEn extends S {
 
   @override
   String get permanentlyDeniedNotificationPermissionTip =>
-      'Notification permission has been permanently denied. You need to go to your phone\'s:\n\'Settings\' > \'Apps\' > \'ClashSing\' > \'Permissions\' to manually enable notifications for the proxy service to run correctly.';
+      'Notification permission has been permanently denied. You need to go to your phone’s:\n\'Settings\' > \'Apps\' > \'ClashSing\' > \'Permissions\' to manually enable notifications for the proxy service to run correctly.';
 
   @override
   String get deniedLocalNetworkPermissionTip =>
-      'No local network permission: while the VPN is on, devices on your local network (router, NAS) can\'t be reached.';
+      'No local network permission: while the VPN is on, devices on your local network (router, NAS) can’t be reached.';
 
   @override
   String get permanentlyDeniedLocalNetworkPermissionTip =>
-      'Local network permission is off: while the VPN is on, devices on your local network (router, NAS) can\'t be reached. Allow it under Permissions > Nearby devices.';
+      'Local network permission is off: while the VPN is on, devices on your local network (router, NAS) can’t be reached. Allow it under Permissions > Nearby devices.';
 
   @override
   String get goToSettings => 'Open settings';
@@ -168,9 +187,12 @@ class SEn extends S {
   String get confirmDelete => 'Confirm delete';
 
   @override
-  String confirmDeleteMsg(String profileName) {
-    return 'Are you sure you want to delete \"$profileName\"? This action cannot be undone.';
+  String deleteNamedTitle(String name) {
+    return 'Delete “$name”?';
   }
+
+  @override
+  String get cannotUndo => 'This action cannot be undone.';
 
   @override
   String get cancel => 'Cancel';
@@ -206,10 +228,83 @@ class SEn extends S {
   String get addRule => 'Add rule';
 
   @override
+  String ruleInputHint(String app) {
+    return 'Domain, IP, port or $app';
+  }
+
+  @override
+  String get ruleInputHintNoApp => 'Domain, IP or port';
+
+  @override
+  String get ruleMatchBy => 'Match by';
+
+  @override
+  String get ruleMatchAuto => 'Auto-detect';
+
+  @override
+  String get ruleMatchPick => 'Choose';
+
+  @override
+  String get ruleMatchUnknown => 'Choose how to match';
+
+  @override
+  String get ruleTypeNeeded =>
+      'Can’t tell what this is. Choose how to match it.';
+
+  @override
+  String get ruleGroupSites => 'Websites';
+
+  @override
+  String get ruleGroupApps => 'Apps';
+
+  @override
+  String get ruleGroupAddresses => 'Addresses';
+
+  @override
+  String get ruleGroupSources => 'Source';
+
+  @override
   String get pleaseInputRule => 'Please input rule';
 
   @override
   String get ruleFormatError => 'Rule format error';
+
+  @override
+  String get ruleToolHint => 'Press Enter to add. You can paste a web address.';
+
+  @override
+  String get ruleToolHintMac =>
+      'Press Return to add. You can paste a web address.';
+
+  @override
+  String ruleMatchAs(String value) {
+    return 'Matches $value';
+  }
+
+  @override
+  String get ruleContent => 'Value';
+
+  @override
+  String get ruleTarget => 'Target';
+
+  @override
+  String get rulesEmpty =>
+      'No rules yet. A rule can send a website or app direct, through the proxy, or block it.';
+
+  @override
+  String get rulesEmptyNoApps =>
+      'No rules yet. A rule can send a website direct, through the proxy, or block it.';
+
+  @override
+  String a11yRuleAdded(String value) {
+    return 'Added $value';
+  }
+
+  @override
+  String get copyRuleValue => 'Copy value';
+
+  @override
+  String get rulesClearSelection => 'Clear selection';
 
   @override
   String get applyAppendRulesToast => 'Append rules applied.';
@@ -218,70 +313,86 @@ class SEn extends S {
   String get confirmDeleteRule => 'Delete this rule?';
 
   @override
-  String get ruleLabelDomain => 'Domain';
+  String get ruleLabelDomain => 'Full domain';
 
   @override
-  String get ruleDescDomain => 'Match full domain.';
+  String get ruleDescDomain => 'Only this domain';
 
   @override
   String get ruleLabelDomainSuffix => 'Domain suffix';
 
   @override
-  String get ruleDescDomainSuffix => 'Match domain suffix.';
+  String get ruleDescDomainSuffix => 'Includes all subdomains';
 
   @override
   String get ruleLabelDomainKeyword => 'Domain keyword';
 
   @override
-  String get ruleDescDomainKeyword => 'Match domain using keyword.';
+  String get ruleDescDomainKeyword => 'Domain contains this text';
 
   @override
   String get ruleLabelDomainRegex => 'Domain regular expression';
 
   @override
-  String get ruleDescDomainRegex => 'Match domain using regular expression.';
+  String get ruleDescDomainRegex => 'Domain matches the pattern';
 
   @override
   String get ruleLabelPackageName => 'Package name';
 
   @override
-  String get ruleDescPackageName => 'Match Android app package name.';
+  String get ruleDescPackageName => 'One Android app';
 
   @override
-  String get ruleLabelIpCidr => 'IP Address / CIDR';
+  String get ruleDescProcessName => 'File name, case-insensitive';
 
   @override
-  String get ruleDescIpCidr => 'Match target IP address or CIDR.';
+  String get ruleLabelProcessPath => 'Process path';
 
   @override
-  String get ruleLabelSourceIpCidr => 'Source IP Address / CIDR';
+  String get ruleDescProcessPath => 'Full path, case-insensitive';
 
   @override
-  String get ruleDescSourceIpCidr => 'Match source IP address or CIDR.';
+  String get chooseProgram => 'Choose program';
+
+  @override
+  String get processRuleProxyNote =>
+      'Only affects programs that use the system proxy.';
+
+  @override
+  String get ruleLabelIpCidr => 'IP address / CIDR';
+
+  @override
+  String get ruleDescIpCidr => 'Destination address';
+
+  @override
+  String get ruleLabelSourceIpCidr => 'Source IP address / CIDR';
+
+  @override
+  String get ruleDescSourceIpCidr => 'The device that connects';
 
   @override
   String get ruleLabelPort => 'Port';
 
   @override
-  String get ruleDescPort => 'Match port.';
+  String get ruleDescPort => 'Destination port';
 
   @override
   String get ruleLabelPortRange => 'Port range';
 
   @override
-  String get ruleDescPortRange => 'Match port range.';
+  String get ruleDescPortRange => 'e.g. 1000:2000';
 
   @override
   String get ruleLabelSourcePort => 'Source port';
 
   @override
-  String get ruleDescSourcePort => 'Match source port.';
+  String get ruleDescSourcePort => 'The port that connects';
 
   @override
   String get ruleLabelSourcePortRange => 'Source port range';
 
   @override
-  String get ruleDescSourcePortRange => 'Match source port range.';
+  String get ruleDescSourcePortRange => 'e.g. 1000:2000';
 
   @override
   String get splitTunneling => 'Split tunneling';
@@ -305,10 +416,10 @@ class SEn extends S {
   String get selected => 'Selected';
 
   @override
-  String get activeSubscription => 'Active Subscription';
+  String get activeSubscription => 'Active subscription';
 
   @override
-  String get proxyCount => 'Proxy Count';
+  String get proxyCount => 'Proxy count';
 
   @override
   String get used => 'Used';
@@ -317,13 +428,13 @@ class SEn extends S {
   String get total => 'Total';
 
   @override
-  String get expiryTime => 'Expiry Time';
+  String get expiryTime => 'Expiry time';
 
   @override
-  String get lastUpdated => 'Last Updated';
+  String get lastUpdated => 'Last updated';
 
   @override
-  String get tapToConnect => 'Tap to Connect';
+  String get tapToConnect => 'Tap to connect';
 
   @override
   String get connecting => 'Connecting';
@@ -332,40 +443,37 @@ class SEn extends S {
   String get connected => 'Connected';
 
   @override
+  String get connectedDirect => 'Direct';
+
+  @override
   String get disconnecting => 'Disconnecting';
 
   @override
   String get pleaseWait => 'Please wait...';
 
   @override
-  String get selectedProxy => 'Selected Proxy';
+  String get selectedProxy => 'Selected proxy';
 
   @override
-  String get allProxies => 'All Proxies';
+  String get allProxies => 'All proxies';
 
   @override
-  String get proxyGroup => 'Proxy Group';
+  String get proxyGroup => 'Proxy group';
 
   @override
-  String get proxyManagement => 'Proxy Management';
+  String get expandAll => 'Expand all';
 
   @override
-  String get expandAll => 'Expand All';
+  String get collapseAll => 'Collapse all';
 
   @override
-  String get collapseAll => 'Collapse All';
-
-  @override
-  String get subscriptionManagement => 'Subscription Management';
-
-  @override
-  String get proxyLogs => 'Proxy Logs';
+  String get proxyLogs => 'Proxy logs';
 
   @override
   String get defaultValue => 'Default';
 
   @override
-  String get noSubscriptions => 'No Subscriptions';
+  String get noSubscriptions => 'No subscriptions';
 
   @override
   String get importSubscriptionTip =>
@@ -376,7 +484,7 @@ class SEn extends S {
 
   @override
   String get serviceNotInstalledMessage =>
-      'The clash_sing_service that the proxy feature depends on is not installed.';
+      'Clash Sing needs it to connect. Installing it asks for administrator permission.';
 
   @override
   String get desktopSection => 'Desktop';
@@ -385,8 +493,7 @@ class SEn extends S {
   String get minimizeToTrayTitle => 'Minimize to tray on close';
 
   @override
-  String get minimizeToTraySubtitle =>
-      'Hide to system tray on close; keep running in background';
+  String get minimizeToMenuBarTitle => 'Minimize to menu bar on close';
 
   @override
   String get allowInsecureTitle =>
@@ -398,22 +505,56 @@ class SEn extends S {
 
   @override
   String errCertVerifyFailed(String host) {
-    return 'Certificate verification failed for $host: the site\'s certificate chain may be incomplete or untrusted. If you trust it, enable \"Allow insecure connections\" in Settings → Advanced.';
+    return 'Certificate verification failed for $host: the site’s certificate chain may be incomplete or untrusted. If you trust it, enable \"Allow insecure connections\" in Settings.';
   }
 
   @override
-  String get launchAtLoginTitle => 'Launch at Startup';
+  String get launchAtLoginTitle => 'Launch at startup';
 
   @override
-  String get launchAtLoginSubtitle =>
-      'Launch this app automatically when you sign in to Windows';
+  String get launchAtLoginSubtitle => 'Start when you sign in to your computer';
 
   @override
-  String get keepProxyOnExitTitle => 'Keep Proxy On When Exiting';
+  String get launchAtLoginNotAllowed =>
+      'Couldn’t turn on Launch at startup. Allow Clash Sing in System Settings › General › Login Items';
+
+  @override
+  String get keepProxyOnExitTitle => 'Keep proxy on when exiting';
 
   @override
   String get keepProxyOnExitSubtitle =>
-      'When on, the proxy keeps running in the background after you exit; off by default, exiting also stops the proxy';
+      'The proxy keeps running in the background after you exit';
+
+  @override
+  String get trayNextNode => 'Next proxy';
+
+  @override
+  String get trayChooseNode => 'Choose a proxy';
+
+  @override
+  String switchedToNode(String name) {
+    return 'Switched to $name';
+  }
+
+  @override
+  String get notificationChannelName => 'Connection status';
+
+  @override
+  String get lostNoticeTitle => 'VPN disconnected';
+
+  @override
+  String get lostNoticeText =>
+      'Couldn’t reconnect. Your traffic isn’t going through the proxy now. Tap to open the app.';
+
+  @override
+  String get stoppedNoticeTitle => 'Proxy disconnected';
+
+  @override
+  String get stoppedNoticeText =>
+      'The connection stopped unexpectedly. Your traffic isn’t going through the proxy now. Click to open the app.';
+
+  @override
+  String get lostNoticeChannel => 'Unexpected disconnects';
 
   @override
   String get trayShowWindow => 'Show main window';
@@ -422,28 +563,111 @@ class SEn extends S {
   String get trayExit => 'Exit';
 
   @override
-  String get optionalInput => '(Optional)';
+  String get menuAbout => 'About Clash Sing';
 
   @override
-  String get proxyMode => 'Proxy Mode';
+  String get menuSettings => 'Settings…';
 
   @override
-  String get proxyModeTun => 'Tun Mode';
+  String get menuServices => 'Services';
 
   @override
-  String get proxyModeSystemProxy => 'System Proxy';
+  String get menuHide => 'Hide Clash Sing';
 
   @override
-  String get systemProxyPort => 'System Proxy Port';
+  String get menuHideOthers => 'Hide Others';
 
   @override
-  String systemProxyPortActual(String preferred, String actual) {
-    return '$preferred (actual $actual)';
+  String get menuShowAll => 'Show All';
+
+  @override
+  String get menuQuit => 'Quit Clash Sing';
+
+  @override
+  String get menuFile => 'File';
+
+  @override
+  String get menuAddSubscription => 'Add Subscription…';
+
+  @override
+  String get menuClose => 'Close';
+
+  @override
+  String get menuEdit => 'Edit';
+
+  @override
+  String get menuUndo => 'Undo';
+
+  @override
+  String get menuRedo => 'Redo';
+
+  @override
+  String get menuCut => 'Cut';
+
+  @override
+  String get menuCopy => 'Copy';
+
+  @override
+  String get menuPaste => 'Paste';
+
+  @override
+  String get menuPasteAndMatchStyle => 'Paste and Match Style';
+
+  @override
+  String get menuDelete => 'Delete';
+
+  @override
+  String get menuSelectAll => 'Select All';
+
+  @override
+  String get menuSearch => 'Search Proxies or Logs';
+
+  @override
+  String get menuView => 'View';
+
+  @override
+  String get menuTestLatency => 'Test Latency';
+
+  @override
+  String get menuWindow => 'Window';
+
+  @override
+  String get menuMinimize => 'Minimize';
+
+  @override
+  String get menuZoom => 'Zoom';
+
+  @override
+  String get menuBringAllToFront => 'Bring All to Front';
+
+  @override
+  String get menuHelp => 'Help';
+
+  @override
+  String get menuHelpDocs => 'Clash Sing Help';
+
+  @override
+  String get optionalInput => 'Optional';
+
+  @override
+  String get proxyMode => 'Proxy mode';
+
+  @override
+  String get proxyModeTun => 'Tun mode';
+
+  @override
+  String get proxyModeSystemProxy => 'System proxy';
+
+  @override
+  String get systemProxyPort => 'System proxy port';
+
+  @override
+  String get localProxyPort => 'Local proxy port';
+
+  @override
+  String systemProxyPortActual(String actual) {
+    return 'Currently using $actual';
   }
-
-  @override
-  String get systemProxyModeTip =>
-      'System proxy only covers apps that respect system proxy settings (e.g. browsers). CLI tools / UWP apps may bypass it.';
 
   @override
   String get sortBy => 'Sort';
@@ -458,10 +682,10 @@ class SEn extends S {
   String get sortByDelay => 'Latency';
 
   @override
-  String get checkUpdate => 'Check for Updates';
+  String get checkUpdate => 'Check for updates';
 
   @override
-  String get autoCheckUpdateTitle => 'Auto-check for Updates';
+  String get autoCheckUpdateTitle => 'Auto-check for updates';
 
   @override
   String get autoCheckUpdateSubtitle =>
@@ -471,7 +695,7 @@ class SEn extends S {
   String get checkingUpdate => 'Checking for updates…';
 
   @override
-  String get updateAvailableTitle => 'Update Available';
+  String get updateAvailableTitle => 'Update available';
 
   @override
   String updateAvailableMessage(String latest, String current) {
@@ -479,7 +703,7 @@ class SEn extends S {
   }
 
   @override
-  String get alreadyLatest => 'You\'re on the latest version';
+  String get alreadyLatest => 'You’re on the latest version';
 
   @override
   String get checkUpdateFailed =>
@@ -487,6 +711,66 @@ class SEn extends S {
 
   @override
   String get goToDownload => 'Download';
+
+  @override
+  String get updateNow => 'Update';
+
+  @override
+  String updateDownloading(String version) {
+    return 'Downloading $version';
+  }
+
+  @override
+  String updateReady(String version) {
+    return '$version downloaded';
+  }
+
+  @override
+  String get updateInstallNote =>
+      'Installing disconnects the VPN. When it finishes, open the app and connect again.';
+
+  @override
+  String get updateInstallNoteWindows =>
+      'Installing closes the app and disconnects the VPN. The app reopens by itself when it finishes; then connect again.';
+
+  @override
+  String get updateInstallNoteKeepProxy =>
+      'Installing closes the app. It reopens by itself when the update is installed.';
+
+  @override
+  String updateInstalling(String version) {
+    return 'Installing $version';
+  }
+
+  @override
+  String get updateInstall => 'Install';
+
+  @override
+  String get updateAllowInstallTitle => 'Allow app installs';
+
+  @override
+  String get updateAllowInstallMessage =>
+      'The new version is downloaded. Before it can be installed, the system needs you to allow Clash Sing to install apps: turn on the switch on the next page, then come back here. This permission is only used to update Clash Sing.\n\nWhen you turn on the switch, some systems close the app and drop the connection: open the app again and update once more. Nothing is downloaded again.';
+
+  @override
+  String get updateFailedTitle => 'Update didn’t finish';
+
+  @override
+  String get updateFailedMessage =>
+      'You can download the installer from the download page and install it yourself.';
+
+  @override
+  String get updateFailedMessageWindows =>
+      'Try again, or download the installer from the download page and install it yourself.';
+
+  @override
+  String get updateFailedInterrupted => 'The download was interrupted.';
+
+  @override
+  String get updateFailedMismatch => 'The installer didn’t pass verification.';
+
+  @override
+  String get updateFailedNoPermission => 'No permission to open the installer.';
 
   @override
   String get webImport => 'Add from phone';
@@ -505,15 +789,15 @@ class SEn extends S {
 
   @override
   String get webImportNoLanAddress =>
-      'Couldn\'t get the TV\'s local network address. Check that the TV is connected to Wi-Fi or Ethernet.';
+      'Couldn’t get the TV’s local network address. Check that the TV is connected to Wi-Fi or Ethernet.';
 
   @override
   String get webImportDeniedLocalNetworkTip =>
-      'No local network permission: your phone may not be able to open the TV\'s import page.';
+      'No local network permission: your phone may not be able to open the TV’s import page.';
 
   @override
   String get webImportPermanentlyDeniedLocalNetworkTip =>
-      'Local network permission is off: your phone may not be able to open the TV\'s import page. Allow it under Permissions > Nearby devices.';
+      'Local network permission is off: your phone may not be able to open the TV’s import page. Allow it under Permissions > Nearby devices.';
 
   @override
   String get setAsCurrent => 'Set as current';
@@ -531,36 +815,63 @@ class SEn extends S {
   String get port => 'Port';
 
   @override
-  String get helperUpdateDialogTitle => 'Service Update Available';
+  String get helperUpdateDialogTitle => 'System service update available';
 
   @override
   String get helperUpdateDialogMessage =>
-      'The Clash Sing service needs an update and restart to apply the new version. Administrator permission will be requested briefly.';
+      'The Clash Sing system service needs to update and restart before the new version takes effect. Updating asks for administrator permission.';
 
   @override
-  String get helperUpdateRestartNow => 'Update Now';
+  String get helperUpdateRestartNow => 'Update now';
 
   @override
-  String get helperUpdateSkip => 'Skip for Now';
+  String get helperUpdateSkip => 'Skip for now';
 
   @override
-  String get helperUpdateRestarting => 'Updating service, please wait…';
+  String get helperUpdateNotDone =>
+      'The system service wasn’t updated. Using the previous version this time';
 
   @override
-  String get serviceRestoreDialogTitle => 'Service Not Running';
+  String get helperUpdateRestarting => 'Updating system service';
+
+  @override
+  String get serviceRestoreDialogTitle => 'System service not running';
 
   @override
   String get serviceRestoreDialogMessage =>
-      'The Clash Sing service has been stopped and must be started before connecting. Administrator permission will be requested briefly.';
+      'The Clash Sing system service has stopped and must be started before connecting. Starting it asks for administrator permission.';
 
   @override
-  String get serviceRestoreStartNow => 'Start Service';
+  String get serviceRestoreStartNow => 'Start service';
 
   @override
   String get serviceRestoreCancel => 'Cancel';
 
   @override
-  String get serviceRestoreStarting => 'Starting service, please wait…';
+  String get serviceRestoreStarting => 'Starting system service';
+
+  @override
+  String get serviceInstallNow => 'Install service';
+
+  @override
+  String get serviceInstallLater => 'Not now';
+
+  @override
+  String get adminPromptWaiting =>
+      'Choose Yes in the Windows prompt, then wait.';
+
+  @override
+  String get serviceInstallingTitle => 'Installing system service';
+
+  @override
+  String get serviceInstallFailedTitle => 'System service not installed';
+
+  @override
+  String get serviceInstallFailed =>
+      'Clash Sing cannot connect without the system service. You may have chosen No when asked for administrator permission.';
+
+  @override
+  String get close => 'Close';
 
   @override
   String get on => 'On';
@@ -569,25 +880,31 @@ class SEn extends S {
   String get followGlobalDefault => 'Follow global';
 
   @override
-  String get skipCertificateCheck => 'Skip certificate verification';
+  String followGlobalWith(String value) {
+    return 'Follow global ($value)';
+  }
 
   @override
-  String get subscriptionPersonalizationTitle => 'Personalization';
+  String get skipCertificateCheck => 'Allow insecure connections';
+
+  @override
+  String get subscriptionPersonalizationTitle =>
+      'Override subscription defaults';
 
   @override
   String get subscriptionAppendRules => 'Append rules for this subscription';
 
   @override
-  String get appendRulesGlobalTitle => 'Global Rules';
+  String get appendRulesGlobalTitle => 'Global rules';
 
   @override
-  String get appendRulesProfileTitle => 'Subscription Rules';
+  String get appendRulesProfileTitle => 'Subscription rules';
 
   @override
   String get globalSettingsDefaultUserAgent => 'Default User-Agent';
 
   @override
-  String get globalSettingsDefaultTestUrl => 'Default Test URL';
+  String get globalSettingsDefaultTestUrl => 'Default test URL';
 
   @override
   String get vpnRuleSetDownloadFailed =>
@@ -630,7 +947,7 @@ class SEn extends S {
   String get navSettings => 'Settings';
 
   @override
-  String get exitShort => 'Exit';
+  String get navRules => 'Rules';
 
   @override
   String get ipUnavailable => 'Unavailable';
@@ -653,7 +970,52 @@ class SEn extends S {
   String get connectFailRuleSet => 'Rules not loaded';
 
   @override
-  String get daysUnit => 'days';
+  String get connectFailNoConfig =>
+      'Can’t read this subscription’s config file. Update it or switch to another one';
+
+  @override
+  String get connectFailNoService =>
+      'Can’t reach the system service. Try again, and follow any prompt to install or start it.';
+
+  @override
+  String get connectFailKernelFiles =>
+      'Can’t write the core files, so you can’t connect now. Check your disk space and security software, then retry.';
+
+  @override
+  String get connectFailKernel =>
+      'An error occurred while starting the core. The full reason is in the logs.';
+
+  @override
+  String get connectFailRuleSetHint =>
+      'The first connection downloads routing rules, and the download failed. Check your network, then retry.';
+
+  @override
+  String get connectFailPortInUseCloseApp =>
+      'A local port is taken by another program. Close it, then connect again.';
+
+  @override
+  String connectFailPortInUseAt(String port) {
+    return 'Port $port is taken by another program. Close it, then connect again.';
+  }
+
+  @override
+  String get connectFailBadConfig =>
+      'The subscription has settings the core cannot read. Update the subscription; if that does not help, send the line below to its provider.';
+
+  @override
+  String get connectFailBadConfigTouch =>
+      'Couldn’t connect: there’s a problem with the subscription’s configuration. Update it first; if that doesn’t help, contact your provider.';
+
+  @override
+  String daysUnit(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'days',
+      one: 'day',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get neverExpires => 'Never';
@@ -686,6 +1048,9 @@ class SEn extends S {
   String get directNoProxy => 'Direct, no proxy';
 
   @override
+  String get directNodesHint => 'Switch to Rule or Global to pick a proxy here';
+
+  @override
   String get noSubscriptionsYet => 'No subscriptions yet';
 
   @override
@@ -702,21 +1067,21 @@ class SEn extends S {
 
   @override
   String get nodesNeedSubscription =>
-      'Nodes from your subscription appear here';
+      'Proxies from your subscription appear here';
 
   @override
   String get nodesNeedSubscriptionTip =>
-      'Add a subscription, then pick nodes and test latency here.';
+      'Add a subscription, then pick proxies and test latency here.';
 
   @override
   String get nodesNotConnectedNote =>
-      'Not connected. Connect to switch nodes and test latency.';
+      'Not connected. Connect to switch proxies and test latency.';
 
   @override
-  String get nodesSection => 'Nodes';
+  String get nodesSection => 'Proxies';
 
   @override
-  String get addOneToConnect => 'Add one to connect';
+  String get addOneToConnect => 'Paste the link from your provider to connect';
 
   @override
   String get connectToSeeProxies => 'Connect to see proxies';
@@ -765,6 +1130,36 @@ class SEn extends S {
   }
 
   @override
+  String get updateAll => 'Update all';
+
+  @override
+  String get columnName => 'Name';
+
+  @override
+  String get columnTrafficLeft => 'Data left';
+
+  @override
+  String get columnExpiry => 'Expires';
+
+  @override
+  String get columnUpdated => 'Updated';
+
+  @override
+  String nodeTotal(String count) {
+    return '$count proxies';
+  }
+
+  @override
+  String nodeTotalAndUpdated(String count, String time) {
+    return '$count proxies · $time';
+  }
+
+  @override
+  String todayAt(String time) {
+    return 'Today $time';
+  }
+
+  @override
   String proxiesAndUpdated(String count, String time) {
     return '$count proxies · Updated $time';
   }
@@ -774,6 +1169,15 @@ class SEn extends S {
 
   @override
   String get syncFailed => 'Update failed';
+
+  @override
+  String selectedNodeGone(String node) {
+    return '“$node” is no longer in the updated subscription. Switched to another proxy';
+  }
+
+  @override
+  String get configFileMissing =>
+      'Can’t read the config file. Update to use it.';
 
   @override
   String get homeSubSyncFailed => 'Last subscription update failed';
@@ -789,7 +1193,7 @@ class SEn extends S {
   }
 
   @override
-  String get syncFailureUnreachable => 'can\'t reach the server';
+  String get syncFailureUnreachable => 'can’t reach the server';
 
   @override
   String get syncFailureTimeout => 'timed out';
@@ -799,6 +1203,9 @@ class SEn extends S {
 
   @override
   String get syncFailureServerError => 'server error';
+
+  @override
+  String get syncFailureTooManyRequests => 'too many requests';
 
   @override
   String get syncFailureCertificate => 'certificate problem';
@@ -816,40 +1223,111 @@ class SEn extends S {
   String get syncActionEdit => 'Edit';
 
   @override
-  String get saveFailed => 'Couldn\'t save';
+  String get saveFailed => 'Couldn’t save';
 
   @override
   String saveFailedBecause(String reason) {
-    return 'Couldn\'t save: $reason';
+    return 'Couldn’t save: $reason';
   }
 
   @override
-  String get saveFailedCertificate =>
-      'Couldn\'t save: certificate problem. Set \"Skip certificate verification\" below to \"On\", then save again.';
+  String saveFailedBecauseAskProvider(String reason) {
+    return 'Couldn’t save: $reason. Contact your provider';
+  }
 
   @override
-  String get syncFailureFileUnreadable => 'can\'t read the file';
+  String saveFailedCertificate(String device) {
+    String _temp0 = intl.Intl.selectLogic(device, {
+      'phone': 'phone',
+      'other': 'device',
+    });
+    return 'Certificate problem: check the date and time on this $_temp0. Turn on \"Allow insecure connections\" below only if your provider says you can skip certificate checks';
+  }
 
   @override
-  String get syncFailureNoUsableNodes => 'no usable nodes in the subscription';
+  String get saveFailedTimeout =>
+      'The server didn’t respond. Check your network';
+
+  @override
+  String get saveFailedUnreachable =>
+      'Can’t reach the server. Check your network';
+
+  @override
+  String get saveFailedNoNodes =>
+      'No proxies could be read from the response. Check the link and the plan expiry date';
+
+  @override
+  String get saveFailedNotFound =>
+      'Link not found (404). Copy it again from your provider';
+
+  @override
+  String get saveFailedGone =>
+      'Link no longer valid (410). Copy it again from your provider';
+
+  @override
+  String saveFailedAccessDenied(int code) {
+    return 'Access denied ($code). Copy the link again from your provider';
+  }
+
+  @override
+  String get saveFailedTooManyRequests =>
+      'Too many requests (429). Try again in a few minutes';
+
+  @override
+  String saveFailedHttpStatus(int code) {
+    return 'The server returned $code. Copy the link again from your provider';
+  }
+
+  @override
+  String saveFailedServerError(int code) {
+    return 'Server error ($code). Try again in a few minutes';
+  }
+
+  @override
+  String get saveFailedNodeLink =>
+      'This is a single-proxy link. Enter the subscription link from your provider';
+
+  @override
+  String get syncFailureNodeLink =>
+      'a single-proxy link, not a subscription link';
+
+  @override
+  String get syncFailureFileUnreadable => 'can’t read the file';
+
+  @override
+  String get syncFailureNoUsableNodes =>
+      'no usable proxies in the subscription';
 
   @override
   String syncFailureNodeRejected(String name) {
-    return 'node $name can\'t be used, and the subscription\'s config depends on it';
+    return 'proxy $name is misconfigured or unsupported';
   }
 
   @override
   String syncFailureNodesRejected(String names) {
-    return 'nodes $names can\'t be used, and the subscription\'s config depends on some of them';
+    return 'proxies $names are misconfigured or unsupported';
   }
 
   @override
   String get syncFailureNodesRejectedUnnamed =>
-      'some nodes can\'t be used, and the subscription\'s config depends on them';
+      'some proxies are misconfigured or unsupported';
 
   @override
   String syncFailureNodesRejectedMore(String names, int count) {
-    return 'nodes $names and others ($count in all) can\'t be used, and the subscription\'s config depends on some of them';
+    return 'proxies $names and others ($count in all) are misconfigured or unsupported';
+  }
+
+  @override
+  String get syncFailureConfigRejected =>
+      'the subscription’s config has errors';
+
+  @override
+  String get syncFailureSelectedNodeRejected =>
+      'the selected proxy is misconfigured, so the previous version was kept. Switch to another, then update';
+
+  @override
+  String syncFailureSelectedNodeRejectedIn(String group) {
+    return 'the proxy selected in “$group” is misconfigured, so the previous version was kept. Switch to another, then update';
   }
 
   @override
@@ -860,8 +1338,8 @@ class SEn extends S {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Skipped $count unusable nodes',
-      one: 'Skipped 1 unusable node',
+      other: 'Skipped $count misconfigured or unsupported proxies',
+      one: 'Skipped 1 misconfigured or unsupported proxy',
     );
     return '$_temp0';
   }
@@ -870,11 +1348,11 @@ class SEn extends S {
   String get skippedNodesView => 'View';
 
   @override
-  String get skippedNodesTitle => 'Skipped nodes';
+  String get skippedNodesTitle => 'Skipped proxies';
 
   @override
   String get skippedNodesNote =>
-      'The core can\'t use these nodes, so they were left out on import. The other nodes work as usual. Each reason is the original text from the import check.';
+      'Their config has errors or isn’t supported by the core. This is not about whether they can connect. Other proxies work as usual. Once the subscription’s config is fixed, update or re-import it to get them back. Reasons are the original text from the import check.';
 
   @override
   String get a11ySyncAllDone => 'All subscriptions updated';
@@ -897,6 +1375,10 @@ class SEn extends S {
   String get clipboardEmpty => 'Nothing on the clipboard';
 
   @override
+  String get clipboardHasProblem =>
+      'The clipboard still has the text you copied for AI. Copy the subscription link first';
+
+  @override
   String get unsupportedSubscriptionFile =>
       'Pick a json, yaml, yml or txt file';
 
@@ -909,6 +1391,13 @@ class SEn extends S {
 
   @override
   String get scanHint => 'Point the camera at the subscription QR code';
+
+  @override
+  String get cameraNotAllowed =>
+      'No camera permission, so the QR code can’t be scanned';
+
+  @override
+  String get cameraFailed => 'Couldn’t open the camera. Paste the link instead';
 
   @override
   String get autoGroupHint => 'This group picks a proxy automatically';
@@ -924,6 +1413,12 @@ class SEn extends S {
 
   @override
   String get noMatchingApps => 'No apps found';
+
+  @override
+  String get appsLoadFailed => 'Couldn’t read the app list';
+
+  @override
+  String get a11yLoadingApps => 'Reading the app list';
 
   @override
   String get ruleTargetProxy => 'Proxy';
@@ -942,7 +1437,9 @@ class SEn extends S {
   }
 
   @override
-  String get appDefaultRules => 'App default rules';
+  String appDefaultRules(int count) {
+    return 'App default rules · $count';
+  }
 
   @override
   String get appDefaultRulesNote =>
@@ -963,6 +1460,9 @@ class SEn extends S {
 
   @override
   String get noLogsYet => 'No logs yet';
+
+  @override
+  String get connectToSeeLogs => 'Connect to see logs';
 
   @override
   String get rulesPendingReconnect => 'Changes take effect after reconnecting';
@@ -1058,6 +1558,14 @@ class SEn extends S {
   String get a11yOpenSubscriptionSite => 'Open subscription website';
 
   @override
+  String openSubscriptionSiteAt(String host) {
+    return 'Open subscription website ($host)';
+  }
+
+  @override
+  String get a11yCopyRawReason => 'Copy error message';
+
+  @override
   String get syncAllSubscriptions => 'Update all subscriptions';
 
   @override
@@ -1132,14 +1640,51 @@ class SEn extends S {
   String get syncActionCertificate => 'Certificate settings';
 
   @override
-  String get notALinkHint => 'This doesn\'t look like a subscription link';
+  String get notALinkHint => 'This doesn’t look like a subscription link';
+
+  @override
+  String get linkNeedsScheme =>
+      'This doesn’t look like a subscription link. It should start with http:// or https://';
+
+  @override
+  String get viewHelp => 'How to fix this';
+
+  @override
+  String get opensInBrowser => 'Open in browser';
+
+  @override
+  String get copyProblem => 'Copy for AI';
+
+  @override
+  String get problemCopied => 'Copied. Paste it into an AI chat to ask.';
+
+  @override
+  String get syncActionCertificateShort => 'Certificate';
+
+  @override
+  String tvOpenForHelp(String address) {
+    return 'or open $address';
+  }
+
+  @override
+  String tvImportCertificateFailed(String host) {
+    return 'The certificate for $host did not pass verification. Check the date and time on this TV, then try again. If it still fails, contact your provider.';
+  }
+
+  @override
+  String get tvScanForHelp => 'Scan for help';
 
   @override
   String get discardChangesTitle => 'Discard changes?';
 
   @override
-  String get discardChangesMessage =>
-      'Changes you haven\'t saved will be lost.';
+  String get discardChangesMessage => 'Changes you haven’t saved will be lost.';
+
+  @override
+  String get discardAddTitle => 'Stop adding?';
+
+  @override
+  String get discardAddMessage => 'What you’ve entered will be lost.';
 
   @override
   String get keepEditing => 'Keep editing';
@@ -1207,11 +1752,11 @@ class SEn extends S {
   String get filterLogLevel => 'Filter log levels';
 
   @override
-  String get noProxies => 'No nodes yet';
+  String get noProxies => 'No proxies yet';
 
   @override
   String get noProxiesTip =>
-      'Nodes appear here after you import a subscription.';
+      'Proxies appear here after you import a subscription.';
 
   @override
   String get vpnPermissionDenied =>
@@ -1287,6 +1832,9 @@ class SEn extends S {
   String get noMatchingProxies => 'No matching proxies';
 
   @override
+  String get copy => 'Copy';
+
+  @override
   String get copied => 'Copied';
 
   @override
@@ -1323,7 +1871,7 @@ class SEn extends S {
   String get viewMulti => 'Columns';
 
   @override
-  String get shortcutSearch => 'Search (proxies, or logs on the log page)';
+  String get shortcutSearch => 'Search proxies or logs';
 
   @override
   String get modeRuleHint => 'Each connection follows the routing rules';
@@ -1336,6 +1884,45 @@ class SEn extends S {
 
   @override
   String get allGroups => 'All groups';
+
+  @override
+  String get quickSwitch => 'Quick switch';
+
+  @override
+  String quickSwitchShown(int shown, int count) {
+    return 'Showing $shown of $count';
+  }
+
+  @override
+  String quickSwitchUntested(int count) {
+    return 'Test to list the fastest 8 · $count total';
+  }
+
+  @override
+  String quickSwitchTotal(int count) {
+    return '$count proxies';
+  }
+
+  @override
+  String get allNodes => 'All proxies';
+
+  @override
+  String sessionDuration(String duration) {
+    return 'This session $duration';
+  }
+
+  @override
+  String sessionMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String sessionHours(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String get sessionUnderMinute => 'under 1 min';
 
   @override
   String get colName => 'Name';
@@ -1359,12 +1946,12 @@ class SEn extends S {
 
   @override
   String nodesCount(int count) {
-    return 'Nodes · $count';
+    return 'Proxies · $count';
   }
 
   @override
   String viewGroupNodes(String name) {
-    return 'Show nodes in $name';
+    return 'Show proxies in $name';
   }
 
   @override
@@ -1428,7 +2015,7 @@ class SEn extends S {
   String get tvAddByPhone => 'Scan with your phone to add';
 
   @override
-  String get tvConnectToSwitchNode => 'Connect to switch nodes';
+  String get tvConnectToSwitchNode => 'Connect to switch proxies';
 
   @override
   String get tvSubUpdate => 'Update';
@@ -1438,7 +2025,7 @@ class SEn extends S {
 
   @override
   String get tvLogFilterNote =>
-      'Checked levels apply to logs that come in from now on; lines already shown stay. Press Back to close.';
+      'Unchecked levels are hidden and not collected; checking them again brings back the lines from before they were unchecked. Press Back to close.';
 
   @override
   String get tvLogLevel => 'Level';
@@ -1455,8 +2042,7 @@ class SEn extends S {
   String get tvImportStep3 => 'The TV imports it automatically';
 
   @override
-  String get tvImportManual =>
-      'Can\'t scan? Open this in your phone\'s browser';
+  String get tvImportManual => 'Can’t scan? Open this in your phone’s browser';
 
   @override
   String tvImportWaitingFor(String time) {
@@ -1487,20 +2073,25 @@ class SEn extends S {
   }
 
   @override
+  String tvImportReasonAskProvider(String reason) {
+    return '$reason. Contact your provider';
+  }
+
+  @override
   String get tvNotificationDeniedTip =>
-      'No notification permission: you won\'t see the proxy status notification. You\'ll be asked again next time you connect.';
+      'No notification permission: you won’t see the proxy status notification. You’ll be asked again next time you connect.';
 
   @override
   String get tvNotificationOffTip =>
-      'Notifications are off: in the TV\'s system settings, open Apps, find Clash Sing and turn notifications on.';
+      'Notifications are off: in the TV’s system settings, open Apps, find Clash Sing and turn notifications on.';
 
   @override
   String get tvLocalNetworkTip =>
-      'No local network permission: while the VPN is on, routers, NAS and other local devices can\'t be reached. In the TV\'s system settings, open Apps, find Clash Sing and allow \"Nearby devices\".';
+      'No local network permission: while the VPN is on, routers, NAS and other local devices can’t be reached. In the TV’s system settings, open Apps, find Clash Sing and allow \"Nearby devices\".';
 
   @override
   String get tvWebImportLocalNetworkTip =>
-      'No local network permission: your phone may not be able to open the TV\'s import page. In the TV\'s system settings, open Apps, find Clash Sing and allow \"Nearby devices\".';
+      'No local network permission: your phone may not be able to open the TV’s import page. In the TV’s system settings, open Apps, find Clash Sing and allow \"Nearby devices\".';
 
   @override
   String get tvUpdateScanTip =>
@@ -1508,4 +2099,76 @@ class SEn extends S {
 
   @override
   String get tvUpdateGotIt => 'Got it';
+
+  @override
+  String get settingsConnection => 'Connection';
+
+  @override
+  String get settingsSubscriptionDefaults =>
+      'Subscription defaults (each subscription can override)';
+
+  @override
+  String get proxyModeTunNote => 'Handles all traffic on this computer';
+
+  @override
+  String get proxyModeSystemProxyNote =>
+      'Only apps that use the system proxy settings';
+
+  @override
+  String get systemProxyPortInvalid => 'Enter a number from 1024 to 65535';
+
+  @override
+  String get allowInsecure => 'Allow insecure connections';
+
+  @override
+  String get allowInsecureNote =>
+      'Skip HTTPS certificate checks when downloading subscriptions. Turn on only while a site has certificate problems';
+
+  @override
+  String get officialSite => 'Official website';
+
+  @override
+  String get helpDocs => 'Help';
+
+  @override
+  String get shortcutPages => 'Pages';
+
+  @override
+  String get shortcutActions => 'Actions';
+
+  @override
+  String get userAgentNote => 'Tells the server which client is downloading';
+
+  @override
+  String get testUrlNote => 'The address visited when testing latency';
+
+  @override
+  String get testUrlInvalid => 'Start with http:// or https://';
+
+  @override
+  String get appendRulesOrderNote =>
+      'Apply before the subscription’s built-in rules; first match wins';
+
+  @override
+  String labeledValue(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
+  String get shortcutContextMenu => 'Open menu';
+
+  @override
+  String get logsPausedEmpty =>
+      'Paused. Click Resume at the top right to continue';
+
+  @override
+  String get logsPausedNote => 'Paused';
+
+  @override
+  String get followDefault => 'Follow default';
+
+  @override
+  String followDefaultWith(String value) {
+    return 'Follow default ($value)';
+  }
 }

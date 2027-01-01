@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart' show StringCharacters;
+
 /// 节点名拆成的两行。
 class NodeName {
   const NodeName(this.primary, [this.secondary]);
@@ -66,9 +68,33 @@ NodeName splitNodeName(String raw) {
   return NodeName(parts.first, rest.isEmpty ? null : rest.join(' · '));
 }
 
+/// 名字开头的那一面国旗单独拿出来：返回（国旗，其余的字）。开头没有国旗、或者去掉以后没有字的，
+/// 国旗是 null，名字原样。传进来的是已经去掉不画的旗的名字（见 [displayNodeName]）。
+(String?, String) splitFlag(String name) {
+  bool indicator(int r) => r >= 0x1F1E6 && r <= 0x1F1FF;
+  final runes = name.runes.toList();
+  if (runes.length < 3 || !indicator(runes[0]) || !indicator(runes[1])) return (null, name);
+  final rest = String.fromCharCodes(runes.skip(2)).trimLeft();
+  return rest.isEmpty ? (null, name) : (String.fromCharCodes(runes.take(2)), rest);
+}
+
 /// [names] 里有没有别的名字主行（「|」前面的部分）和 [name] 的一样。
 /// 例如「香港 | IEPL」和「香港 | 流媒体」：只写主行时分不开。
 bool sharesPrimaryName(Iterable<String> names, String name) {
   final primary = splitNodeName(name).primary;
   return names.any((other) => other != name && splitNodeName(other).primary == primary);
+}
+
+/// 确认框里写的订阅名：名字是外部给的，没有长度限制，太长时截断，不把两颗按钮挤出屏幕。
+/// 只截名字，后面的半句话要留着。长度限制和 `firstLineOf` 一样是 80 个码元；在字和字之间截，
+/// 由几个码元拼成的一个字（例如国旗）不从中间断开，断开的半个字画不出来。
+String shortName(String name) {
+  final line = name.replaceAll(RegExp(r'[\n\r\v\f\u0085\u2028\u2029]+'), ' ');
+  if (line.length <= 80) return line;
+  final kept = StringBuffer();
+  for (final char in line.characters) {
+    if (kept.length + char.length > 80) break;
+    kept.write(char);
+  }
+  return '$kept…';
 }

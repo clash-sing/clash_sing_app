@@ -12,6 +12,7 @@ class SubscriptionSummary {
     required this.trafficUnit,
     required this.trafficAlarm,
     required this.totalText,
+    required this.remainingShare,
     required this.expiry,
     required this.days,
     required this.expiryAlarm,
@@ -29,6 +30,9 @@ class SubscriptionSummary {
 
   /// 总量，如「100 GB」；不限量时为空串。
   final String totalText;
+
+  /// 剩余占总量的多少，0 到 1；不限量时为空。
+  final double? remainingShare;
 
   final ExpiryKind expiry;
 
@@ -64,9 +68,11 @@ SubscriptionSummary? summarizeSubscription({
   var unit = '';
   var trafficAlarm = false;
   var totalText = '';
+  double? share;
   if (hasTotal) {
     final left = totalBytes - (usedBytes ?? 0);
     totalText = _format(totalBytes);
+    share = (left / totalBytes).clamp(0.0, 1.0);
     if (left <= 0) {
       traffic = TrafficKind.exhausted;
       trafficAlarm = true;
@@ -108,6 +114,7 @@ SubscriptionSummary? summarizeSubscription({
     trafficUnit: unit,
     trafficAlarm: trafficAlarm,
     totalText: totalText,
+    remainingShare: share,
     expiry: expiry,
     days: days,
     expiryAlarm: expiryAlarm,

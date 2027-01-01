@@ -1,12 +1,26 @@
 import 'dart:convert';
+import 'dart:io' show HttpClient;
 
 import 'package:clash_sing_app/src/data/models/ip_model.dart';
 export 'package:clash_sing_app/src/data/models/ip_model.dart';
 import 'package:dio/dio.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:dio/io.dart';
+import 'package:flutter_sing_box/flutter_sing_box.dart';
+
+/// 出口查询走哪里（[HttpClient.findProxy] 的写法）。
+///
+/// Windows「系统代理」模式下，App 自己的请求不看系统代理，直接发的话查到的是本机自己的 IP：
+/// 连着时交给本机的代理端口，和浏览器走同一条路，查到的才是现在的出口。「Tun」模式的请求
+/// 本来就进隧道，没连接时要查的就是本机自己的出口，都直接发。
+String exitIpRoute({required bool connected}) {
+  final settings = CsSettingsStorage();
+  if (!connected || settings.proxyMode != ProxyMode.systemProxy) return 'DIRECT';
+  return 'PROXY 127.0.0.1:${settings.effectiveMixedPort ?? settings.mixedPort}';
+}
 
 class IpApi {
-  IpApi({Dio? dio})
+  /// [route] 每次建立连接时问一次，见 [exitIpRoute]；不给时用 Dart 默认的走法。
+  IpApi({Dio? dio, String Function()? route})
     : _dio =
           dio ??
           Dio(
@@ -23,7 +37,13 @@ class IpApi {
                     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/89.0.4389.90 Safari/537.36',
               },
             ),
-          );
+          ) {
+    if (route != null) {
+      _dio.httpClientAdapter = IOHttpClientAdapter(
+        createHttpClient: () => HttpClient()..findProxy = (_) => route(),
+      );
+    }
+  }
 
   final Dio _dio;
 
@@ -36,7 +56,6 @@ class IpApi {
   Future<IpModel> getIpInfo() async {
     Object? lastError;
     for (final api in _apis) {
-      debugPrint('[IpApi] ${api.url}');
       try {
         final srcResp = await _dio.get(
           api.url,
@@ -54,7 +73,6 @@ class IpApi {
             json = api.map(jsonDecode(srcResp.data));
           }
         }
-        debugPrint('[IpApi] ${api.url}, ${json.toString()}');
         // final response = await _dio.get<Map<String, dynamic>>(api.url);
         // final json = api.map(response.data!);
         final ip = json['ip'] as String;

@@ -19,6 +19,9 @@ class WindowsServiceCubit extends Cubit<WindowsServiceState> {
     refresh();
   }
 
+  /// 安装要用的文件都在磁盘上。
+  bool get canInstall => _singBox.kernelFilesError == null;
+
   Future<void> refresh() async {
     if (!io.Platform.isWindows) {
       emit(

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:clash_sing_app/main.dart';
 import 'package:clash_sing_app/src/constants/app_constants.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/tv/tv_detect.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
@@ -139,13 +140,13 @@ class SnackBarUtil {
         // 裁剪保持默认：框架靠外层的裁剪做出入场时从下往上展开的动画，不裁剪就只剩淡入（电视上不用这个动画，见下面）。
         // 胶囊只在悬浮式里水平居中（不是悬浮式时外层里面还有左右安全区）：不是悬浮式就用整个外层
         shape: floating ? _CapsuleShape(capsule) : const RoundedRectangleBorder(),
-        // 主题里的底边距是给手机悬浮栏让的位置。宽窗口是桌面布局，没有悬浮栏：贴近底边
-        // （只有悬浮式的提示条能指定边距；主题不是悬浮式时不动）
+        // 主题里的底边距是给手机悬浮栏让的位置。宽窗口和鼠标操作的平台（窗口再窄也是带侧栏的
+        // 桌面框架）没有悬浮栏：贴近底边（只有悬浮式的提示条能指定边距；主题不是悬浮式时不动）
         // 电视放在右上角：外层从顶到底铺满，胶囊在里面靠右上排（见 [_Toast]），左右留出电视的安全区
         margin: floating && tv
             ? const EdgeInsets.symmetric(horizontal: TvStyle.pageX)
             : floating &&
-                MediaQuery.sizeOf(messenger.context).width >= desktopBreakpoint
+                (isDesktopPlatform || MediaQuery.sizeOf(messenger.context).width >= desktopBreakpoint)
             ? const EdgeInsets.fromLTRB(14, 0, 14, 16)
             : null,
         // 开着读屏、提示里有按钮：不自己消失。听完一句话再找到按钮、双击，四秒来不及；

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/ui/proxies/mobile/proxy_tile.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
@@ -10,7 +11,14 @@ import 'package:material_ui/material_ui.dart';
 
 /// 展开的代理组列表里的一项。
 class GroupOption {
-  const GroupOption({required this.tag, required this.label, this.current});
+  const GroupOption({
+    required this.tag,
+    required this.label,
+    this.current,
+    this.isGroup = false,
+    this.delay = 0,
+    this.tested = false,
+  });
 
   final String tag;
 
@@ -19,6 +27,22 @@ class GroupOption {
 
   /// 这个组当前用的节点；不是组时为 null。
   final String? current;
+
+  /// 这一项是一个组，不是节点。
+  final bool isGroup;
+
+  /// 延迟（毫秒）和有没有测过，写法和节点页一样（见 [LatencyText]）。
+  final int delay;
+  final bool tested;
+
+  GroupOption withLatency(({int delay, bool tested}) latency) => GroupOption(
+    tag: tag,
+    label: label,
+    current: current,
+    isGroup: isGroup,
+    delay: latency.delay,
+    tested: latency.tested,
+  );
 }
 
 /// 主页的代理组在原地展开：各个组从「代理组」那一行的下沿滑出来，排成两列。
@@ -176,7 +200,6 @@ class _HomeGroupPickerState extends State<HomeGroupPicker> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
-    final tone = AppTone.of(context);
     _scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     // 主页让它矮多少，是从列表实际露出的高度里减（项不多时列表本来就不到上限）。
     // 不自己留下限：主页是按这个高度算页面停在哪里的，这里多撑一点，页面就多滚一点
@@ -208,10 +231,11 @@ class _HomeGroupPickerState extends State<HomeGroupPicker> with SingleTickerProv
             itemHeight: _itemHeight,
             joinTop: true,
             joinBottom: true,
-            // 读屏：组名，加上这个组当前用的节点（画面上的副行）
+            // 读屏：名字，这个组当前用的节点（画面上的副行），延迟
             labelOf: (i) => [
               widget.options[i].label,
               if (widget.options[i].current != null) S.of(context).a11yVia(widget.options[i].current!),
+              spokenLatency(S.of(context), delay: widget.options[i].delay, tested: widget.options[i].tested),
             ].join(S.of(context).a11ySeparator),
             onSelect: widget.onSelect,
             itemBuilder: (context, i, selected) {
@@ -222,12 +246,12 @@ class _HomeGroupPickerState extends State<HomeGroupPicker> with SingleTickerProv
                 child: Align(
                   alignment: Alignment.centerLeft,
                   // 颜色按选中直接取：过渡由 SlideGrid 来做（深蓝滑到哪里，哪里露出选中的样子）
-                  child: NodeLabel(
+                  child: NodeTileBody(
                     name: o.label,
-                    secondary: o.current,
-                    fontSize: 13,
-                    color: selected ? tone.onSel : tone.ink,
-                    mutedColor: selected ? tone.onSel.withValues(alpha: 0.78) : tone.mut,
+                    via: o.current,
+                    delay: o.delay,
+                    tested: o.tested,
+                    selected: selected,
                   ),
                 ),
               );

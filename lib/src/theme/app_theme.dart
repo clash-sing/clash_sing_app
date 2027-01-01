@@ -2,7 +2,9 @@ import 'dart:io' as io;
 
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
+import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
@@ -12,10 +14,11 @@ import 'app_tone.dart';
 // 视觉系统：没连是带一点蓝的灰，连上是品牌蓝；面板拼成大圆角矩形；选中只有深蓝一种样子。
 // 颜色定义在 app_tone.dart，这里只把它接到 Material 的各个组件上。
 
-// NotoColorEmoji 由 EmojiFontLoader 在启动时注册，
+// NotoColorEmoji 由 EmojiFontLoader、Windows 的中文字体 CsSansSC 由 CjkFontLoader 在启动时注册，
 // Segoe UI Emoji 兜底：字体文件缺失时 emoji 退化为单色而非消失。
 // Android/iOS 系统自带 emoji 回退，无需处理。
-// 鼠标操作的平台（Windows、macOS、Linux）这张表同时写明汉字用哪个系统字体，见 DesktopLook.fontFallback。
+// 鼠标操作的平台（Windows、macOS、Linux）这张表同时写明汉字用哪个字体（Windows 简体先用随包的
+// CsSansSC，没注册上时落到微软雅黑），见 DesktopLook.fontFallback。
 final TargetPlatform? _desktopHost = io.Platform.isWindows
     ? TargetPlatform.windows
     : io.Platform.isMacOS
@@ -44,7 +47,7 @@ abstract final class AppType {
   /// 次要的一行：副标题、状态说明。
   static const double s12 = 12;
 
-  /// 标签与动作：代理组标签、动作类胶囊、规则类型。
+  /// 标签与动作：代理组标签、动作类胶囊。
   static const double s13 = 13;
 
   /// 正文：节点名、设置项、输入框。
@@ -53,10 +56,18 @@ abstract final class AppType {
   /// 标题：应用名、状态词、页内标题。
   static const double s16 = 16;
 
+  /// 比常规重一档、又不到粗体的字（没选中的节点名）。Windows 上汉字只有常规和粗体两档：写 500 时汉字
+  /// 落到 400、数字是 500，同一个名字里数字比汉字粗，所以用 400。
+  static FontWeight get medium =>
+      defaultTargetPlatform == TargetPlatform.windows ? FontWeight.w400 : FontWeight.w500;
+
+  /// [tabular]：每个数字一样宽，读数在变的时候不左右晃。不常变的大读数传 false：等宽时「1」的
+  /// 左边留着一截空，和下面的说明字对不齐。
   static TextStyle numerals({
     required double fontSize,
     Color? color,
     double height = 1.05,
+    bool tabular = true,
   }) {
     return TextStyle(
       fontSize: fontSize,
@@ -65,8 +76,8 @@ abstract final class AppType {
       // 加宽的特粗数字（Roboto Flex，宽度 112）
       fontFamily: 'RobotoFlexWide',
       fontWeight: FontWeight.w800,
-      letterSpacing: fontSize >= 28 ? -fontSize * 0.02 : 0,
-      fontFeatures: const [FontFeature.tabularFigures()],
+      letterSpacing: 0,
+      fontFeatures: [if (tabular) const FontFeature.tabularFigures() else const FontFeature.proportionalFigures()],
     );
   }
 }
@@ -120,7 +131,9 @@ ColorScheme _scheme(Brightness brightness, AppTone t) => ColorScheme(
   inverseSurface: t.ink,
   onInverseSurface: t.page,
   inversePrimary: t.onSel,
-  shadow: const Color(0xFF000000),
+  // 鼠标操作的平台：右键菜单、文字菜单、下拉菜单走 Material 的 elevation，阴影和对话框一样取主题的阴影色。
+  // 触控的平台不变
+  shadow: isDesktopPlatform ? t.shadow : const Color(0xFF000000),
   scrim: const Color(0xFF000000),
   surfaceTint: const Color(0x00000000),
 );
@@ -140,7 +153,7 @@ TextTheme _textTheme(ColorScheme scheme, {bool traditional = false}) {
         labelLarge: bold(base.labelLarge),
       )
       .apply(
-        // 拉丁字符和数字用 Roboto Flex（只打包了这部分），中文落到系统字体
+        // 拉丁字符和数字用 Roboto Flex（只打包了这部分），中文落到回退表里的中文字体
         fontFamily: 'RobotoFlex',
         fontFamilyFallback: traditional ? _emojiFallbackHant : _emojiFallback,
         bodyColor: scheme.onSurface,
@@ -148,7 +161,8 @@ TextTheme _textTheme(ColorScheme scheme, {bool traditional = false}) {
       );
 }
 
-ThemeData _buildTheme(Brightness brightness, AppTone tone, {bool traditional = false}) {
+ThemeData _buildTheme(Brightness brightness, AppTone tone, DesktopTone desktop, {bool traditional = false}) {
+  final sheet = isDesktopPlatform ? tone : tone.sheet(brightness);
   final scheme = _scheme(brightness, tone);
   final textTheme = _textTheme(scheme, traditional: traditional);
   final fallback = traditional ? _emojiFallbackHant : _emojiFallback;
@@ -178,7 +192,7 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, {bool traditional = f
     primaryTextTheme: textTheme,
     scaffoldBackgroundColor: tone.page,
     splashFactory: InkSparkle.splashFactory,
-    extensions: <ThemeExtension<dynamic>>[tone, _appColors(tone)],
+    extensions: <ThemeExtension<dynamic>>[tone, desktop, _appColors(tone)],
     appBarTheme: AppBarTheme(
       backgroundColor: tone.page,
       foregroundColor: tone.ink,
@@ -199,7 +213,7 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, {bool traditional = f
       mouseCursor: WidgetStateProperty.resolveWith((_) => isDesktopPlatform ? SystemMouseCursors.basic : null),
       iconColor: tone.ink,
       // 和拼块里的字一致：标题 14 粗体，说明 11 灰字。
-      // 这两个样式不和 textTheme 合并，回退表要自己带上，汉字才和别处落到同一个系统字体
+      // 这两个样式不和 textTheme 合并，回退表要自己带上，汉字才和别处落到同一个中文字体
       titleTextStyle: TextStyle(
         fontFamily: 'RobotoFlex',
         fontFamilyFallback: fallback,
@@ -318,7 +332,7 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, {bool traditional = f
       labelColor: tone.ink,
       unselectedLabelColor: tone.mut,
       labelStyle: textTheme.titleSmall,
-      unselectedLabelStyle: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w500),
+      unselectedLabelStyle: textTheme.titleSmall?.copyWith(fontWeight: AppType.medium),
       indicatorColor: tone.sel,
       indicatorSize: TabBarIndicatorSize.label,
       dividerColor: Colors.transparent,
@@ -335,13 +349,13 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, {bool traditional = f
     ),
     dialogTheme: DialogThemeData(
       elevation: 0,
-      backgroundColor: tone.page,
+      backgroundColor: sheet.page,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       titleTextStyle: textTheme.titleLarge,
     ),
     bottomSheetTheme: BottomSheetThemeData(
       elevation: 0,
-      backgroundColor: tone.page,
+      backgroundColor: sheet.page,
       modalBarrierColor: tone.scrim,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
@@ -350,10 +364,24 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, {bool traditional = f
     ),
     // 鼠标操作的平台：鼠标停一会儿才出提示，扫过一排图标键时不逐个弹出来
     tooltipTheme: isDesktopPlatform ? const TooltipThemeData(waitDuration: Duration(milliseconds: 500)) : null,
+    // 鼠标操作的平台：滚动条平时也看得见，鼠标停在上面、拖着时更深（默认的平时只有一成，几乎看不出）
+    scrollbarTheme: isDesktopPlatform
+        ? ScrollbarThemeData(
+            thumbColor: WidgetStateProperty.resolveWith(
+              (states) => tone.ink.withValues(
+                alpha: states.contains(WidgetState.dragged)
+                    ? 0.65
+                    : states.contains(WidgetState.hovered)
+                    ? 0.55
+                    : 0.3,
+              ),
+            ),
+          )
+        : null,
     popupMenuTheme: PopupMenuThemeData(
       elevation: 2,
-      color: tone.page,
-      // 鼠标操作的平台、深色：菜单的面和后面的内容面几乎同色，加一圈细边
+      // 鼠标操作的平台、深色：菜单的面比后面的内容面亮一档，再加一圈细边
+      color: isDesktopPlatform && tone.page.computeLuminance() < 0.2 ? DesktopLook.group(tone) : tone.page,
       shape: isDesktopPlatform ? rounded.copyWith(side: DesktopLook.edge(tone)) : rounded,
     ),
     snackBarTheme: SnackBarThemeData(
@@ -381,12 +409,18 @@ ThemeData _buildTheme(Brightness brightness, AppTone tone, {bool traditional = f
 /// 一套完整的主题。[connected] 决定用未连接还是已连接的那一组色调。
 /// 明暗、是否连接、是否繁体的每种组合用到时建一次并缓存：同一份主题每次拿到的是同一个对象，
 /// 根部的 AnimatedTheme 才不会在无关的重建里空跑一遍渐变。
-final Map<(Brightness, bool, bool), ThemeData> _themes = {};
+/// 键里带上是不是鼠标操作的平台：主题里有几处按它取值。
+final Map<(Brightness, bool, bool, bool), ThemeData> _themes = {};
 
-/// [traditional]：界面语言是繁体中文（只影响鼠标操作的平台上汉字落到哪个系统字体）。
+/// [traditional]：界面语言是繁体中文（只影响鼠标操作的平台上汉字用哪个字体）。
 ThemeData appTheme(Brightness brightness, {required bool connected, bool traditional = false}) => _themes.putIfAbsent(
-  (brightness, connected, traditional),
-  () => _buildTheme(brightness, AppTone.resolve(brightness, connected: connected), traditional: traditional),
+  (brightness, connected, traditional, isDesktopPlatform),
+  () => _buildTheme(
+    brightness,
+    AppTone.resolve(brightness, connected: connected),
+    DesktopTone.resolve(brightness, connected: connected),
+    traditional: traditional,
+  ),
 );
 
 final ThemeData lightTheme = appTheme(Brightness.light, connected: false);

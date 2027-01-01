@@ -3,8 +3,9 @@ import 'package:clash_sing_app/src/blocs/append_rules/append_rules_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../main/mobile/connection_phase.dart';
+import '../../desktop/desktop_platform.dart';
 import '../widgets/responsive_layout.dart';
+import 'desktop/append_rules_page_desktop.dart';
 import 'mobile/append_rules_page_mobile.dart';
 
 class AppendRulesPage extends StatefulWidget {
@@ -57,29 +58,24 @@ class _AppendRulesPageState extends State<AppendRulesPage> {
   @override
   Widget build(BuildContext context) {
     final canSwitch = widget.inShell || widget.switchScope;
-    Widget page = BlocProvider.value(
+    final page = BlocProvider.value(
       value: _cubit,
       child: ResponsiveLayout(
-        mobileUI: AppendRulesPageMobile(
-          profileId: _scope,
-          inShell: widget.inShell,
-          onScopeChanged: widget.inShell || widget.switchScope ? _setScope : null,
-        ),
+        // 鼠标操作的平台不看窗口宽窄，都是工具行加表格
+        mobileUI: isDesktopPlatform
+            ? AppendRulesPageDesktop(
+                profileId: _scope,
+                inShell: widget.inShell,
+                onScopeChanged: canSwitch ? _setScope : null,
+              )
+            : AppendRulesPageMobile(
+                profileId: _scope,
+                inShell: widget.inShell,
+                onScopeChanged: canSwitch ? _setScope : null,
+              ),
         desktopUI: null,
       ),
     );
-    // 平板：框架把整个页面区都给这一页，规则是单列的，自己限宽。
-    // 别的框架里不限宽，但也包着这一层：窗口变宽变窄换主框架时层级不变，下面的子树不重建，
-    // 展开的表单、输了一半的内容和多选状态才留得住
-    if (widget.inShell) {
-      page = Align(
-        alignment: AlignmentDirectional.topStart,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: touchShellOf(context) ? shellColumnMaxWidth : double.infinity),
-          child: page,
-        ),
-      );
-    }
     // 从订阅编辑页进来的那一页只看那一个订阅，不跟着换
     if (!canSwitch) return page;
     // 能切范围的那一页：「本订阅规则」指的是当前订阅。当前订阅在别处换了（桌面侧栏会留着

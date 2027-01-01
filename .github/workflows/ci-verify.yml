@@ -4,6 +4,8 @@ name: Verify Build (No Secrets)
 # - 全程不接触任何生产签名 Secrets、不写 Release，权限最小化为 contents: read
 # - Android 车道现场用 keytool 生成一次性自签 keystore，完整验证 release 编译、
 #   R8 混淆与 ABI 分包链路，同时不削弱 android/app/build.gradle.kts 的发布签名约束
+# - macOS 车道使用默认 Ad-hoc 签名验证 arm64 / x64 双架构编译与 DMG 打包，
+#   并在 arm64 车道顺带运行 RunnerTests 原生 Swift XCTest 单测
 on:
   workflow_dispatch:
 
@@ -265,4 +267,69 @@ jobs:
         with:
           name: verify-windows-installer
           path: build/installer/ClashSing-Setup-*.exe
+          retention-days: 1
+
+  verify-macos:
+    name: Verify macOS DMG Build (${{ matrix.artifact_arch }})
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            artifact_arch: arm64
+            run_tests: true
+          - arch: x86_64
+            artifact_arch: x64
+            run_tests: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Get Dependencies
+        run: flutter pub get
+
+      - name: Run Build Runner
+        run: dart run build_runner build
+
+      # 无证书环境下运行 macOS 原生 Swift XCTest（RunnerTests）：
+      # 清空 CODE_SIGN_ENTITLEMENTS 以避免宿主 App 携带未授权的 NetworkExtension 受限权限被 AMFI 拦截，
+      # 并使用独立 derivedDataPath 隔离 Debug 测试产物，避免污染后续 Release 打包目录。
+      - name: Run macOS Native Unit Tests (RunnerTests)
+        if: ${{ matrix.run_tests }}
+        run: |
+          set -euo pipefail
+          flutter build macos --debug --config-only
+          xcodebuild test \
+            -workspace macos/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Debug \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/macos-xctest-derived" \
+            DEVELOPMENT_TEAM="" \
+            MACOS_CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_ENTITLEMENTS=""
+          rm -rf "$RUNNER_TEMP/macos-xctest-derived"
+
+      - name: Build macOS DMG (Ad-hoc)
+        run: ./scripts/build_macos.sh --arch ${{ matrix.arch }}
+
+      - name: Upload Verify DMG Artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-macos-dmg-${{ matrix.artifact_arch }}-ephemeral
+          path: build/installer/ClashSing-macOS-*-${{ matrix.artifact_arch }}.dmg
           retention-days: 1

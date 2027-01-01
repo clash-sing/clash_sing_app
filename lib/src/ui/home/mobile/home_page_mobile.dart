@@ -1,7 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/unfold.dart';
+import 'package:clash_sing_app/src/ui/widgets/pixel_border.dart';
+import 'package:clash_sing_app/src/ui/home/service_install_dialog.dart';
+import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:clash_sing_app/src/desktop/desktop_shortcuts.dart' show DesktopCommand, desktopShortcutLabel;
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/semantics.dart';
 import 'package:clash_sing_app/src/ui/main/destop/desktop_status.dart';
@@ -9,6 +14,7 @@ import 'package:clash_sing_app/src/utils/node_delay_test.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:clash_sing_app/src/desktop/desktop_log.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
+import 'package:clash_sing_app/src/desktop/window_frame.dart';
 import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/ui/widgets/context_menu.dart';
@@ -32,6 +38,7 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart' sho
 import 'package:clash_sing_app/src/utils/sync_failure.dart';
 import 'package:clash_sing_app/src/ui/widgets/content_swap.dart';
 import 'package:clash_sing_app/src/ui/widgets/morph_switch.dart';
+import 'package:clash_sing_app/src/ui/widgets/flag_badge.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/status_word.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_group_picker.dart';
@@ -47,7 +54,6 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/capsule.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/steady_fit.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
-import 'package:clash_sing_app/src/utils/bytes_format.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
 import 'package:clash_sing_app/src/utils/subscription_summary.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -82,6 +88,12 @@ HomeShellLayout homeShellLayoutOf(Size size, {double textScale = 1}) {
   return HomeShellLayout.page;
 }
 
+/// 鼠标操作的平台：主页现在露在外面，连接失败的原因就写在上面。
+///
+/// `VpnErrorListener` 靠它决定连接失败时弹不弹提示条：看得见就不弹（同一件事说两遍，还盖住主页的内容）；
+/// 在别的页、被顶层页面盖住、没有订阅时照弹。上面开着对话框时这里仍是 true，由 `VpnErrorListener` 自己看。
+final ValueNotifier<bool> desktopHomeShowsFailure = ValueNotifier<bool>(false);
+
 /// 主页：一屏就是整个控制台。
 ///
 /// 从上到下是一条配置链：订阅 → 节点 → 代理组 → 出站模式。开关是每一页都有的电源键
@@ -91,6 +103,10 @@ class HomePageMobile extends StatefulWidget {
 
   /// 主页上铺开的节点列表（鼠标操作的平台和平板）。不给就是嵌入的那一份；测试里换成占位。
   final Widget? nodesPane;
+
+  /// 现在几点。测试里换掉。
+  @visibleForTesting
+  static DateTime Function() clock = DateTime.now;
 
   @override
   State<HomePageMobile> createState() => _HomePageMobileState();
@@ -128,6 +144,10 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 代理组展开的列表不存滚动位置（每次展开从选中的那一项看起）。它在主页的滚动区里面，
   /// 不隔开的话会和主页用同一个键，把主页的滚动位置盖掉。
   final _groupBucket = PageStorageBucket();
+
+  /// 桌面的两种版式里各自的主要按钮：没连接时的「连接」，连着时的「断开」。换版式时焦点从一颗交给另一颗。
+  final _connectFocus = FocusNode();
+  final _disconnectFocus = FocusNode();
 
   final _contentKey = GlobalKey();
   final _headerKey = GlobalKey();
@@ -249,7 +269,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     final proxies = context.read<HomeProxiesCubit>();
     final profileId = context.read<ProfileCubit>().state.profileId;
     final mode = context.read<VpnBloc>().state.clashMode?.currentMode;
-    if (_isDirect(mode)) {
+    if (isDirectMode(mode)) {
       // 直连不经过节点：只记模式，不把直连和某个节点记成一对
       SettingsStorage.instance.rememberLastMode(profileId: profileId, mode: mode!);
       return;
@@ -309,11 +329,16 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 选中项的自动选择组），新的节点出现时和它比，不和紧挨着的上一个状态比。离开已连接时清掉。
   String? _lastExitNode;
 
-  /// 界面看不见时换了节点：出口 IP 等回到前台再取。
+  /// 界面看不见时换了节点或出站模式：出口 IP 等回到前台再取。
   bool _exitIpStale = false;
   late final AppLifecycleListener _lifecycle;
 
-  /// 换了节点以后重新获取出口 IP。等 1 秒再取：测速时自动选择组可能接连换几次，只在停下以后
+  /// 鼠标操作的平台：到期还剩几天是按画的那一刻算的，应用常驻时过了零点要重画。每分钟看一次日期：
+  /// 定时到零点的话，电脑睡过零点再醒来会晚很久。触控的平台没有这个定时器，回到前台时看一次。
+  Timer? _dayCheck;
+  int _day = HomePageMobile.clock().day;
+
+  /// 换了节点或出站模式以后重新获取出口 IP。等 1 秒再取：测速时自动选择组可能接连换几次，只在停下以后
   /// 取一次。界面看不见时（后台、收进托盘）先不取：自动选择组定期测速也会换节点，没有人在看
   /// 的时候不去请求查询站点。
   void _refreshExitIp() {
@@ -333,10 +358,19 @@ class _HomePageMobileState extends State<HomePageMobile>
     _lifecycle = AppLifecycleListener(
       onShow: () {
         if (_exitIpStale) _refreshExitIp();
+        _checkDay();
       },
     );
     latencyVerdicts.tick.addListener(_onLatencyVerdict);
     connectPreparing.addListener(_onLatencyVerdict);
+    if (isDesktopPlatform) {
+      _dayCheck = Timer.periodic(const Duration(minutes: 1), (_) => _checkDay());
+    }
+  }
+
+  void _checkDay() {
+    final day = HomePageMobile.clock().day;
+    if (day != _day) setState(() => _day = day);
   }
 
   /// 测速的超时过了：当前节点没有结果时从「--」换成「超时」，重画一次。
@@ -346,13 +380,17 @@ class _HomePageMobileState extends State<HomePageMobile>
 
   @override
   void dispose() {
+    desktopHomeShowsFailure.value = false;
     _lifecycle.dispose();
     latencyVerdicts.tick.removeListener(_onLatencyVerdict);
     connectPreparing.removeListener(_onLatencyVerdict);
     _groupC.dispose();
     _pageScroll.dispose();
+    _connectFocus.dispose();
+    _disconnectFocus.dispose();
     _justConnectedTimer?.cancel();
     _groupCloseTimer?.cancel();
+    _dayCheck?.cancel();
     _unfold.dispose();
     super.dispose();
   }
@@ -379,8 +417,10 @@ class _HomePageMobileState extends State<HomePageMobile>
     // 测速结论只属于「这一次连接 + 这个订阅」：断开、重连、换订阅都清
     latencyVerdicts.useScope((profileId, proxyState is ProxyStarted));
 
-    // 服务未安装时弹提示对话框（验证检测链路用）。本次运行只弹一次。
+    // 服务未安装时问一次装不装（见 showServiceInstallDialog）。启动时只弹一次；
+    // 这里点了「以后再说」的，连接前还会再问（见 ensureServiceRunning）。
     // 状态来自 WindowsServiceCubit；加载完成后按状态触发一次弹窗副作用。
+    final windowsServiceCubit = context.read<WindowsServiceCubit>();
     final windowsServiceState = context
         .select<WindowsServiceCubit, WindowsServiceState>(
           (cubit) => cubit.state,
@@ -390,9 +430,12 @@ class _HomePageMobileState extends State<HomePageMobile>
         (windowsServiceState.status == WindowsServiceStatus.notInstalled ||
             windowsServiceState.status == WindowsServiceStatus.unknown)) {
       _windowsServicePromptShown = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _showNotInstalledDialog(windowsServiceState.status);
-      });
+      // 内核文件没有写成时装不上：不问，主页写着原因；写成以后连接前会问
+      if (windowsServiceCubit.canInstall) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showNotInstalledDialog();
+        });
+      }
     }
 
     // 失败的类别留到下一次开始连接或连上为止（error 是一次性字段，下一次状态变化就清掉）：
@@ -407,6 +450,12 @@ class _HomePageMobileState extends State<HomePageMobile>
         ? withPreparing(connectionPhaseOf(proxyState, hasError: hasError))
         : ConnectionPhase.idle;
     final connected = phase == ConnectionPhase.connected;
+    // 和电视主屏同一种看法（见 tvHomeShowsFailure）：读这两下，被盖住、重新露出来时会重建
+    desktopHomeShowsFailure.value =
+        isDesktopPlatform &&
+        hasSub &&
+        (ModalRoute.isCurrentOf(context) ?? true) &&
+        TickerMode.valuesOf(context).enabled;
 
     return MultiBlocListener(
       listeners: [
@@ -415,7 +464,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           listenWhen: (previous, current) =>
               exitIpChanged(previous.proxyState, current.proxyState),
           listener: (context, state) {
-            // 这一次取的就是最新的出口：界面看不见时换节点留下的那次不用再取
+            // 这一次取的就是最新的出口：界面看不见时换节点或出站模式留下的那次不用再取
             _exitIpStale = false;
             context.read<HomeConnectCubit>().refresh();
           },
@@ -489,6 +538,15 @@ class _HomePageMobileState extends State<HomePageMobile>
               previous.clashMode?.currentMode != current.clashMode?.currentMode,
           listener: (context, state) => _rememberLast(context),
         ),
+        // 连接中切换了出站模式：出口也变了，重新获取出口 IP。直连时没有当前节点，切回来又是
+        // 同一个节点，上面按节点名比的那一处看不到。上一个模式为空是刚连上、第一次收到模式，不取
+        BlocListener<VpnBloc, VpnState>(
+          listenWhen: (previous, current) =>
+              current.proxyState is ProxyStarted &&
+              previous.clashMode != null &&
+              previous.clashMode?.currentMode != current.clashMode?.currentMode,
+          listener: (context, state) => _refreshExitIp(),
+        ),
       ],
       // 鼠标操作的平台、在桌面主框架里：从上到下三层（见 _buildDesktop）
       child: isDesktopPlatform && DesktopShellScope.has(context)
@@ -496,6 +554,7 @@ class _HomePageMobileState extends State<HomePageMobile>
           ? MorphSwitch(
               // 和 _buildDesktop 里选版式的条件一致：连着就是已连接的版式
               stateKey: connected,
+              focusNode: connected ? _disconnectFocus : _connectFocus,
               child: _buildDesktop(profileId: profileId, phase: phase, connected: connected, hasSub: hasSub),
             )
           : Scaffold(
@@ -574,6 +633,8 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 context.push(AppRouter.editSub);
                               } else if (connected) {
                                 requestDisconnect(context);
+                              } else if (phase == ConnectionPhase.connecting) {
+                                requestCancelConnect(context);
                               } else {
                                 requestConnect(context);
                               }
@@ -600,7 +661,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     );
   }
 
-  /// 平板上的主页，节点那一栏列哪个代理组。用配置里的默认出站：没连接时内核还没有报代理组。默认出站
+  /// 平板和鼠标操作的平台上的主页，节点那一栏列哪个代理组。用配置里的默认出站：没连接时内核还没有报代理组。默认出站
   /// 不是代理组（直连、单个节点）时用第一个代理组；配置没读出来、里面没有代理组时为 null。
   String? _paneGroup(int profileId) =>
       context.select<SubscriptionItemCubit, String?>((c) => _paneGroupIn(c.state, profileId));
@@ -640,7 +701,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     if (profileId <= 0) {
       return LayoutBuilder(
         builder: (context, box) => homeShellLayoutOf(box.biggest, textScale: textScale) == HomeShellLayout.page
-            ? column
+            ? page
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -662,7 +723,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     // 这几块要订阅状态：在这里建好，不放进下面按大小排版的回调里
     final subscription = _buildSubscription(profileId);
     final node = _buildNode(connected, profileId);
-    final direct = connected && _isDirect(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
+    final direct = connected && isDirectMode(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
     final loaded = context.select<SubscriptionItemCubit, bool>((c) => c.state.items[profileId]?.singBox != null);
     // 配置文件不存在或解析不了，也没有上一次的配置：要和「还在读」分开
     final unreadable = !loaded &&
@@ -736,7 +797,8 @@ class _HomePageMobileState extends State<HomePageMobile>
           child: status,
         );
         return switch (homeShellLayoutOf(box.biggest, textScale: textScale)) {
-          HomeShellLayout.page => column,
+          // 横过来的手机：铺满页面区，和节点页、订阅页一样宽
+          HomeShellLayout.page => page,
           HomeShellLayout.split => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -779,12 +841,12 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 鼠标操作的平台上的主页。
   ///
   /// 手机上节点收在一行里、点开才展开，因为屏幕只有一列宽。电脑的窗口宽，从上到下三层：
-  /// 1. 状态带：底是连接状态的颜色。左边从上到下是连接状态（这一页最大的字，也是这一页的标题）、
-  ///    走的哪个节点、怎么选出来的、订阅还剩多少；右边是「断开」和此刻的网速。带的下边是最近
-  ///    一分钟的网速曲线。没连接时是另一种版式（[_buildDesktopIdle]）。
+  /// 1. 走的哪个节点（这一页最大的字，名字自己带国旗时前面一面大的），下面一行是「已连接」和订阅
+  ///    还剩多少，右上角是「断开」；再下面是此刻的网速和铺满整宽的最近一分钟的曲线。没有自己的
+  ///    底色：连没连上由窗口的外框说。没连接时是另一种版式（[_buildDesktopIdle]）。
   /// 2. 一排：出站模式和它的一句说明在左，出口在右。
   /// 3. 换节点：正在用的那一个代理组，上面一行是组名和「测速」，下面整宽的列表，点一下就换。
-  ///    占掉剩下的高度。
+  ///    占掉剩下的高度；剩下的放不下两行节点时（窗口矮、字号大）整页一起滚动。
   Widget _buildDesktop({
     required int profileId,
     required ConnectionPhase phase,
@@ -804,6 +866,9 @@ class _HomePageMobileState extends State<HomePageMobile>
     // 没连接是另一种版式，不是已连接的灰色版
     if (!connected) return _buildDesktopIdle(profileId: profileId, phase: phase, failed: failed);
     final mode = context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);
+    // 内核给的几个模式（三个词）：量它们写成一行要多宽
+    final modes = context.select<VpnBloc, List<String>?>((b) => b.state.clashMode?.modes);
+    final modeLabels = [for (final m in modes ?? const <String>[]) clashModeLabel(l10n, m)];
     final modeHint = switch (mode?.toLowerCase()) {
       'rule' => l10n.modeRuleHint,
       'global' => l10n.modeGlobalHint,
@@ -814,145 +879,194 @@ class _HomePageMobileState extends State<HomePageMobile>
     // 连着的时候订阅没了（profileId 是 0）也照画：状态词和内核报的节点都还在，只是没有订阅那一行
     final nodeHero = _deskNode(profileId);
     // 主页只管正在用的那一个代理组（和手机主页一样）；别的组在节点页
-    final homeGroup = context.select<HomeProxiesCubit, String?>((c) => c.state.defaultGroup);
+    // 默认出站不是代理组（直连、单个节点）时列第一个代理组，和平板一样
+    final homeGroup =
+        _paneGroup(profileId) ?? context.select<HomeProxiesCubit, String?>((c) => c.state.defaultGroup);
+    // 默认组能不能手动选。直连时 HomeProxiesCubit 是空的，看配置；一个组都没有时没有默认组
+    final canPick = context.select<SubscriptionItemCubit, bool>((c) {
+      final config = c.state.items[profileId]?.singBox;
+      if (config == null || config.groups.isEmpty) return false;
+      final group = config.defaultGroup;
+      return config.outbounds.any((o) => o.tag == group && o.type == OutboundType.selector);
+    });
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
         child: LayoutBuilder(
-          builder: (context, box) => Column(
+          builder: (context, box) {
+          // 块（按钮、切换、分隔线）到两边 edge；不在块里的字到 textEdge
+          const edge = DesktopLook.blockEdge, textEdge = DesktopLook.textEdge;
+          // 窗口很宽时每一层都铺满内容区：曲线是这一段的底边，停在中间像是没画完；
+          // 下面的节点比一张表宽时排成多列（见 ProxiesPageMobile），右边和曲线一起到内容区的边上
+          // 出口那一段：「出口」两个字和地址胶囊、刷新键。胶囊最宽 220（写得下完整的 IPv4）；
+          // 窄的时候让到 150，长地址截断
+          final chipBeside = box.maxWidth < 580 ? 150.0 : 220.0;
+          final exitLabel = '${l10n.exitIpShort}  ';
+          // 出站模式的三个词都写成一行、不缩小、左右至少留 6（选中的那一格有底色，字不贴着边）要多宽；
+          // 出口那一段最多多宽（胶囊按最宽的算）
+          const modeStyle = TextStyle(fontSize: AppType.s13);
+          final modeNeed = labelsWidth(context, modeLabels, style: modeStyle, pad: 6);
+          final exitMax = textLineWidth(context, exitLabel, const TextStyle(fontSize: 12)) + chipBeside + _MiniButton.widthOn(context);
+          final exitBelow = modeNeed > box.maxWidth - edge * 2 - 12 - exitMax;
+          // 出口自己占一行时不用再让
+          final chipMax = exitBelow ? 220.0 : chipBeside;
+          final exit = <Widget>[
+            ExcludeSemantics(child: Text(exitLabel, style: TextStyle(fontSize: 12, color: tone.mut))),
+            KeyedSubtree(
+              key: const ValueKey('home-strip'),
+              child: BlocBuilder<HomeConnectCubit, HomeConnectState>(
+                builder: (context, ipState) =>
+                    _buildStrip(phase, ipState, width: chipMax / 0.46, bare: true, speed: false, tight: true),
+              ),
+            ),
+          ];
+          // 内容区不够宽：出站模式的那一句说明写在那一排的下面。同排时开关和说明平分开关所在的那一段
+          // （出口同排时扣掉出口），开关分到的一半放不下三个词时也写到下面，三个词不折成两行
+          final modeRow = box.maxWidth - edge * 2 - (exitBelow ? 0 : 12 + exitMax);
+          final hintBelow = box.maxWidth < 660 || (modeRow - 14) / 2 < modeNeed;
+          final above = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // 第一层：左边是连接状态（这一页最大的字）、走的哪个节点、订阅还剩多少；右边是断开和此刻的网速
-                // 状态带：这一条不在白面上，底是已连接的颜色。
-                // 它和下面那张面的分界就是最近一分钟的网速曲线；没有流量时是一条平线
-                DecoratedBox(
-                  key: const ValueKey('home-band'),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      // 从内容面上分得开的填充色开始（浅色是面板色，深色是栏色），往内容面淡下去。
-                      // 浅色不用栏色：小字和红字压在上面不到 4.5:1
-                      colors: [
-                        DesktopLook.fill(tone),
-                        Color.lerp(DesktopLook.fill(tone), DesktopLook.sheet(tone, Theme.of(context).brightness), 0.4)!,
+              // 第一层：走的哪个节点、断开、此刻的网速和曲线
+              Column(
+                key: const ValueKey('home-band'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(textEdge, 18, edge, 0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: KeyedSubtree(key: const ValueKey('home-header'), child: nodeHero)),
+                        const SizedBox(width: 20),
+                        // 断开：侧栏的开关在别的页面上用
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Capsule(
+                            key: const ValueKey('home-disconnect'),
+                            focusNode: _disconnectFocus,
+                            size: CapsuleSize.header,
+                            color: DesktopLook.fill(tone),
+                            ghost: false,
+                            onTap: () => requestDisconnect(context),
+                            child: CapsuleLabel(l10n.actionDisconnect, size: CapsuleSize.header, color: tone.sel),
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                  child: Stack(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 18, 24, _waveHeight + 10),
-                        child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: KeyedSubtree(key: const ValueKey('home-header'), child: nodeHero)),
-                      ...[
-                        const SizedBox(width: 20),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // 断开：和没连接时中间那颗「连接」在同一处成对。侧栏的开关在别的页面上用
-                            Capsule(
-                              key: const ValueKey('home-disconnect'),
-                              size: CapsuleSize.header,
-                              color: DesktopLook.sheet(tone, Theme.of(context).brightness).withValues(alpha: 0.72),
-                              onTap: () => requestDisconnect(context),
-                              child: CapsuleLabel(l10n.actionDisconnect, size: CapsuleSize.header, color: tone.sel),
-                            ),
-                            const SizedBox(height: 10),
-                            SizedBox(
-                              // 两个读数连同单位要写得全（最宽是「999.9 KB/s」两个并排）
-                              // 系统文字放大时这一栏跟着变宽
-                              width: scaledExtent(context, (box.maxWidth * 0.3).clamp(196.0, 224.0)),
-                              child: const KeyedSubtree(key: ValueKey('home-speed'), child: SpeedHistory(hero: true)),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(textEdge, 18, textEdge, 0),
+                    // App 打开时内核已经连着（没看到这一次连接的开始）就没有「本次」：两个网速占满这一行
+                    child: ValueListenableBuilder<DateTime?>(
+                      valueListenable: LiveTraffic.since,
+                      builder: (context, since, _) => Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          const Expanded(flex: 3, child: KeyedSubtree(key: ValueKey('home-speed'), child: SpeedHistory(hero: true))),
+                          if (since != null) ...const [
+                            SizedBox(width: 16),
+                            // 这一次连接连了多久、用了多少：靠右，压在读数的底线上
+                            Flexible(
+                              flex: 2,
+                              child: Padding(
+                                padding: EdgeInsets.only(bottom: 4),
+                                child: Align(alignment: AlignmentDirectional.bottomEnd, child: SessionUsage()),
+                              ),
                             ),
                           ],
-                        ),
-                      ],
-                    ],
-                  ),
+                        ],
                       ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: _waveHeight,
-                        child: KeyedSubtree(
-                          key: const ValueKey('home-wave'),
-                          child: SpeedHistory.wave(
-                            fill: DesktopLook.sheet(tone, Theme.of(context).brightness),
-                            // 这一条只在已连接时画（没连接是另一种版式，见 _buildDesktopIdle）
-                            line: tone.dot,
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                  SizedBox(
+                    height: _waveHeight,
+                    child: KeyedSubtree(
+                      key: const ValueKey('home-wave'),
+                      child: SpeedHistory.wave(
+                        fill: DesktopLook.sheet(tone, Theme.of(context).brightness),
+                        line: DesktopTone.of(context).accent,
+                        trail: DesktopTone.of(context).trail,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               // 第二层：一排——出站模式和它的一句说明在左，出口在右。没有订阅时整层不画
               if (hasSub) ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 19, 0),
+                  padding: const EdgeInsets.symmetric(horizontal: edge),
                   child: KeyedSubtree(
                     key: const ValueKey('home-status'),
                     child: SizedBox(
-                      height: MediaQuery.textScalerOf(context).scale(56).clamp(56.0, 68.0),
+                      // 取整：下面的分隔线和节点列表才落在整像素上
+                      height: MediaQuery.textScalerOf(context).scale(56).clamp(56.0, 68.0).roundToDouble(),
                       child: Row(
                         children: [
-                          if (connected) ...[
-                            // 窄的时候开关跟着收窄，不把出口挤出去
-                            Flexible(
-                              child: KeyedSubtree(
-                                key: const ValueKey('home-mode'),
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 228),
-                                  child: ClashModeSwitch(itemHeight: PointerDensity.control),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                          ],
+                          // 开关和说明占一整段：它们用不完的宽度留在这一段里，出口才顶到右边
                           Expanded(
-                            // 那一句说明够宽时写在这一排里；不够宽时写在这一排的下面一行（见下）
-                            child: !connected || modeHint == null || box.maxWidth < 660
-                                ? const SizedBox.shrink()
-                                : Text(
-                                    modeHint,
-                                    key: const ValueKey('home-mode-hint'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 12, color: tone.mut),
+                            child: Row(
+                              children: [
+                                // 窄的时候开关跟着收窄，不把出口挤出去
+                                Flexible(
+                                  // 说明写在下面一行时，这一排空着的地方都给开关
+                                  fit: hintBelow ? FlexFit.tight : FlexFit.loose,
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    widthFactor: hintBelow ? null : 1,
+                                    child: KeyedSubtree(
+                                      key: const ValueKey('home-mode'),
+                                      child: ConstrainedBox(
+                                        // 按最长的那个词留出左右的空，和别的页的切换一样
+                                        constraints: BoxConstraints(
+                                          maxWidth: labelsWidth(context, modeLabels, style: modeStyle, pad: SegmentCell.pad),
+                                        ),
+                                        child: ClashModeSwitch(
+                                          itemHeight: deskExtent(context, PointerDensity.segment),
+                                          style: modeStyle,
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                          ),
-                          const SizedBox(width: 12),
-                          ExcludeSemantics(child: Text('${l10n.exitIpShort}  ', style: TextStyle(fontSize: 12, color: tone.mut))),
-                          KeyedSubtree(
-                            key: const ValueKey('home-strip'),
-                            child: BlocBuilder<HomeConnectCubit, HomeConnectState>(
-                              builder: (context, ipState) =>
-                                  _buildStrip(
-                                    phase,
-                                    ipState,
-                                    // 胶囊最宽 220（写得下完整的 IPv4）；窄的时候让到 150，长地址截断
-                                    width: (box.maxWidth < 580 ? 150 : 220) / 0.46,
-                                    bare: true,
-                                    speed: false,
-                                    tight: true,
+                                ),
+                                if (!hintBelow) ...[
+                                  const SizedBox(width: 14),
+                                  // 那一句说明够宽时写在这一排里；不够宽时写在这一排的下面一行（见下）
+                                  Expanded(
+                                    child: modeHint == null
+                                        ? const SizedBox.shrink()
+                                        : Text(
+                                            modeHint,
+                                            key: const ValueKey('home-mode-hint'),
+                                            // 字多的语言折成两行，这一排放得下
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(fontSize: 12, height: 1.4, color: tone.mut),
+                                          ),
                                   ),
+                                ],
+                              ],
                             ),
                           ),
+                          if (!exitBelow) ...[const SizedBox(width: 12), ...exit],
                         ],
                       ),
                     ),
                   ),
                 ),
-                // 出站模式的那一句说明：这一排放不下时自己占一行，不丢掉（三个词不解释，新用户不知道选哪个）
-                if (connected && modeHint != null && box.maxWidth < 660)
+                // 三个词和出口放不进一排：出口自己占一行，靠左，三个词不折成两截
+                if (exitBelow)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 0, 19, 8),
+                    padding: const EdgeInsets.fromLTRB(textEdge, 0, edge, 4),
+                    child: Row(children: exit),
+                  ),
+                // 出站模式的那一句说明：这一排放不下时自己占一行，不丢掉（三个词不解释，新用户不知道选哪个）
+                if (modeHint != null && hintBelow)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(textEdge, 0, textEdge, 8),
                     child: Text(
                       modeHint,
                       key: const ValueKey('home-mode-hint'),
@@ -962,17 +1076,43 @@ class _HomePageMobileState extends State<HomePageMobile>
                     ),
                   ),
               ],
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: line()),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: edge), child: line()),
               const SizedBox(height: 6),
-              // 第三层：换节点
-              Expanded(
-                child: KeyedSubtree(
-                  key: const ValueKey('home-nodes'),
-                  child: widget.nodesPane ?? ProxiesPageMobile(embedded: true, group: homeGroup),
+            ],
+          );
+          // 第三层：换节点
+          final nodes = KeyedSubtree(
+            key: const ValueKey('home-nodes'),
+            // 直连时没有在用的节点：写怎样才能选，不说「暂无节点」（订阅里有）；
+            // 换了模式也不能手动选时，只写不经过节点
+            child: isDirectMode(mode)
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        canPick ? l10n.directNodesHint : l10n.directNoProxy,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: tone.mut),
+                      ),
+                    ),
+                  )
+                : widget.nodesPane ?? ProxiesPageMobile(embedded: true, group: homeGroup),
+          );
+          final minNodes = deskExtent(context, _minNodesHeight);
+          return CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(child: above),
+              SliverLayoutBuilder(
+                builder: (context, view) => SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: math.max(minNodes, view.viewportMainAxisExtent - view.precedingScrollExtent),
+                    child: nodes,
+                  ),
                 ),
               ),
             ],
-          ),
+          );
+          },
         ),
       ),
     );
@@ -983,7 +1123,6 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 和没连接的那一页是同一个版式（加了订阅以后只换字和按钮，位置不跳）：标志，「还没有订阅」，
   /// 一句话说下一步和订阅从哪里来，一颗「添加订阅」，下面一行小字写快捷键。
   Widget _buildDesktopEmpty() {
-    final tone = AppTone.of(context);
     final l10n = S.of(context);
     final mac = defaultTargetPlatform == TargetPlatform.macOS;
     return Scaffold(
@@ -992,49 +1131,15 @@ class _HomePageMobileState extends State<HomePageMobile>
         bottom: false,
         child: KeyedSubtree(
           key: const ValueKey('home-empty'),
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SvgPicture.asset(
-                    'assets/images/logo.svg',
-                    width: 72,
-                    height: 72,
-                    colorFilter: ColorFilter.mode(tone.mut, BlendMode.srcIn),
-                    excludeFromSemantics: true,
-                  ),
-                  const SizedBox(height: 28),
-                  Text(
-                    l10n.noSubscriptionsYet,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: tone.ink),
-                  ),
-                  const SizedBox(height: 10),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 360),
-                    child: Text(
-                      l10n.firstRunHint,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: tone.mut, height: 1.5),
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-                  _IdleConnectButton(
-                    key: const ValueKey('home-empty-add'),
-                    label: l10n.addSubscription,
-                    busy: false,
-                    onTap: () => GoRouter.maybeOf(context)?.push(AppRouter.editSub),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    l10n.shortcutHint(desktopShortcutLabel(DesktopCommand.addSubscription, macOS: mac)),
-                    style: TextStyle(fontSize: 11, color: tone.mut),
-                  ),
-                ],
-              ),
-            ),
+          child: EmptyAction(
+            title: l10n.noSubscriptionsYet,
+            tip: l10n.firstRunHint,
+            actionKey: const ValueKey('home-empty-add'),
+            actionLabel: l10n.addSubscription,
+            onAction: () => GoRouter.maybeOf(context)?.push(AppRouter.editSub),
+            // 这一页没有标题，正居中
+            bottomInset: 0,
+            shortcut: l10n.shortcutHint(desktopShortcutLabel(DesktopCommand.addSubscription, macOS: mac)),
           ),
         ),
       ),
@@ -1052,7 +1157,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     final l10n = S.of(context);
     final connecting = phase == ConnectionPhase.connecting;
     final last = SettingsStorage.instance.lastUsedFor(profileId);
-    final lastDirect = _isDirect(last?.mode);
+    final lastDirect = isDirectMode(last?.mode);
     final willName = lastDirect ? l10n.directNoProxy : last?.node;
     final subName = context.select<SubscriptionItemCubit, String?>((c) => c.state.items[profileId]?.profile?.name);
     final entry = _watchEntry(profileId);
@@ -1065,6 +1170,29 @@ class _HomePageMobileState extends State<HomePageMobile>
         ? l10n.a11yDisconnecting
         : l10n.notConnected;
     final quiet = TextStyle(fontSize: 12, color: tone.mut, height: 1.4);
+    final openLogs = DesktopShellScope.openLogsOf(context);
+    // 订阅快用完、快到期或已经到期：写在订阅名后面，写法和已连接时状态带里的一样。平时不写
+    final profile = entry?.profile;
+    final sub = entry == null || profile == null
+        ? null
+        : summarizeSubscription(
+            usedBytes: entry.usedData,
+            totalBytes: entry.totalData,
+            expireAt: expiryDate(profile.expireAt),
+            now: HomePageMobile.clock(),
+          );
+    final subAlarm = [
+      if (sub != null && sub.trafficAlarm)
+        sub.traffic == TrafficKind.exhausted
+            ? l10n.dataUsedUp
+            : l10n.remainingShort('${sub.trafficNumber} ${sub.trafficUnit}'),
+      if (sub != null && sub.expiryAlarm)
+        switch (sub.expiry) {
+          ExpiryKind.today => l10n.expiresToday,
+          ExpiryKind.expired => l10n.expiredWord,
+          _ => l10n.expiresInDays(sub.days),
+        },
+    ].join(' · ');
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -1074,20 +1202,13 @@ class _HomePageMobileState extends State<HomePageMobile>
           child: Column(
             children: [
               Expanded(
-                child: Center(
+                child: PixelCenter(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        SvgPicture.asset(
-                          'assets/images/logo.svg',
-                          key: const ValueKey('home-idle-logo'),
-                          width: 72,
-                          height: 72,
-                          colorFilter: ColorFilter.mode(failed ? tone.mut : tone.sel, BlendMode.srcIn),
-                          excludeFromSemantics: true,
-                        ),
+                        const AsleepLogo(key: ValueKey('home-idle-logo')),
                         const SizedBox(height: 28),
                         Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1126,6 +1247,10 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 ? null
                                 : DesktopStatus.reasonText(l10n, kind ?? VpnErrorKind.other, detail);
                             if (reason == null) return const SizedBox.shrink();
+                            // 前面有一句「怎么办」时分开排：那一句是固定的说明，整句写出；下面的原文
+                            // 字小一号、颜色更淡，最多 2 行，悬停看全文，旁边能复制（那一句可能让人把原文发出去）
+                            final cut = reason.indexOf('\n');
+                            final rawText = cut < 0 ? reason : reason.substring(cut + 1);
                             return Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: ConstrainedBox(
@@ -1133,13 +1258,44 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 // 出现时读给读屏：这一页上原因只写在这里
                                 child: Semantics(
                                   liveRegion: true,
-                                  child: Text(
-                                    reason,
-                                    key: const ValueKey('home-idle-reason'),
-                                    textAlign: TextAlign.center,
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: quiet,
+                                  // 能选中、能复制：原因常要贴给别人看
+                                  child: SelectionArea(
+                                    // 右键的「复制」复制原文（没有提示句时就是整条），不用先选中（macOS 上右键会把选区换成一个词）
+                                    contextMenuBuilder: (context, region) =>
+                                        buildTextMenu(context, region.contextMenuAnchors, [
+                                          ContextMenuButtonItem(
+                                            type: ContextMenuButtonType.copy,
+                                            onPressed: () {
+                                              Clipboard.setData(ClipboardData(text: rawText));
+                                              region.hideToolbar();
+                                            },
+                                          ),
+                                        ]),
+                                    child: cut < 0
+                                        ? Text(
+                                            reason,
+                                            key: const ValueKey('home-idle-reason'),
+                                            textAlign: TextAlign.center,
+                                            maxLines: 3,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: quiet,
+                                          )
+                                        : Column(
+                                            key: const ValueKey('home-idle-reason'),
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                reason.substring(0, cut),
+                                                textAlign: TextAlign.center,
+                                                style: quiet.copyWith(color: tone.ink),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              _RawReason(
+                                                text: rawText,
+                                                style: quiet.copyWith(fontSize: 11),
+                                              ),
+                                            ],
+                                          ),
                                   ),
                                 ),
                               ),
@@ -1151,48 +1307,83 @@ class _HomePageMobileState extends State<HomePageMobile>
                           // 连接后会用哪个：一行小字，不是这一页的标题
                           ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 420),
-                            // 读屏仍然读成一句
-                            child: MergeSemantics(
-                              child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                // 极窄、字又放大时这一段也能截断，不把这一行撑破
-                                Flexible(
-                                  child: Text(
-                                    '${l10n.willUse}  ',
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    overflow: TextOverflow.fade,
-                                    style: TextStyle(fontSize: 13, color: tone.mut, height: 1.4),
-                                  ),
-                                ),
-                                Flexible(
-                                  flex: 4,
-                                  child: Text(
-                                      displayNodeName(willName),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: tone.ink, height: 1.4),
+                            // 一段字，放不下时从末尾截断；读屏读成一句
+                            child: FullTextTip(
+                              message: displayNodeName(willName),
+                              // 和节点列表一个写法：「|」前面的名字加粗，后面的说明淡色
+                              child: Text.rich(
+                                TextSpan(
+                                  text: '${l10n.willUse}  ',
+                                  children: [
+                                    TextSpan(
+                                      text: splitNodeName(willName).primary,
+                                      style: TextStyle(fontWeight: FontWeight.w600, color: tone.ink),
                                     ),
+                                    if (splitNodeName(willName).secondary case final note?) TextSpan(text: '  $note'),
+                                  ],
                                 ),
-                              ],
-                            ),
+                                key: const ValueKey('home-idle-node'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 13, color: tone.mut, height: 1.4),
+                              ),
                             ),
                           ),
                         ],
                         const SizedBox(height: 36),
-                        _IdleConnectButton(
-                          key: const ValueKey('home-idle-connect'),
-                          // 连接中：这颗键变成「取消」，点了停下这一次连接
-                          label: connecting
-                              ? l10n.cancel
-                              : failed
-                              ? l10n.retry
-                              : l10n.actionConnect,
-                          spokenLabel: connecting ? l10n.actionCancelConnect : null,
-                          cancel: connecting,
-                          busy: phase == ConnectionPhase.disconnecting,
-                          onTap: () => connecting ? requestCancelConnect(context) : requestConnect(context),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 4,
+                          children: [
+                            // 连接失败时按钮跟着原因走：订阅的配置内核读不了、或者读不到当前订阅的配置文件，
+                            // 再连一次也一样，按钮是「更新订阅」，更新好了接着连接
+                            ValueListenableBuilder<String?>(
+                              valueListenable: DesktopLog.failureReason,
+                              builder: (context, detail, _) {
+                                final kind = context.select<VpnBloc, VpnErrorKind?>((b) => b.state.failure);
+                                final hint = failed && (kind ?? VpnErrorKind.other) == VpnErrorKind.other && detail != null
+                                    ? VpnErrorText.hintOf(detail)
+                                    : null;
+                                final update = !connecting && (hint == VpnErrorHint.badConfig || (failed && kind == VpnErrorKind.configMissing));
+                                // 直接看这个订阅的更新状态：读不到配置文件时条目没有 profile，_watchEntry 给的是 null。
+                                // 条目还在从文件读（isLoading）时 syncStatus 也是 loading，那不算在更新
+                                final syncing = context.select<SubscriptionItemCubit, bool>((c) {
+                                  final e = c.state.items[profileId];
+                                  return e != null && !e.isLoading && e.syncStatus == SyncStatus.loading;
+                                });
+                                return IdleActionButton(
+                                  key: const ValueKey('home-idle-connect'),
+                                  focusNode: _connectFocus,
+                                  // 连接中：这颗键变成「取消」，点了停下这一次连接
+                                  label: connecting
+                                      ? l10n.cancel
+                                      : update
+                                      ? l10n.syncSubscription
+                                      : failed
+                                      ? l10n.retry
+                                      : l10n.actionConnect,
+                                  spokenLabel: connecting ? l10n.actionCancelConnect : null,
+                                  quiet: connecting,
+                                  // 订阅正在更新：转一圈，不接第二次
+                                  busy:
+                                      phase == ConnectionPhase.disconnecting ||
+                                      (update && syncing),
+                                  onTap: () => connecting
+                                      ? requestCancelConnect(context)
+                                      : update
+                                      ? _syncThenConnect(profileId)
+                                      : requestConnect(context),
+                                );
+                              },
+                            ),
+                            if (failed && openLogs != null)
+                              IdleActionButton(
+                                key: const ValueKey('home-idle-logs'),
+                                label: l10n.viewLogs,
+                                quiet: true,
+                                onTap: openLogs,
+                              ),
+                          ],
                         ),
                       ],
                     ),
@@ -1201,13 +1392,27 @@ class _HomePageMobileState extends State<HomePageMobile>
               ),
               // 最下面一行：订阅是哪个，现在的出口
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 19, 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      // 量这一段有多宽：更新失败那一行最多占满它（见下）
-                      child: LayoutBuilder(
+                padding: const EdgeInsets.fromLTRB(DesktopLook.textEdge, 0, DesktopLook.blockEdge, 10),
+                child: LayoutBuilder(
+                  builder: (context, line) {
+                    final exitLabel = '${l10n.exitIpShort}  ';
+                    final exitFixed = textLineWidth(context, exitLabel, quiet) + _MiniButton.widthOn(context);
+                    final failNeed = _SubSyncFailed.minWidthOn(context) + 8;
+                    // 更新失败那一行和红字各占一半（见下）
+                    final subNeed = !_syncFailedShown(entry)
+                        ? 0.0
+                        : subName != null && subAlarm.isNotEmpty
+                        ? failNeed * 2
+                        : failNeed;
+                    // 和出口放不进一行（窗口窄、系统字号调大）：出口写到下面一行
+                    final exitBelow = line.maxWidth - 12 - exitFixed - 220 < subNeed;
+                    // 更新失败的原因有几行时，名字和红字对着它的第一行（那一行上面留了 2）
+                    final wraps = _syncFailedShown(entry) && syncFailureWraps(entry?.failure);
+                    final firstLine = EdgeInsets.only(top: wraps ? 2 : 0);
+                    // 量这一段有多宽：更新失败那一行最多占满它（见下）
+                    final subLine = LayoutBuilder(
                         builder: (context, room) => Row(
+                        crossAxisAlignment: wraps ? CrossAxisAlignment.start : CrossAxisAlignment.center,
                         children: [
                           // 后面跟着更新失败那一行时：名字最多 180。那一行先按自己的宽度排，名字用剩下的：
                           // 窗口窄的时候先截断的是名字，「重试」留着
@@ -1215,18 +1420,61 @@ class _HomePageMobileState extends State<HomePageMobile>
                             Flexible(
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(maxWidth: 180),
-                                child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet),
+                                child: FullTextTip(
+                                  message: subName,
+                                  child: Padding(
+                                    padding: firstLine,
+                                    child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet),
+                                  ),
+                                ),
                               ),
                             )
                           else if (subName != null)
-                            Flexible(child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet)),
+                            Flexible(
+                              child: FullTextTip(
+                                message: subName,
+                                child: Text(subName, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet),
+                              ),
+                            ),
+                          // 红字不截断：放不下时换行，先截断的是名字
+                          if (subName != null && subAlarm.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: math.max(0, room.maxWidth * (_syncFailedShown(entry) ? 0.5 : 1) - 8),
+                              ),
+                              child: Padding(
+                                padding: firstLine,
+                                child: Text(
+                                  subAlarm,
+                                  key: const ValueKey('home-idle-sub-alarm'),
+                                  style: quiet.copyWith(color: tone.bad),
+                                ),
+                              ),
+                            ),
+                          ],
                           if (_syncFailedShown(entry)) ...[
                             const SizedBox(width: 8),
                             ConstrainedBox(
-                              constraints: BoxConstraints(maxWidth: room.maxWidth > 8 ? room.maxWidth - 8 : 0),
+                              constraints: BoxConstraints(
+                                maxWidth: math.max(
+                                  0,
+                                  // 换行的长句占不满时也给名字留出地方
+                                  room.maxWidth *
+                                          (subName == null
+                                              ? 1
+                                              : subAlarm.isNotEmpty
+                                              ? 0.5
+                                              : wraps
+                                              ? 0.85
+                                              : 1) -
+                                      8,
+                                ),
+                              ),
                               child: _SubSyncFailed(
                                 profileId: profileId,
                                 failure: entry?.failure,
+                                nodes: _failedNames(entry),
                                 busy: entry?.syncStatus == SyncStatus.loading,
                                 color: tone.mut,
                               ),
@@ -1234,18 +1482,31 @@ class _HomePageMobileState extends State<HomePageMobile>
                           ],
                         ],
                       ),
+                      );
+                    final exit = <Widget>[
+                      ExcludeSemantics(child: Text(exitLabel, style: quiet)),
+                      KeyedSubtree(
+                        key: const ValueKey('home-strip'),
+                        child: BlocBuilder<HomeConnectCubit, HomeConnectState>(
+                          builder: (context, ipState) => _buildStrip(
+                            phase,
+                            ipState,
+                            width: (exitBelow ? (line.maxWidth - exitFixed).clamp(0.0, 220.0) : 220.0) / 0.46,
+                            bare: true,
+                            speed: false,
+                            tight: true,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    ExcludeSemantics(child: Text('${l10n.exitIpShort}  ', style: quiet)),
-                    KeyedSubtree(
-                      key: const ValueKey('home-strip'),
-                      child: BlocBuilder<HomeConnectCubit, HomeConnectState>(
-                        builder: (context, ipState) =>
-                            _buildStrip(phase, ipState, width: 220 / 0.46, bare: true, speed: false, tight: true),
-                      ),
-                    ),
-                  ],
+                    ];
+                    if (!exitBelow) {
+                      return Row(children: [Expanded(child: subLine), const SizedBox(width: 12), ...exit]);
+                    }
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [subLine, Row(children: exit)],
+                    );
+                  },
                 ),
               ),
             ],
@@ -1253,6 +1514,14 @@ class _HomePageMobileState extends State<HomePageMobile>
         ),
       ),
     );
+  }
+
+  /// 更新 [profileId] 这个订阅（和主页上订阅更新失败那一行的「重试」同一条路），更新好了接着连接。
+  /// 没更新成功时不连接：失败的原因写在页面最下面那一行。
+  void _syncThenConnect(int profileId) {
+    syncFromSubscriptionsPage(context, context.read<SubscriptionItemCubit>(), profileId, S.of(context)).then((ok) {
+      if (ok && mounted) requestConnect(context);
+    });
   }
 
   /// 在 [group] 里手动选别的成员，能不能换到 [node] 以外的节点。自动选择组不能手动选；成员是
@@ -1274,70 +1543,20 @@ class _HomePageMobileState extends State<HomePageMobile>
         .any((tag) => tag != node && !notNodes.contains(tag));
   }
 
-  /// 状态带下边那条网速曲线占多高。
-  static const double _waveHeight = 64;
+  /// 网速曲线占多高。
+  static const double _waveHeight = 80;
 
-  /// 状态带里的节点名（最多两行），测速超时时右边跟一句提示 [hint]（一行）。
-  ///
-  /// 节点名的行数按没有提示时的定：提示出现时不多折一行，下面的节点列表就不会移动，
-  /// 放不下时在原来的行数里截断。提示先用节点名用不完的宽度，不够时两段各占一半。
-  Widget _deskNodeName(String name, TextStyle style, String? hint, TextStyle hintStyle) {
-    Widget row(int nameLines, [List<Widget> after = const []]) => Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        Flexible(
-          child: Text(
-            name,
-            key: const ValueKey('home-node-name'),
-            maxLines: nameLines,
-            overflow: TextOverflow.ellipsis,
-            style: style,
-          ),
-        ),
-        ...after,
-      ],
-    );
-    if (hint == null) return row(2);
-    const gap = 10.0;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final painter = TextPainter(
-          text: TextSpan(text: name, style: DefaultTextStyle.of(context).style.merge(style)),
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-          locale: Localizations.maybeLocaleOf(context),
-          maxLines: 2,
-        )..layout(maxWidth: box.maxWidth);
-        final lines = painter.computeLineMetrics().length.clamp(1, 2);
-        final nameWidth = painter.width;
-        painter.dispose();
-        final room = box.maxWidth - gap;
-        return row(lines, [
-          const SizedBox(width: gap),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: math.max(0, math.max(room / 2, room - nameWidth))),
-            child: Text(
-              hint,
-              key: const ValueKey('home-node-timeout'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: hintStyle,
-            ),
-          ),
-        ]);
-      },
-    );
-  }
+  /// 电脑的主页上节点那一段至少多高：表头、一个小标题和两行节点。
+  static const double _minNodesHeight = 148;
 
-  /// 电脑上主页状态带的左半（只在已连接时画）：连接状态（这一页最大的字）、节点名、这个节点是
-  /// 怎么选出来的、订阅一行。这里不能点（要换节点，下面就是列表）。
+  /// 电脑上主页的最上面（只在已连接时画）：国旗（节点名自己带的才有）、节点名（这一页最大的字）和
+  /// 它是怎么选出来的，下面一行是「已连接」和订阅。这里不能点（要换节点，下面就是列表）。
   Widget _deskNode(int profileId) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
     final node = context.select<HomeProxiesCubit, ClientGroupItem?>((c) => c.state.selectedGroupItem);
     final mode = context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);
-    final direct = _isDirect(mode);
+    final direct = isDirectMode(mode);
     // 刚连上的头一两秒内核还没报出当前节点：先写上次用的那个
     final pendingName = !direct && node == null && _justConnected
         ? SettingsStorage.instance.lastUsedFor(profileId)?.node
@@ -1377,8 +1596,7 @@ class _HomePageMobileState extends State<HomePageMobile>
       name = '--';
       color = tone.mut;
     }
-    // 逐个测速时当前节点没有测通：写在节点名右边，不另起一行——下面就是节点列表，它不能在人要点的时候移动。
-    // 下面列的是默认组：在它里面换不到别的节点时，不说换节点
+    // 逐个测速时当前节点没有测通。下面列的是默认组：在它里面换不到别的节点时，不说换节点
     final String? timeoutText;
     if (direct || node == null || !latencyVerdicts.nodeFailed(node.tag, urlTestTime: node.urlTestTime)) {
       timeoutText = null;
@@ -1394,6 +1612,7 @@ class _HomePageMobileState extends State<HomePageMobile>
             usedBytes: entry.usedData,
             totalBytes: entry.totalData,
             expireAt: expiryDate(profile.expireAt),
+            now: HomePageMobile.clock(),
           );
     final left = switch (sub?.traffic) {
       TrafficKind.remaining => l10n.remainingShort('${sub!.trafficNumber} ${sub.trafficUnit}'),
@@ -1408,197 +1627,203 @@ class _HomePageMobileState extends State<HomePageMobile>
       _ => null,
     };
     final parts = splitNodeName(name);
+    final (flag, title) = splitFlag(parts.primary);
     final under = [?how, ?parts.secondary].join(' · ');
-    final quiet = TextStyle(fontSize: 12, color: DesktopLook.onBand(tone), height: 1.35);
-    return KeyedSubtree(
-      key: const ValueKey('home-node'),
-      child: Padding(
-        // 左右各 10：和下面列表里每一行的字对齐
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-        Semantics(
-          container: true,
-          // 看得见的都读得到：状态、节点名（含「|」后面的部分）、怎么选出来的、订阅。
-          // 订阅更新失败那一行在这一句的外面：它里面有「重试」，要能单独走到
-          label: [
-            l10n.connected,
-            name == '--' ? null : spokenNodeName(name, l10n.a11ySeparator),
-            ?timeoutText,
-            ?how,
-            profile?.name,
-            ?left,
-            ?due,
-          ].nonNulls.join(l10n.a11ySeparator),
-          child: ExcludeSemantics(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+    final quiet = TextStyle(fontSize: 13, color: tone.mut, height: 1.35);
+    // 直连时流量不走代理，不写「已连接」
+    final stateWord = direct ? l10n.connectedDirect : l10n.connected;
+    final state = Text(
+      stateWord,
+      key: const ValueKey('home-state'),
+      maxLines: 1,
+      style: quiet.copyWith(color: DesktopTone.of(context).accent, fontWeight: FontWeight.w700),
+    );
+    // 测速超时写在「已连接」的后面，不另起一行：下面就是节点列表，它不能在人要点的时候移动
+    Widget firstLine(List<Widget> rest) => Row(
+      children: [
+        state,
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
               children: [
-                // 连没连上：这一页最大的字
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(color: tone.dot, shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 9),
-                    Flexible(
-                      child: Text(
-                          l10n.connected,
-                          key: const ValueKey('home-state'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: tone.sel, height: 1.2),
-                        ),
-                    ),
-                  ],
-                ),
-                // 和下面的节点名隔开：两行粗体贴在一起会读成一块
-                const SizedBox(height: 10),
-                // 走的哪个节点：小一级，写全名，放不下折成两行
-                // 在下面的列表里换了节点：这两行原位淡一下换成新的（见 ContentSwap），不移动
-                ContentSwap(
-                  id: '${parts.primary}\n$under',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _deskNodeName(
-                        parts.primary,
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: color, height: 1.35),
-                        timeoutText,
-                        quiet.copyWith(color: tone.bad, fontWeight: FontWeight.w600),
-                      ),
-                      // 这个节点是怎么选出来的（经过哪个组）。直接手动选的不写
-                      if (under.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            under,
-                            key: const ValueKey('home-node-facts'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: quiet,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                if (profile != null)
-                  Padding(
-                    // 订阅是另一组：和上面的节点隔开一段
-                    padding: const EdgeInsets.only(top: 16),
-                    // 流量和到期按自己的宽度排，订阅名用剩下的（放不下就截断：它在订阅页也看得到）。
-                    // 这一行比流量和到期还窄时，那两项各占一半、各自截断
-                    child: LayoutBuilder(
-                      builder: (context, box) => Row(
-                        key: const ValueKey('home-sub-line'),
-                        children: [
-                          // 写明这一行说的是订阅（光写名字看不出是什么）。这一带重的只有状态词和节点名：
-                          // 订阅名不用粗体深蓝，比旁边的小字深一档
-                          Flexible(
-                            child: Text.rich(
-                              TextSpan(
-                                text: '${l10n.subscriptionLabel}  ',
-                                children: [
-                                  TextSpan(
-                                    text: profile.name,
-                                    style: TextStyle(fontWeight: FontWeight.w600, color: tone.ink),
-                                  ),
-                                ],
-                              ),
-                              key: const ValueKey('home-sub-name'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: quiet,
-                            ),
-                          ),
-                          if (left != null || due != null)
-                            ConstrainedBox(
-                              constraints: BoxConstraints(maxWidth: box.maxWidth),
-                              child: Padding(
-                                padding: const EdgeInsetsDirectional.only(start: 10),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (left != null)
-                                      Flexible(
-                                        child: Text(
-                                          left,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: quiet.copyWith(color: sub!.trafficAlarm ? tone.bad : null),
-                                        ),
-                                      ),
-                                    if (left != null && due != null) const SizedBox(width: 10),
-                                    if (due != null)
-                                      Flexible(
-                                        child: Text(
-                                          due,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: quiet.copyWith(color: sub!.expiryAlarm ? tone.bad : null),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+                if (timeoutText != null) ...[
+                  const SizedBox(width: 10),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: math.max(0, box.maxWidth * (rest.isEmpty ? 1 : 0.7) - 10)),
+                    child: Text(
+                      timeoutText,
+                      key: const ValueKey('home-node-timeout'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: quiet.copyWith(color: tone.bad, fontWeight: FontWeight.w600),
                     ),
                   ),
+                ],
+                ...rest,
               ],
             ),
           ),
         ),
-            // 当前订阅更新失败要在主页看得到：自己占一行（和上面一行挤在一起时，窄窗口放不下）
-            if (profile != null && _syncFailedShown(entry))
-              Padding(
-                key: const ValueKey('home-sub-failed'),
-                padding: const EdgeInsets.only(top: 3),
-                child: _SubSyncFailed(
-                  profileId: profileId,
-                  failure: entry?.failure,
-                  busy: entry?.syncStatus == SyncStatus.loading,
-                  color: DesktopLook.onBand(tone),
+      ],
+    );
+    Widget dot() => Text(' · ', style: quiet);
+    // 订阅那一行的整句：哪一段被截断，鼠标停上去都看到这一句
+    final subLine = [profile?.name, left, due].nonNulls.join(' · ');
+    final subName = profile == null
+        ? null
+        : Flexible(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 10),
+              child: FullTextTip(
+                message: subLine,
+                child: Text(
+                  profile.name,
+                  key: const ValueKey('home-sub-name'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: quiet,
                 ),
               ),
-          ],
-        ),
+            ),
+          );
+    List<Widget> usage({required bool flexible}) {
+      Widget part(String text, bool alarm) {
+        final label = FullTextTip(
+          message: subLine,
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: quiet.copyWith(color: alarm ? tone.bad : null),
+          ),
+        );
+        return flexible ? Flexible(child: label) : label;
+      }
+
+      return [
+        if (left != null) part(left, sub!.trafficAlarm),
+        if (left != null && due != null) dot(),
+        if (due != null) part(due, sub!.expiryAlarm),
+      ];
+    }
+
+    return KeyedSubtree(
+      key: const ValueKey('home-node'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            container: true,
+            // 看得见的都读得到：状态、节点名（含「|」后面的部分）、怎么选出来的、订阅。
+            // 订阅更新失败那一行在这一句的外面：它里面有「重试」，要能单独走到
+            label: [
+              stateWord,
+              name == '--' ? null : spokenNodeName(name, l10n.a11ySeparator),
+              ?timeoutText,
+              ?how,
+              profile?.name,
+              ?left,
+              ?due,
+            ].nonNulls.join(l10n.a11ySeparator),
+            child: ExcludeSemantics(
+              child: Row(
+                children: [
+                  if (flag != null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 14),
+                      // 是一张图，不跟着系统文字放大
+                      child: FlagBadge(
+                        flag,
+                        key: const ValueKey('home-node-flag'),
+                        textScaler: TextScaler.noScaling,
+                        fontSize: 44,
+                        height: 1.1,
+                      ),
+                    ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // 在下面的列表里换了节点：这一行原位淡一下换成新的（见 ContentSwap），不移动
+                        ContentSwap(
+                          id: '$title\n$under',
+                          child: FullTextTip(
+                            message: [displayNodeName(name), ?how].join(' · '),
+                            child: Text.rich(
+                              TextSpan(
+                                text: title,
+                                children: [
+                                  if (under.isNotEmpty)
+                                    TextSpan(
+                                      text: '  $under',
+                                      style: quiet.copyWith(fontWeight: AppType.medium),
+                                    ),
+                                ],
+                              ),
+                              key: const ValueKey('home-node-name'),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              // 每一行固定一样高：汉字和拉丁字母混在一行时会高出 2，换节点、切到直连时下面整块会动
+                              strutStyle: const StrutStyle(fontSize: 24, height: 1.2, forceStrutHeight: true),
+                              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color, height: 1.2),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        LayoutBuilder(
+                          key: const ValueKey('home-sub-line'),
+                          builder: (context, box) {
+                            final more = left != null || due != null;
+                            // 一行排不下时流量和到期自己占一行；按宽度定，和有没有超时提示无关
+                            if (more && box.maxWidth < scaledExtent(context, 340)) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  firstLine([?subName]),
+                                  // 一行写不下时到期写到下一行，不截断
+                                  Wrap(children: usage(flexible: false)),
+                                ],
+                              );
+                            }
+                            return firstLine([
+                              ?subName,
+                              // 流量和到期按自己的宽度排，订阅名用剩下的；有超时提示时一起让
+                              if (more) dot(),
+                              ...usage(flexible: timeoutText != null),
+                            ]);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          // 当前订阅更新失败要在主页看得到：自己占一行（和上面一行挤在一起时，窄窗口放不下）
+          if (profile != null && _syncFailedShown(entry))
+            Padding(
+              key: const ValueKey('home-sub-failed'),
+              padding: const EdgeInsets.only(top: 3),
+              child: _SubSyncFailed(
+                profileId: profileId,
+                failure: entry?.failure,
+                nodes: _failedNames(entry),
+                busy: entry?.syncStatus == SyncStatus.loading,
+                color: tone.mut,
+              ),
+            ),
+        ],
       ),
     );
   }
 
-  /// 弹出"系统服务未安装"提示对话框（验证检测链路用）。
-  ///
-  /// 正文末尾附带实际 [status] 枚举名，便于一眼确认检测链路返回值（验证用）。
-  void _showNotInstalledDialog(WindowsServiceStatus status) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(S.of(context).serviceNotInstalledTitle),
-        content: Text(
-          '${S.of(context).serviceNotInstalledMessage}\n'
-          '${S.of(context).detectedServiceStatus(status.name)}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              context.read<WindowsServiceCubit>().install();
-              Navigator.of(dialogContext).pop();
-            },
-            child: Text(S.of(context).ok),
-          ),
-        ],
-      ),
-      barrierDismissible: false,
-    );
+  /// 启动时没有检测到系统服务：问装不装（见 [showServiceInstallDialog]）。
+  void _showNotInstalledDialog() {
+    showServiceInstallDialog(context, install: context.read<WindowsServiceCubit>().install);
   }
 
   // —— 页头：品牌、状态、读数。都是文字，不能点 ——
@@ -1606,15 +1831,14 @@ class _HomePageMobileState extends State<HomePageMobile>
   Widget _buildHeader(ConnectionPhase phase) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
+    final direct = isDirectMode(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
     final word = switch (phase) {
       ConnectionPhase.idle => l10n.notConnected,
       ConnectionPhase.connecting => l10n.connecting,
-      ConnectionPhase.connected => l10n.connected,
+      ConnectionPhase.connected => direct ? l10n.connectedDirect : l10n.connected,
       ConnectionPhase.disconnecting => l10n.disconnecting,
       ConnectionPhase.failed => l10n.connectFailed,
     };
-    // 页头左边（图标、应用名）的上提量：只在状态词含汉字时提，两边都是字母时不提（见下面的说明）
-    final headerLift = CjkLift.hasCjk(word) ? const Offset(0, -1) : Offset.zero;
     return SizedBox(
       height: 44,
       // 状态词最宽到「这一行减去图标和缝」：再宽就整体缩小，不把这一行撑破
@@ -1623,20 +1847,13 @@ class _HomePageMobileState extends State<HomePageMobile>
         builder: (_, box) => Row(
         children: [
           const SizedBox(width: 2),
-          // 图标和应用名上提 1 个逻辑像素（只挪画的位置）。几何上这一行左右是同一条中线，
-          // 但右边的状态词是汉字，墨迹顶到字框上沿；左边是带小写字母的拉丁字，墨迹集中在下半。
-          // 不提的话左边看起来比右边低（在真机上看得出来）。英文界面两边都是
-          // 字母，不提
-          Transform.translate(
-            offset: headerLift,
-            child: SvgPicture.asset(
-              'assets/images/logo.svg',
-              width: 22,
-              height: 22,
-              colorFilter: ColorFilter.mode(tone.sel, BlendMode.srcIn),
-              // 装饰：读屏不停在一张没有名字的图上
-              excludeFromSemantics: true,
-            ),
+          SvgPicture.asset(
+            'assets/images/logo.svg',
+            width: 22,
+            height: 22,
+            colorFilter: ColorFilter.mode(tone.sel, BlendMode.srcIn),
+            // 装饰：读屏不停在一张没有名字的图上
+            excludeFromSemantics: true,
           ),
           const SizedBox(width: 8),
           // 字号放得很大、状态词又长（英文）时，应用名让出地方并截断；状态词必须完整
@@ -1650,10 +1867,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                   TextStyle(fontSize: AppType.s16, fontWeight: FontWeight.w700, color: tone.ink),
                   name.maxWidth,
                 );
-                return Transform.translate(
-                  offset: headerLift,
-                  child: Text(l10n.appTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
-                );
+                return Text(l10n.appTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
               },
             ),
           ),
@@ -1720,35 +1934,48 @@ class _HomePageMobileState extends State<HomePageMobile>
       CapsuleSize.readout,
       tone.ink,
     ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
-    // 网速分两行，用 10 号
-    final speedSmall = small.copyWith(fontSize: 10);
-    final speedStrong = strong.copyWith(fontSize: 10);
-    return SizedBox(
+    // 字号调大以后地址和网速一行放不下：网速换到下一行，两样都写全、都跟着字号放大
+    final stacked = speed && !tight && largeTextOf(context);
+    // 网速分两行，用 10 号；单独一行时地方够，用 11 号
+    final speedSmall = small.copyWith(fontSize: stacked ? 11 : 10);
+    final speedStrong = strong.copyWith(fontSize: stacked ? 11 : 10);
+    // 右键菜单：复制地址（左键是遮蔽 / 显示）；遮蔽着、还没取到时没有菜单
+    final menu = [
+      if (isDesktopPlatform && !(hideIp || loading || failed) && (ipState.ipInfo?.ip ?? '').isNotEmpty)
+        ContextMenuItem(label: l10n.copyAddress, onSelected: () => copyText(context, ipState.ipInfo!.ip)),
+    ];
+    final rowWidth = width ?? MediaQuery.sizeOf(context).width.clamp(0, 600);
+    // 字再大一些时，前面的「出口 IP」也让出地方，地址才写得全（地址本身看得出是什么；写着「已隐藏」
+    // 「未取到」时留着）
+    final label = !bare && !(stacked && MediaQuery.textScalerOf(context).scale(10) > 16 && !hideIp && !failed);
+    final line = SizedBox(
       // 这一行的高度就是刷新键可点的高度
       height: pointerExtent(48),
       child: Row(
         // [tight]：只占内容那么宽（电脑上它靠右排在一排的末尾）
         mainAxisSize: tight ? MainAxisSize.min : MainAxisSize.max,
         children: [
-          if (!bare) ...[
-          const SizedBox(width: 4),
-          // 「出口」两个字并进胶囊的读屏名称里，不单独读一次
-          ExcludeSemantics(child: Text('${l10n.exitShort} ', style: small)),
+          if (label) ...[
+          const SizedBox(width: 2),
+          // 「出口 IP」并进胶囊的读屏名称里，不单独读一次
+          // 屏窄又放大了字号时它让出地方：地址本身看得出是什么
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: rowWidth * 0.22),
+            child: ExcludeSemantics(
+              child: Text('${l10n.exitIpShort} ', maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+            ),
+          ),
           ],
           // 出口 IP 是一块小胶囊：点它遮蔽，再点显示。被遮蔽的是地址，所以直接点地址，
           // 不另外放一颗键。有底色表示能点；里面的小眼睛说明点了会怎样。
-          // 最多占半行（IPv6 很长），右边的网速或提示靠右
-          // 右键菜单：复制地址（左键是遮蔽 / 显示）；遮蔽着、还没取到时没有菜单
-          ContextMenuRegion(
-            items: [
-              if (isDesktopPlatform && !(hideIp || loading || failed) && (ipState.ipInfo?.ip ?? '').isNotEmpty)
-                ContextMenuItem(label: l10n.copyAddress, onSelected: () => copyText(context, ipState.ipInfo!.ip)),
-            ],
+          // 最多占半行（IPv6 很长），右边的网速或提示靠右。网速在下一行时，这一行剩下的都给它
+          Flexible(flex: stacked ? 1 : 0, child: ContextMenuRegion(
+            items: menu,
             child: Capsule(
             key: const ValueKey('exit-ip-chip'),
             // 读数类：看得见的胶囊高 26（系统字号调大时跟着长高），可点的高度 48
             size: CapsuleSize.readout,
-            maxWidth: (width ?? MediaQuery.sizeOf(context).width.clamp(0, 600)) * 0.46,
+            maxWidth: stacked ? null : rowWidth * 0.46,
             padding: const EdgeInsets.only(left: 9, right: 8),
             color: isDesktopPlatform ? DesktopLook.fill(tone) : tone.card,
             // 读屏：名称说内容，点按提示说动作
@@ -1761,6 +1988,7 @@ class _HomePageMobileState extends State<HomePageMobile>
               ip: ipState.ipInfo?.ip,
             ),
             tapHint: hideIp ? l10n.showExitIp : l10n.hideExitIp,
+            customSemanticsActions: contextMenuSemanticsActions(menu),
             onTap: () {
               setState(() => SettingsStorage().hideExitIp = !hideIp);
               // 画面上是文字和小眼睛换了；读屏对已聚焦节点的名称变化不一定重读，播报一句
@@ -1777,17 +2005,21 @@ class _HomePageMobileState extends State<HomePageMobile>
                     child: AnimatedOpacity(
                       // 加载时地址变淡；遮蔽时写的是「已隐藏」，不跟着变淡
                       opacity: chip.dim ? 0.3 : 1,
-                      duration: Motion.fade,
-                      // 「已隐藏」「未取到」是汉字：墨迹挪到胶囊正中（地址是数字，不动）
-                      child: CjkLift(
-                        text: ipText,
-                        fontSize: AppType.s11,
-                        child: Text(
-                          ipText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          // 查不到时写灰色的小字「未取到」。遮蔽时写的是「已隐藏」，样式不跟着变
-                          style: failed && !hideIp ? small : strong,
+                      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
+                      // 很长的 IPv6 地址在胶囊里写不全：鼠标停上去看完整地址
+                      child: FullTextTip(
+                        message: ipText,
+                        // 「已隐藏」「未取到」是汉字：墨迹挪到胶囊正中（地址是数字，不动）
+                        child: CjkLift(
+                          text: ipText,
+                          fontSize: AppType.s11,
+                          child: Text(
+                            ipText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            // 查不到时写灰色的小字「未取到」。遮蔽时写的是「已隐藏」，样式不跟着变
+                            style: failed && !hideIp ? small : strong,
+                          ),
                         ),
                       ),
                     ),
@@ -1798,8 +2030,9 @@ class _HomePageMobileState extends State<HomePageMobile>
                 ],
             ),
           ),
-          ),
-          const SizedBox(width: 4),
+          )),
+          // 鼠标操作的平台上圆在可点的那一格里靠右，左边已经空出 8
+          if (!isDesktopPlatform) const SizedBox(width: 4),
           _MiniButton(
             icon: CsIcons.refresh,
             tooltip: l10n.refreshIp,
@@ -1809,13 +2042,13 @@ class _HomePageMobileState extends State<HomePageMobile>
             onTap: () => context.read<HomeConnectCubit>().refresh(),
           ),
 
-          if (!tight) ...[
+          if (!tight && !stacked) ...[
           const SizedBox(width: 8),
-          // 右边：已连接是网速，其余空着（连接失败的原因写在电源键上方，见 PowerHint）。换的时候 200ms 淡入淡出，
+          // 右边：已连接是网速，其余空着（连接失败的原因写在电源键上方，见 PowerHint）。换的时候淡入淡出，
           // 和页头的状态词同一拍
           Expanded(
             child: AnimatedSwitcher(
-              duration: Motion.fade,
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
               layoutBuilder: (current, previous) =>
                   Stack(alignment: Alignment.centerRight, children: [...previous, ?current]),
               child: switch (phase) {
@@ -1830,10 +2063,29 @@ class _HomePageMobileState extends State<HomePageMobile>
               },
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
           ],
         ],
       ),
+    );
+    if (!stacked) return line;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        line,
+        // 没连上时没有这一行，不留空的；连上时和下面的几块一起展开
+        Unfold(
+          open: phase == ConnectionPhase.connected,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
+            child: SteadyFit(
+              alignment: Alignment.centerLeft,
+              widest: speedLines(speedSmall, speedStrong, _widestSpeed, _widestSpeed, inline: true),
+              child: RepaintBoundary(child: _SpeedText(style: speedSmall, strong: speedStrong, inline: true)),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1865,6 +2117,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     );
     context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode);
     final hasNode = _nodeShown(profileId);
+    final noteBelow = entry?.syncStatus == SyncStatus.error && syncFailureWraps(entry?.failure);
     return Tile(
       key: const ValueKey('subscription-tile'),
       radius: tileRadius(index: 0, count: 2, joinBottom: hasNode).copyWith(
@@ -1881,11 +2134,13 @@ class _HomePageMobileState extends State<HomePageMobile>
           sync: entry?.syncStatus,
           // 看得见的那行「更新失败：原因」不进读屏（整块读成这一句），所以原因要带在这里
           failure: entry?.failure,
+          failureNodes: _failedNames(entry),
           summary: entry != null && profile != null
               ? summarizeSubscription(
                   usedBytes: entry.usedData,
                   totalBytes: entry.totalData,
                   expireAt: expiryDate(profile.expireAt),
+                  now: HomePageMobile.clock(),
                 )
               : null,
         ),
@@ -1910,14 +2165,21 @@ class _HomePageMobileState extends State<HomePageMobile>
               ),
               // 当前订阅更新失败要在主页看得到；点这一块去订阅页处理
               // 带上原因（「更新失败：超时」）。最宽给到 170，订阅名很长时名字让出地方
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 170),
-                child: SyncNote(status: entry?.syncStatus, failure: entry?.failure),
-              ),
+              // 要写全的那几类句子长，在下面自己占一行
+              if (!noteBelow)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 170),
+                  child: SyncNote(status: entry?.syncStatus, failure: entry?.failure, nodes: _failedNames(entry)),
+                ),
               const SizedBox(width: 4),
               Icon(CsIcons.chevronRight, size: 20, color: tone.mut),
             ],
           ),
+          if (noteBelow)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: SyncNote(status: entry?.syncStatus, failure: entry?.failure, nodes: _failedNames(entry)),
+            ),
           const SizedBox(height: 6),
           if (entry != null && profile != null)
             SubscriptionReadout(
@@ -1925,6 +2187,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                 usedBytes: entry.usedData,
                 totalBytes: entry.totalData,
                 expireAt: expiryDate(profile.expireAt),
+                now: HomePageMobile.clock(),
               ),
             )
           else
@@ -1944,12 +2207,9 @@ class _HomePageMobileState extends State<HomePageMobile>
       return SettingsStorage.instance.lastUsedFor(profileId) != null;
     }
     // 连着但还没拿到节点（刚连上、block 模式）：不显示，不拿上次的节点充数
-    return _isDirect(vpn.clashMode?.currentMode) ||
+    return isDirectMode(vpn.clashMode?.currentMode) ||
         context.read<HomeProxiesCubit>().state.selectedGroupItem != null;
   }
-
-  static bool _isDirect(String? mode) =>
-      mode?.toLowerCase() == ClashMode.direct.toLowerCase();
 
   /// 节点那一块：连接前后是同一块，只换内容。
   Widget _buildNode(bool connected, int profileId) {
@@ -1961,7 +2221,7 @@ class _HomePageMobileState extends State<HomePageMobile>
     final mode = context.select<VpnBloc, String?>(
       (b) => b.state.clashMode?.currentMode,
     );
-    final direct = _isDirect(mode);
+    final direct = isDirectMode(mode);
     final last = SettingsStorage.instance.lastUsedFor(profileId);
     // 刚连上的头一两秒内核还没报出当前节点。这时先写上次用的那个节点，
     // 不让这一块整块消失再出现。过了这段时间还没有节点（配置里没有代理组），才不显示
@@ -2040,7 +2300,7 @@ class _HomePageMobileState extends State<HomePageMobile>
       );
     } else {
       // 上次最后用的是直连：写直连，不写节点和代理组
-      final lastDirect = _isDirect(last?.mode);
+      final lastDirect = isDirectMode(last?.mode);
       final lastName = lastDirect ? l10n.directNoProxy : last?.node;
       final where = lastDirect
           ? ''
@@ -2214,13 +2474,14 @@ class _HomePageMobileState extends State<HomePageMobile>
       selectedOf.putIfAbsent(g.tag, () => g.selected);
     }
     return [
-      for (final item in state.allOutbounds)
+      for (final item in state.groupMembers)
         GroupOption(
           tag: item.tag,
           label: item.groupOutbounds?.isNotEmpty == true
               ? '${item.tag} (${item.groupOutbounds!.length})'
               : item.tag,
           current: selectedOf[item.tag],
+          isGroup: item.type == OutboundType.selector || item.type == OutboundType.urltest,
         ),
     ];
   }
@@ -2233,7 +2494,7 @@ class _HomePageMobileState extends State<HomePageMobile>
   /// 代理组选项和选中值：有就用现在的并记下来；清空了而且还在收起，就用记下的。
   (List<GroupOption>, String?) _groupView(HomeProxiesState state) {
     final options = _groupOptions(state);
-    final value = context.read<HomeProxiesCubit>().getSelectedGroupOrOutbound();
+    final value = context.read<HomeProxiesCubit>().getSelectedMember();
     if (options.isNotEmpty) {
       _lastOptions = options;
       _lastGroupValue = value;
@@ -2254,6 +2515,9 @@ class _HomePageMobileState extends State<HomePageMobile>
     final liveName = state.defaultGroup;
     if (liveName != null && liveName.isNotEmpty) _lastGroupName = liveName;
     final groupName = _lastGroupName;
+    final nodeCount = options.where((o) => !o.isGroup).length;
+    // 字号调大以后一行写不下名字：折到第二行，不截断
+    final large = largeTextOf(context);
     const inner = BorderRadius.all(Radius.circular(Tiles.inner));
     // 直连、block、刚连上还没拿到代理组：这一行没有东西可选，不显示
     if (options.isEmpty) return const SizedBox.shrink();
@@ -2279,17 +2543,19 @@ class _HomePageMobileState extends State<HomePageMobile>
                     children: [
                       // 小字写这个选择器在订阅里的名字（和节点页第一个标签一样），不写笼统的
                       // 「代理组」：它里面不都是组，也有单个节点。拿不到名字时才退回「代理组」
-                      if (groupName == null)
+                      if (groupName == null || large)
                         Text(
-                          l10n.proxyGroupCount(options.length),
-                          maxLines: 1,
+                          groupName == null
+                              ? l10n.proxyGroupCount(options.length)
+                              : groupNameWithCount(l10n, groupName, nodes: nodeCount, total: options.length),
+                          maxLines: large ? 2 : 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 11, color: tone.mut),
                         )
                       else
-                        // 名字很长时截断的是名字，「· N 项」留在后面。读屏仍读成一句
+                        // 名字很长时截断的是名字，「· N 个节点」留在后面。读屏仍读成一句
                         Semantics(
-                          label: l10n.proxyGroupNamed(groupName, options.length),
+                          label: groupNameWithCount(l10n, groupName, nodes: nodeCount, total: options.length),
                           excludeSemantics: true,
                           child: Row(
                             children: [
@@ -2303,8 +2569,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                                 ),
                               ),
                               Text(
-                                // 三种语言里名字都在最前面：去掉名字，剩下的就是「 · N 项」
-                                l10n.proxyGroupNamed('', options.length),
+                                groupNameWithCount(l10n, '', nodes: nodeCount, total: options.length),
                                 key: const ValueKey('proxy-group-count'),
                                 maxLines: 1,
                                 style: TextStyle(fontSize: 11, color: tone.mut),
@@ -2314,7 +2579,7 @@ class _HomePageMobileState extends State<HomePageMobile>
                         ),
                       Text(
                         current?.label ?? value ?? '--',
-                        maxLines: 1,
+                        maxLines: large ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 14,
@@ -2399,9 +2664,47 @@ class _HomePageMobileState extends State<HomePageMobile>
     );
   }
 
-  Widget _buildGroupPicker((List<GroupOption>, String?) view) {
+  /// 展开的列表里每一项的延迟，和节点页的双列同一个算法：分组自己没有测速记录时用它落到的节点的；
+  /// 测不通的写「超时」。断开的那一刻内核把代理组清空，收起的时候继续用最后一次的。
+  Map<String, ({int delay, bool tested})> _memberLatency = const {};
+
+  Map<String, ({int delay, bool tested})> _latencyOf(GroupState groups) {
     final cubit = context.read<HomeProxiesCubit>();
-    final (options, value) = view;
+    final chain = {for (final g in groups.groups) g.tag: g};
+    final home = chain[cubit.state.defaultGroup];
+    if (home == null) return _memberLatency;
+    // [groups] 里只有正在用的那条链上的组，没选中的分组落到哪个节点要看内核给的全部组
+    final byTag = {for (final g in context.read<VpnBloc>().state.groups ?? const <ClientGroup>[]) g.tag: g, ...chain};
+    // 整组测速按时间估的「超时」只对测的那一组算数。在节点页测的是这一组，对每一项都算；在主页测的是
+    // 选中的那条链上最里面的一组：就是这一组时对每一项都算，是里面的一组时只对现在选中的那一项算
+    final measured = cubit.getSelectedGroup();
+    return _memberLatency = {
+      for (final item in home.items ?? const <ClientGroupItem>[])
+        item.tag: () {
+          final (last, landed) = landedNodeOf(item.tag, byTag);
+          final shown = latencyShownFor(item, landed);
+          final timedOut = {
+            home.tag,
+            if (measured == home.tag || item.tag == home.selected) homeLatencyKey(measured),
+          }.any(
+            (key) => latencyVerdicts.timedOut(key, urlTestTime: shown.time, node: last),
+          );
+          return (delay: timedOut ? 0 : shown.delay, tested: timedOut || shown.time != 0);
+        }(),
+    };
+  }
+
+  /// 延迟变了只重建展开的列表；收着的时候不跟着变，展开那一下整块会重建。那时 builder 拿到的
+  /// 仍是上一次重建时的状态（中间的都被 buildWhen 挡掉了），所以现读。
+  Widget _buildGroupPicker((List<GroupOption>, String?) view) => BlocBuilder<GroupCubit, GroupState>(
+    buildWhen: (_, _) => _groupOpen,
+    builder: (context, _) => _buildPicker(view, _latencyOf(context.read<GroupCubit>().state)),
+  );
+
+  Widget _buildPicker((List<GroupOption>, String?) view, Map<String, ({int delay, bool tested})> latency) {
+    final cubit = context.read<HomeProxiesCubit>();
+    final (members, value) = view;
+    final options = [for (final o in members) o.withLatency(latency[o.tag] ?? (delay: 0, tested: false))];
     final picker = HomeGroupPicker(
       open: _groupOpen,
       trim: _trimNow(options.length),
@@ -2425,19 +2728,36 @@ class _HomePageMobileState extends State<HomePageMobile>
 bool _syncFailedShown(SubscriptionItemEntry? entry) =>
     entry?.syncStatus == SyncStatus.error || (entry?.syncStatus == SyncStatus.loading && entry?.failure != null);
 
+/// 主页上的失败原因里写的名字：只写代理组的（用户要去那里换节点），不写坏节点的，那些看订阅页。
+List<String> _failedNames(SubscriptionItemEntry? entry) =>
+    entry?.failure == SyncFailure.selectedNodeRejected ? entry!.failureNodes : const [];
+
 /// 鼠标操作的平台的主页上，当前订阅上一次更新失败的那一行。
 ///
 /// 这是后台的事，不影响现在的连接：写成一行次要色的小字，写明是订阅，旁边能直接重试。
 /// 警报红在主页上留给连接失败、流量用完和到期。
 class _SubSyncFailed extends StatelessWidget {
-  const _SubSyncFailed({required this.profileId, required this.failure, required this.color, this.busy = false});
+  const _SubSyncFailed({
+    required this.profileId,
+    required this.failure,
+    required this.nodes,
+    required this.color,
+    this.busy = false,
+  });
 
   /// 正在重试：这一行留着，「重试」暂时不能点。
   final bool busy;
 
   final int profileId;
   final SyncFailure? failure;
+  final List<String> nodes;
   final Color color;
+
+  /// 至少要多宽：图标、「重试」都写得下，原因留三个字。
+  static double minWidthOn(BuildContext context) =>
+      33 +
+      textLineWidth(context, S.of(context).retry, const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)) +
+      MediaQuery.textScalerOf(context).scale(36);
 
   @override
   Widget build(BuildContext context) {
@@ -2446,18 +2766,37 @@ class _SubSyncFailed extends StatelessWidget {
     final reason = failure;
     final text = reason == null || reason == SyncFailure.other
         ? l10n.homeSubSyncFailed
-        : l10n.homeSubSyncFailedBecause(syncFailureLabel(l10n, reason));
+        : l10n.homeSubSyncFailedBecause(syncFailureLabel(l10n, reason, nodes: nodes));
     final style = TextStyle(fontSize: 12, height: 1.4, color: color);
+    final wraps = syncFailureWraps(reason);
     return Row(
       mainAxisSize: MainAxisSize.min,
+      // 有几行时，标志和「重试」在第一行旁边
+      crossAxisAlignment: wraps ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
-        ExcludeSemantics(child: Icon(CsIcons.syncProblem, size: 13, color: color)),
+        Padding(
+          padding: EdgeInsets.only(top: wraps ? 2 + firstLineIconInset(context, lineHeight: 12 * 1.4, icon: 13) : 0),
+          child: ExcludeSemantics(child: Icon(CsIcons.syncProblem, size: 13, color: color)),
+        ),
         const SizedBox(width: 4),
         // 失败是状态变化：读屏要播报
         Flexible(
           child: Semantics(
             liveRegion: true,
-            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+            child: Padding(
+              // 和「重试」上下留的一样
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              // 窗口窄时原因写不全：鼠标停上去看整句
+              child: FullTextTip(
+                message: text,
+                child: Text(
+                  text,
+                  maxLines: wraps ? null : 1,
+                  overflow: wraps ? null : TextOverflow.ellipsis,
+                  style: style,
+                ),
+              ),
+            ),
           ),
         ),
         const SizedBox(width: 8),
@@ -2481,79 +2820,6 @@ class _SubSyncFailed extends StatelessWidget {
   }
 }
 
-/// 没连接的主页中间那颗按钮：深蓝的胶囊写「连接」或「重试」；连接中换成安静的「取消」；
-/// 正在断开时里面转一圈、不接点击。
-class _IdleConnectButton extends StatelessWidget {
-  const _IdleConnectButton({
-    super.key,
-    required this.label,
-    required this.busy,
-    required this.onTap,
-    this.spokenLabel,
-    this.cancel = false,
-  });
-
-  final String label;
-
-  /// 读屏名称和看得见的字不同时给（「取消」读作「取消连接」）。
-  final String? spokenLabel;
-
-  /// 正在断开：转一圈，不能点。
-  final bool busy;
-
-  /// 连接中的「取消」：不是这一页的主动作，画成安静的一颗（填充色的底、正文色的字）。
-  final bool cancel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = AppTone.of(context);
-    final ink = cancel ? tone.ink : tone.onSel;
-    final text = Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ink));
-    return Semantics(
-      button: true,
-      enabled: !busy,
-      label: spokenLabel ?? label,
-      // 读屏的点按：里面那一层整个被排除了，动作挂在这里
-      onTap: busy ? null : onTap,
-      child: ExcludeSemantics(
-        // 键盘焦点：深蓝的框画在按钮外面、隔开一圈（画在深蓝的底上看不见）
-        child: FocusOutline(
-          radius: const BorderRadius.all(Radius.circular(999)),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Material(
-          color: cancel ? DesktopLook.fill(tone) : tone.sel,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: busy ? null : onTap,
-            // 只在鼠标操作的平台出现：高度按那里一行的高度再大一档
-            child: Container(
-              constraints: const BoxConstraints(minWidth: 148),
-              height: PointerDensity.row + 4,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 28),
-                child: Center(
-                  widthFactor: 1,
-                  child: busy
-                      ? SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: tone.onSel),
-                        )
-                      : text,
-                ),
-              ),
-            ),
-          ),
-        ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// 页头里的小图标按钮：看得见的圆是 26，可点的范围是 48。
 class _MiniButton extends StatelessWidget {
   const _MiniButton({
@@ -2569,9 +2835,17 @@ class _MiniButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onTap;
 
+  /// 占多宽。鼠标操作的平台上圆靠右，左边和出口 IP 隔开 8：系统字号调大、圆跟着长大时也留着。
+  static double widthOn(BuildContext context) => isDesktopPlatform
+      ? math.max(pointerExtent(48), CapsuleSize.readout.heightOn(context, grow: true) + 8)
+      : pointerExtent(48);
+
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
+    // 和旁边的出口 IP 一样高
+    final size = CapsuleSize.readout.heightOn(context, grow: isDesktopPlatform);
+    final width = widthOn(context);
     return Tooltip(
       message: tooltip,
       // 读屏名称已经在按钮上：提示文字不再单独挂一个同名节点
@@ -2581,14 +2855,15 @@ class _MiniButton extends StatelessWidget {
         onTap: onTap,
         semanticLabel: tooltip,
         child: SizedBox(
-          width: pointerExtent(48),
-          height: pointerExtent(48),
+          width: width,
+          height: math.max(pointerExtent(48), size),
           child: Align(
-            alignment: Alignment.centerLeft,
+            // 鼠标操作的平台：圆的右边就是这一排的右边
+            alignment: isDesktopPlatform ? Alignment.centerRight : Alignment.centerLeft,
             child: Container(
               key: const ValueKey('exit-ip-refresh-body'),
-              width: 26,
-              height: 26,
+              width: size,
+              height: size,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 // 鼠标操作的平台：内容面在深色下就是面板色，用面板色的圆看不见；用控件的底色
@@ -2609,7 +2884,7 @@ class _MiniButton extends StatelessWidget {
 /// 网速读数：上传一行、下载一行，靠右。排成一行时，出口 IP 显示着的话只剩 85 个逻辑像素，
 /// 两个数要缩到一半大小才放得下（真机上看不清）；分两行就能用原字号。
 @visibleForTesting
-Widget speedLines(TextStyle style, TextStyle strong, String up, String down) {
+Widget speedLines(TextStyle style, TextStyle strong, String up, String down, {bool inline = false}) {
   Widget line(String arrow, String value) => Text.rich(
     TextSpan(
       style: style,
@@ -2620,6 +2895,9 @@ Widget speedLines(TextStyle style, TextStyle strong, String up, String down) {
     ),
     maxLines: 1,
   );
+  if (inline) {
+    return Row(mainAxisSize: MainAxisSize.min, children: [line('↑', up), const SizedBox(width: 16), line('↓', down)]);
+  }
   return Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.end,
@@ -2627,33 +2905,78 @@ Widget speedLines(TextStyle style, TextStyle strong, String up, String down) {
   );
 }
 
-/// 网速最宽的写法（`BytesFormat` 在进位前最多 4 位整数；M 比 K 宽），用来定缩放。
-const String _widestSpeed = '1023.9 MB/s';
+/// 网速最宽的写法（最多三位整数，见 [pairSpeeds]；M 比 K 宽），用来定缩放。
+const String _widestSpeed = '999.9 MB/s';
 
 /// 页头右边的实时网速。内核状态更新很频繁，所以单独成一个组件，只有这两行跟着重建。
 class _SpeedText extends StatelessWidget {
-  const _SpeedText({required this.style, required this.strong});
+  const _SpeedText({required this.style, required this.strong, this.inline = false});
 
   final TextStyle style;
   final TextStyle strong;
 
+  /// 上行、下行排在一行里。
+  final bool inline;
+
   @override
   Widget build(BuildContext context) {
-    final status = context.select<VpnBloc, ClientStatus?>(
-      (bloc) => bloc.state.clientStatus,
+    return BlocSelector<VpnBloc, VpnState, ({String up, String down})?>(
+      selector: (state) {
+        final status = state.clientStatus;
+        // 鼠标操作的平台：新连接等它自己的第一条流量状态（见 LiveTraffic）
+        if (status == null || !status.trafficAvailable || (isDesktopPlatform && !LiveTraffic.fresh.value)) return null;
+        // 两个数用同一个单位（和侧栏那一行一样），一眼比得出大小
+        final (down, up, unit) = pairSpeeds(down: status.downlink, up: status.uplink);
+        return (up: '$up $unit', down: '$down $unit');
+      },
+      builder: (context, speed) {
+        if (speed == null) return const SizedBox.shrink();
+        // 读屏不读箭头和「/s」。不设 liveRegion：网速每秒都在变
+        return Semantics(
+          label: S.of(context).a11ySpeed(speed.up, speed.down),
+          child: ExcludeSemantics(child: speedLines(style, strong, '${speed.up}/s', '${speed.down}/s', inline: inline)),
+        );
+      },
     );
-    // 鼠标操作的平台：新连接等它自己的第一条流量状态（见 LiveTraffic）
-    if (status == null || !status.trafficAvailable || (isDesktopPlatform && !LiveTraffic.fresh.value)) {
-      return const SizedBox.shrink();
-    }
-    String speed(int bytes) => '${BytesFormat.format(bytes, decimals: 1)}/s';
-    // 读屏不读箭头和「/s」。不设 liveRegion：网速每秒都在变
-    return Semantics(
-      label: S.of(context).a11ySpeed(
-        BytesFormat.format(status.uplink, decimals: 1),
-        BytesFormat.format(status.downlink, decimals: 1),
-      ),
-      child: ExcludeSemantics(child: speedLines(style, strong, speed(status.uplink), speed(status.downlink))),
+  }
+}
+
+/// 连接失败时内核给的原文：最多 2 行，悬停看全文，旁边一个「复制」把全文放进剪贴板。
+class _RawReason extends StatelessWidget {
+  const _RawReason({required this.text, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: FullTextTip(
+            message: text,
+            child: Text(text, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
+          ),
+        ),
+        const SizedBox(width: 6),
+        SelectionContainer.disabled(
+          child: TextButton(
+            onPressed: () => copyText(context, text),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              minimumSize: const Size(0, 28),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              foregroundColor: tone.ink,
+              // 按钮的字样式不接外面的默认样式：从外面接过来，字体才和旁边的原文一样，只加粗
+              textStyle: DefaultTextStyle.of(context).style.merge(style).copyWith(fontWeight: FontWeight.w700),
+            ),
+            // 读屏用 Tab 跳到这里时不一定刚读过原文：名称里说清复制的是什么
+            child: Text(S.of(context).copy, semanticsLabel: S.of(context).a11yCopyRawReason),
+          ),
+        ),
+      ],
     );
   }
 }

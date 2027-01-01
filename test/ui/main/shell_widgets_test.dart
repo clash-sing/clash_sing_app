@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/rendering.dart';
+import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
@@ -60,14 +61,26 @@ void main() {
       expect(taps, 1);
     });
 
-    testWidgets('连接中、断开中：不可操作，外圈在转', (tester) async {
+    testWidgets('断开中：不可操作，外圈在转', (tester) async {
       var taps = 0;
-      for (final phase in [ConnectionPhase.connecting, ConnectionPhase.disconnecting]) {
-        await pump(tester, PowerButton(phase: phase, onTap: () => taps++));
-        await tester.tap(find.byKey(power), warnIfMissed: false);
-        expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      }
+      await pump(tester, PowerButton(phase: ConnectionPhase.disconnecting, onTap: () => taps++));
+      await tester.tap(find.byKey(power), warnIfMissed: false);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(taps, 0);
+    });
+
+    testWidgets('连接中：外圈在转，点一下触发 onTap，读屏名称是「取消连接」', (tester) async {
+      final handle = tester.ensureSemantics();
+      var taps = 0;
+      await pump(tester, PowerButton(phase: ConnectionPhase.connecting, onTap: () => taps++));
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byKey(power)),
+        isSemantics(label: '取消连接', isButton: true, isEnabled: true, hasTapAction: true, isToggled: true),
+      );
+      await tester.tap(find.byKey(power));
+      expect(taps, 1);
+      handle.dispose();
     });
 
     testWidgets('连接失败：可以再点一次重试', (tester) async {
@@ -144,6 +157,7 @@ void main() {
       );
       expect(find.byIcon(CsIcons.playlistAdd), findsNothing);
       expect(find.byIcon(CsIcons.public), findsOneWidget);
+      expect(find.byIcon(Icons.language), findsNothing);
       expect(find.byIcon(CsIcons.bookmark), findsOneWidget);
       expect(find.byIcon(CsIcons.settings), findsOneWidget);
     });
@@ -228,9 +242,11 @@ void main() {
       expect(tester.getSemantics(find.bySemanticsLabel('规则')), matchesSemantics(
         label: '规则', isButton: true, hasSelectedState: true, isSelected: true,
         hasEnabledState: true, isEnabled: true, hasTapAction: true,
+        // 桌面的读屏跟着键盘焦点走，要知道它能聚焦；安卓上不报
+        isFocusable: isDesktopPlatform, hasFocusAction: isDesktopPlatform,
       ));
       handle.dispose();
-    });
+    }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.windows, TargetPlatform.macOS}));
   });
 
   group('SubscriptionReadout', () {
@@ -248,6 +264,15 @@ void main() {
       expect(find.text('2027-03-01 到期'), findsOneWidget);
     });
 
+    testWidgets('大数字不收字距（相邻两个字的笔画不连上），用不等宽的数字（开头的「1」不缩进去）', (tester) async {
+      await pump(tester, SubscriptionReadout(summary: of(used: (12.7 * gb).round(), total: 100 * gb, expire: DateTime(2027, 3, 1))));
+      for (final number in ['87.3', '104']) {
+        final style = tester.widget<Text>(find.text(number)).style!;
+        expect(style.letterSpacing, 0, reason: number);
+        expect(style.fontFeatures, const [FontFeature.proportionalFigures()], reason: number);
+      }
+    });
+
     testWidgets('系统字号很大（2 倍）时，流量说明和到期日期可以折成两行，不截成「2027-03-…」', (tester) async {
       await pump(
         tester,
@@ -260,6 +285,30 @@ void main() {
       );
       expect(tester.widget<Text>(find.text('2027-03-01 到期')).maxLines, 2);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('系统字号调大时，「天」「GB」跟着放大，最多 1.3 倍；大数字不变', (tester) async {
+      Future<(double, double)> sizes(double scale) async {
+        await pump(
+          tester,
+          Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+              child: SubscriptionReadout(summary: of(used: (12.7 * gb).round(), total: 100 * gb, expire: DateTime(2027, 3, 1))),
+            ),
+          ),
+        );
+        double size(String text) => tester.renderObject<RenderParagraph>(find.text(text)).getMaxIntrinsicHeight(double.infinity);
+        expect(size('GB'), size('天'));
+        return (size('天'), size('104'));
+      }
+
+      final (unit, number) = await sizes(1);
+      expect(await sizes(0.85), (unit, number));
+      final (larger, sameNumber) = await sizes(1.2);
+      expect(larger, closeTo(unit * 1.2, 1));
+      expect(sameNumber, number);
+      expect((await sizes(2)).$1, closeTo(unit * 1.3, 1));
     });
 
     testWidgets('默认字号下，流量说明和到期日期是一行（默认画面不变）', (tester) async {

@@ -1,13 +1,17 @@
 import 'dart:async';
 
+import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/ui/home/helper_update_gate.dart';
+import 'package:clash_sing_app/src/ui/home/kernel_files_gate.dart';
 import 'package:clash_sing_app/src/ui/home/service_running_gate.dart';
 import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
+import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
+import 'package:clash_sing_app/src/utils/merge_singbox_config.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -22,13 +26,13 @@ import 'package:material_ui/material_ui.dart';
 /// 托盘、侧栏、快捷键都从这里进；这一段里内核的状态还是「已停止」，挡不住重复的请求。
 bool _connecting = false;
 
-/// 鼠标操作的平台上，一次连接请求从被接受到内核有反应的这一段。
+/// 一次连接请求从被接受到内核有反应的这一段。
 ///
 /// 前置检查（等订阅更新最多八秒）走完之前内核的状态还是「已停止」。界面只跟内核的状态
 /// 的话，这一段仍然写「未连接」，看不出已经在连。界面用 [withPreparing] 把这一段也算成连接中。
 final ValueNotifier<bool> connectPreparing = ValueNotifier(false);
 
-/// 这一次请求在前置检查里被取消了：检查走完也不发启动请求。
+/// 这一次请求在内核有反应之前被取消了：没有发出启动请求的不再发，已经发出的等服务有反应就停。
 bool _abandoned = false;
 
 /// 这一次的启动请求是否已经发出去。
@@ -37,7 +41,7 @@ bool _sent = false;
 /// 最近一次接受连接请求的时刻。
 DateTime? _requestedAt;
 
-/// 鼠标操作的平台上，这一次请求最近是从哪个入口发起的（侧栏、主页、托盘都能发起）。
+/// 这一次请求最近是从哪个入口发起的（鼠标操作的平台上侧栏、主页、托盘都能发起）。
 /// 前置检查里取消以后可以换一个入口再连：检查走完时看的是它还在不在，启动请求也从它发。
 BuildContext? _requestContext;
 
@@ -45,10 +49,13 @@ BuildContext? _requestContext;
 @visibleForTesting
 Future<void> Function() freshGate = ensureSubscriptionFresh;
 
+/// 把选着的节点写进内核要用的配置：测试里可以换。
+@visibleForTesting
+Future<void> Function() writeSelected = MergeSingboxConfig.refreshSelected;
+
 /// 把「请求已接受、内核还没有反应」的这一段也算成连接中。
 ConnectionPhase withPreparing(ConnectionPhase phase) =>
-    isDesktopPlatform &&
-        connectPreparing.value &&
+    connectPreparing.value &&
         (phase == ConnectionPhase.idle || phase == ConnectionPhase.failed)
     ? ConnectionPhase.connecting
     : phase;
@@ -66,7 +73,7 @@ DateTime Function() connectClock = DateTime.now;
 /// 「连接后立刻取消」。只挡这一小段；一直按住回车不放的重复键挡不住。
 const _cancelGuard = Duration(milliseconds: 600);
 
-/// 取消正在进行的这一次连接（只给鼠标操作的平台：别的平台内核在连接中不接停止的请求）。
+/// 取消正在进行的这一次连接。
 void requestCancelConnect(BuildContext context) {
   bool guarded(DateTime? from) {
     if (from == null) return false;
@@ -82,17 +89,18 @@ void requestCancelConnect(BuildContext context) {
     return;
   }
   if (guarded(_startSentAt)) return;
+  // 启动请求发出去了、服务的进程还没有起来（安卓）：这时发停止没有人收。记下来，服务一有反应就停
+  if (!isDesktopPlatform && connectPreparing.value && context.read<VpnBloc>().state.proxyState is ProxyStopped) {
+    _abandoned = true;
+    connectPreparing.value = false;
+    return;
+  }
   requestDisconnect(context);
 }
 
 Future<void> requestConnect(BuildContext context, {Future<void> Function()? beforePrompt}) async {
-  // 手机和平板只有一个入口（电源键），保持原来的行为
-  if (!isDesktopPlatform) {
-    await _runConnect(context, beforePrompt: beforePrompt);
-    return;
-  }
   if (_connecting) {
-    // 前置检查里取消过、检查还没有走完时又来一次：接着原来那一次走，不再走第二遍检查
+    // 取消过、原来那一次还没有走完时又来一次：接着原来那一次走，不再走第二遍检查
     if (_abandoned) {
       _abandoned = false;
       _requestedAt = connectClock();
@@ -111,8 +119,11 @@ Future<void> requestConnect(BuildContext context, {Future<void> Function()? befo
     final bloc = context.read<VpnBloc>();
     final sent = await _runConnect(context, beforePrompt: beforePrompt);
     // 请求发出去到状态有反应（变成「连接中」，或者报了错）之间还有一小段：这一段里也不接第二次。
-    // 没有发出请求就不等；最多等三秒
-    if (sent) await _awaitReaction(bloc);
+    // 没有发出请求就不等；一直没有反应也有个上限
+    if (sent) {
+      await _awaitReaction(bloc);
+      if (_abandoned && bloc.state.proxyState is! ProxyStopped) bloc.add(const VpnStopRequested());
+    }
   } finally {
     _connecting = false;
     _abandoned = false;
@@ -130,7 +141,8 @@ Future<void> _awaitReaction(VpnBloc bloc) async {
     // 只认连接失败本身的报错：上一次失败留下的记录、别的命令（例如切出站模式）的报错都不算
     if ((s.proxyState is! ProxyStopped || s.errorIsFailure) && !done.isCompleted) done.complete();
   });
-  final timer = Timer(const Duration(seconds: 3), () {
+  // 安卓第一次连接时系统要问一次授权，人看完、点完之前没有反应：多等一会儿，不在授权框后面变回「未连接」
+  final timer = Timer(Duration(seconds: isDesktopPlatform ? 3 : 15), () {
     if (!done.isCompleted) done.complete();
   });
   try {
@@ -143,8 +155,13 @@ Future<void> _awaitReaction(VpnBloc bloc) async {
 }
 
 Future<bool> _runConnect(BuildContext context, {Future<void> Function()? beforePrompt}) async {
-  // 鼠标操作的平台：看最近一次发起这次请求的入口；别的平台就是调用方
-  BuildContext? entry() => isDesktopPlatform ? _requestContext : context;
+  // 看最近一次发起这次请求的入口。检查途中转了屏幕、窗口跨过断点时，入口所在的那一套界面
+  // 整个换掉了，请求还算数：改从 App 的导航器发
+  BuildContext? entry() {
+    final from = _requestContext;
+    return from != null && from.mounted ? from : navigatorKey.currentContext;
+  }
+
   bool gone() => !(entry()?.mounted ?? false);
   await notificationPermissionChecker(context);
   if (gone() || _abandoned) return false;
@@ -155,18 +172,29 @@ Future<bool> _runConnect(BuildContext context, {Future<void> Function()? beforeP
   // 会被系统拦下（握手超时）。返回值不接，拒绝也照常连接
   await localNetworkPermissionChecker(entryContext);
   if (gone() || _abandoned) return false;
-  // helper 更新前置门：命中待生效更新则引导 UAC 重启服务，
-  // 成败都放行继续连接（详见 helper_update_gate.dart）
-  await ensureHelperUpdated(beforePrompt: beforePrompt);
+  final kernelReady = await ensureKernelFiles();
   if (gone() || _abandoned) return false;
-  // 服务运行前置门：服务被手动停止（如经 services.msc）则
-  // 引导 UAC 重新启动，成败都放行继续连接
-  // （详见 service_running_gate.dart）
-  await ensureServiceRunning(beforePrompt: beforePrompt);
-  if (gone() || _abandoned) return false;
-  // 订阅新鲜度门：选中订阅已过期则先更新，最多等 8 秒，成败都继续连接
-  await freshGate();
-  if (gone() || _abandoned) return false;
+  // 内核文件写不成时照样发出请求：VpnBloc 会拒绝，并把原因写成连接失败
+  if (kernelReady) {
+    // helper 更新前置门：命中待生效更新则引导 UAC 重启服务，
+    // 成败都放行继续连接（详见 helper_update_gate.dart）
+    await ensureHelperUpdated(beforePrompt: beforePrompt);
+    if (gone() || _abandoned) return false;
+    // 服务运行前置门：服务被手动停止（如经 services.msc）则
+    // 引导 UAC 重新启动，没有检测到服务则问装不装，成败都放行继续连接
+    // （详见 service_running_gate.dart）
+    await ensureServiceRunning(beforePrompt: beforePrompt);
+    if (gone() || _abandoned) return false;
+    // 订阅新鲜度门：选中订阅已过期则先更新，最多等 8 秒，成败都继续连接
+    await freshGate();
+    if (gone() || _abandoned) return false;
+    try {
+      await writeSelected();
+    } catch (error) {
+      AppLogger.w('写入选着的节点失败，用原来的配置连接', tag: 'HomeConnect', error: error);
+    }
+    if (gone() || _abandoned) return false;
+  }
   _sent = true;
   _startSentAt = connectClock();
   entry()!.read<VpnBloc>().add(const VpnStartRequested());
@@ -189,7 +217,8 @@ bool exitIpChanged(ProxyState previous, ProxyState current) {
 /// 连接中当前节点从 [previous] 换成了 [current]（手动换了节点，或自动选择组换了节点）之后，
 /// 出口变了，要重新获取出口 IP。只比较节点名：延迟数字更新不算换节点。
 ///
-/// 有一边没有节点（刚连上、断开、切成直连）不在这里取：连上和断开由 [exitIpChanged] 管。
+/// 有一边没有节点（刚连上、断开、切成直连）不在这里取：连上和断开由 [exitIpChanged] 管，
+/// 切换出站模式由主页对模式的监听管。
 bool exitNodeChanged(String? previous, String? current) =>
     previous != null && current != null && previous != current;
 

@@ -1,5 +1,7 @@
 import 'dart:io' as io;
 
+import 'package:clash_sing_app/src/common/cjk_font_loader.dart';
+import 'package:clash_sing_app/src/common/emoji_font_loader.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:flutter/foundation.dart';
@@ -39,19 +41,29 @@ void main() {
     }
   });
 
-  test('繁体界面：汉字落到繁体的系统字体，emoji 的顺序不变', () {
-    expect(DesktopLook.traditionalFontFallback(TargetPlatform.windows).first, 'Microsoft JhengHei UI');
-    expect(DesktopLook.traditionalFontFallback(TargetPlatform.macOS).first, 'PingFang TC');
-    expect(DesktopLook.traditionalFontFallback(TargetPlatform.linux).first, 'Noto Sans CJK TC');
-    for (final platform in [TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux]) {
-      expect(
-        DesktopLook.traditionalFontFallback(platform).skip(1),
-        DesktopLook.fontFallback(platform).skip(1),
-        reason: '$platform',
-      );
-    }
-    // 简体和英文界面不变
-    expect(DesktopLook.fontFallback(TargetPlatform.windows).first, 'Microsoft YaHei UI');
+  test('Windows 简体和英文界面：汉字先用随包的 CsSansSC，没注册上或缺字时落回微软雅黑', () {
+    expect(DesktopLook.fontFallback(TargetPlatform.windows), [
+      CjkFontLoader.fontFamily,
+      'Microsoft YaHei UI',
+      EmojiFontLoader.fontFamily,
+      'Segoe UI Emoji',
+    ]);
+  });
+
+  test('macOS、Linux、Android 的简体回退表不变（不带 CsSansSC）', () {
+    expect(DesktopLook.fontFallback(TargetPlatform.macOS), ['PingFang SC', 'Apple Color Emoji']);
+    expect(DesktopLook.fontFallback(TargetPlatform.linux), ['Noto Sans CJK SC', 'Noto Color Emoji']);
+    expect(DesktopLook.fontFallback(TargetPlatform.android), ['Noto Sans CJK SC', 'Noto Color Emoji']);
+  });
+
+  test('繁体界面：汉字落到繁体的系统字体，不用简体字形的 CsSansSC，emoji 的顺序不变', () {
+    expect(DesktopLook.traditionalFontFallback(TargetPlatform.windows), [
+      'Microsoft JhengHei UI',
+      EmojiFontLoader.fontFamily,
+      'Segoe UI Emoji',
+    ]);
+    expect(DesktopLook.traditionalFontFallback(TargetPlatform.macOS), ['PingFang TC', 'Apple Color Emoji']);
+    expect(DesktopLook.traditionalFontFallback(TargetPlatform.linux), ['Noto Sans CJK TC', 'Noto Color Emoji']);
   });
 
   test('哪些界面语言算繁体：zh-Hant，以及没有写字形但地区是台港澳的 zh', () {

@@ -67,7 +67,7 @@ class RuleGroupRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          Icon(CsIcons.expandMore, size: 20, color: tone.mut),
+          Icon(CsIcons.expandMore, size: 22, color: tone.mut),
         ],
       ),
     );

@@ -5,6 +5,7 @@ import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,7 +34,7 @@ void main() {
   final row = find.byKey(const ValueKey('subscription_skipped'));
   final view = find.byKey(const ValueKey('subscription_skipped_action'));
 
-  testWidgets('更新时跳过了节点：条目里留一行「跳过 N 个不能用的节点」和「查看」；下一次没跳过就撤掉', (tester) async {
+  testWidgets('更新时跳过了节点：条目里留一行「跳过 N 个配置有错或不支持的节点」和「查看」；下一次没跳过就撤掉', (tester) async {
     var skipped = [skippedA, skippedB];
     final (:cubit, :id) = await pumpSubscriptionRow(
       tester,
@@ -50,6 +51,9 @@ void main() {
     final tone = AppTone.of(tester.element(row));
     expect(tester.widget<Text>(find.text(zh.skippedNodesRow(2))).style!.color, tone.mut);
     expect(find.descendant(of: row, matching: find.byIcon(CsIcons.filterList)), findsOneWidget);
+    // 「查看」的右边和右上角「…」看得见的圆（宽 28，在 48 的可点范围正中）对齐
+    final circle = tester.getCenter(find.byKey(const ValueKey('subscription_more'))).dx + 14;
+    expect(tester.getRect(find.byKey(const ValueKey('subscription_skipped_capsule'))).right, closeTo(circle, 0.5));
     // 「查看」可点 48
     expect(tester.getSize(view).height, greaterThanOrEqualTo(48));
     // 读屏先说动作，和失败行的「重试，订阅名」一样
@@ -60,6 +64,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(row.hitTestable(), findsNothing);
   });
+
+  test('跳过的那一行说清是配置的问题：节点连不上不会被跳过', () {
+    final en = lookupS(const Locale('en'));
+    final hant = lookupS(const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'));
+    expect(zh.skippedNodesRow(2), '跳过 2 个配置有错或不支持的节点');
+    expect(hant.skippedNodesRow(2), '跳過 2 個設定有錯或不支援的節點');
+    expect(en.skippedNodesRow(1), 'Skipped 1 misconfigured or unsupported proxy');
+    expect(en.skippedNodesRow(2), 'Skipped 2 misconfigured or unsupported proxies');
+    // 面板上还要说：和连不连得上无关，改好以后更新或重新导入就恢复（本地文件更新时读到的可能还是原来那一份）
+    expect(zh.skippedNodesNote, allOf(contains('能不能连上无关'), contains('订阅里的配置改好以后，更新或重新导入')));
+    expect(hant.skippedNodesNote, allOf(contains('能不能連上無關'), contains('訂閱裡的設定改好以後，更新或重新匯入')));
+    expect(en.skippedNodesNote, allOf(contains('not about whether'), contains('update or re-import it')));
+  });
+
+  for (final (locale, scale) in [
+    (const Locale('zh'), 1.0),
+    (const Locale('zh'), 2.0),
+    (const Locale('en'), 1.0),
+    (const Locale('en'), 2.0),
+  ]) {
+    testWidgets('360 宽、${locale.languageCode}、字号 $scale 倍：跳过的那一行写得下，不截断；图标在第一行旁边，上下不贴边', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 780);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final (:cubit, :id) = await pumpSubscriptionRow(
+        tester,
+        locale: locale,
+        fetcher: (profile) async => ok(profile.url, List.filled(128, skippedA)),
+      );
+      await tester.runAsync(() => cubit.sync(id, toast: false));
+      await tester.pumpAndSettle();
+      final text = find.text(lookupS(locale).skippedNodesRow(128));
+      final paragraph = tester.renderObject<RenderParagraph>(find.descendant(of: text, matching: find.byType(RichText)));
+      expect(paragraph.didExceedMaxLines, isFalse);
+      final box = tester.getRect(text);
+      final icon = tester.getCenter(find.descendant(of: row, matching: find.byIcon(CsIcons.filterList)));
+      expect(icon.dy - box.top, closeTo(17 * scale / 2, 2));
+      expect(box.top - tester.getRect(row).top, greaterThanOrEqualTo(4));
+      expect(tester.getRect(row).bottom - box.bottom, greaterThanOrEqualTo(4));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('跳过的节点清空后那一行收起：收起的途中仍写上一次的个数，不写「跳过 0 个」', (tester) async {
     var skipped = [skippedA, skippedB];
@@ -90,12 +138,13 @@ void main() {
     await tester.tap(view);
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byKey(const ValueKey('skipped-close')), findsNothing, reason: '底部面板往下划就关，不放「关闭」');
     expect(find.text(zh.skippedNodesTitle), findsOneWidget);
     expect(find.text(zh.skippedNodesNote), findsOneWidget);
     expect(find.text('node-a'), findsOneWidget);
-    expect(find.text('shadowsocks · unknown method: chacha20-poly1305'), findsOneWidget);
+    expect(find.text('Shadowsocks · unknown method: chacha20-poly1305'), findsOneWidget);
     expect(find.text('node-b'), findsOneWidget);
-    expect(find.text('vless · invalid uuid'), findsOneWidget);
+    expect(find.text('VLESS · invalid uuid'), findsOneWidget);
   });
 
   testWidgets('「查看」：原因里提到的节点名同样按界面上的样子写（不画的旗去掉）', (tester) async {
@@ -111,7 +160,7 @@ void main() {
 
     await tester.tap(view);
     await tester.pumpAndSettle();
-    expect(find.text('vless · detour outbound skipped: node-f'), findsOneWidget);
+    expect(find.text('VLESS · detour outbound skipped: node-f'), findsOneWidget);
     expect(find.textContaining(tw), findsNothing);
   });
 
@@ -149,7 +198,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(last.hitTestable(), findsOneWidget);
-    expect(find.descendant(of: sheet, matching: find.text('shadowsocks · unknown method: chacha20-poly1305')).hitTestable(), findsWidgets);
+    expect(find.descendant(of: sheet, matching: find.text('Shadowsocks · unknown method: chacha20-poly1305')).hitTestable(), findsWidgets);
     // 面板仍不超过屏高的 0.75
     expect(tester.getSize(sheet).height, lessThanOrEqualTo(320 * 0.75 + 0.5));
   });
@@ -212,8 +261,8 @@ void main() {
       find.descendant(of: sheet, matching: find.byWidgetPredicate((w) => w is Text && (w.data ?? '').trim().isEmpty)),
       findsNothing,
     );
-    expect(find.descendant(of: sheet, matching: find.text('shadowsocks · unknown method: x')), findsOneWidget);
-    expect(find.descendant(of: sheet, matching: find.text('vless · invalid uuid')), findsWidgets);
+    expect(find.descendant(of: sheet, matching: find.text('Shadowsocks · unknown method: x')), findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.text('VLESS · invalid uuid')), findsWidgets);
     // 名字不空的照常有标题
     expect(find.descendant(of: sheet, matching: find.text('node-b')), findsOneWidget);
   });
@@ -247,7 +296,7 @@ void main() {
     await tester.runAsync(() => cubit.sync(id, toast: false));
     await tester.pumpAndSettle();
     final failure = find.byKey(const ValueKey('subscription_failure'));
-    expect(failure.hitTestable(), findsOneWidget);
+    expect(find.descendant(of: failure, matching: find.text('更新失败')).hitTestable(), findsOneWidget);
     expect(row.hitTestable(), findsOneWidget);
     expect(tester.getRect(failure).bottom, lessThanOrEqualTo(tester.getRect(row).top + 0.5));
     final capsule = find.byKey(const ValueKey('subscription_skipped_capsule'));
@@ -264,11 +313,11 @@ void main() {
     );
     await tester.runAsync(() => cubit.sync(id, toast: false));
     await tester.pumpAndSettle();
-    expect(find.text('更新失败：节点 node-b 不能用，订阅的配置离不开它'), findsOneWidget);
+    expect(find.text('更新失败：节点 node-b 配置有错或不支持'), findsOneWidget);
     final action = find.byKey(const ValueKey('subscription_failure_action'));
     expect(find.descendant(of: action, matching: find.text(zh.retry)), findsOneWidget);
     // 读屏的那一句也带节点名
-    expect(find.bySemanticsLabel(RegExp('节点 node-b 不能用')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('节点 node-b 配置有错或不支持')), findsOneWidget);
   });
 
   testWidgets('鼠标操作的平台：跳过的那一行同样在订阅这一行下面，「查看」打开的是窗口中间的小面板', (tester) async {
@@ -323,6 +372,42 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(last.hitTestable(), findsOneWidget);
+      // 「关闭」留在面板下面，不跟着清单滚；拿着焦点，点了关掉
+      final close = find.byKey(const ValueKey('skipped-close'));
+      expect(find.descendant(of: close, matching: find.text('关闭')).hitTestable(), findsOneWidget);
+      expect(tester.getRect(close).top, greaterThanOrEqualTo(tester.getRect(last).bottom));
+      expect(tester.getRect(panel).bottom - tester.getRect(close).bottom, greaterThanOrEqualTo(16));
+      expect(Focus.of(tester.element(find.descendant(of: close, matching: find.text('关闭')))).hasPrimaryFocus, isTrue);
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('鼠标操作的平台、窗口最矮、英文、字号放大一倍：面板不溢出，「关闭」在面板里', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(640, 560);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      final (:cubit, :id) = await pumpSubscriptionRow(
+        tester,
+        locale: const Locale('en'),
+        fetcher: (profile) async => ok(profile.url, List.filled(8, skippedA)),
+      );
+      await tester.runAsync(() => cubit.sync(id, toast: false));
+      await tester.pumpAndSettle();
+      await tester.tap(view);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final panel = tester.getRect(find.byKey(const ValueKey('panel-dialog')));
+      final close = tester.getRect(find.byKey(const ValueKey('skipped-close')));
+      expect(close.bottom, lessThan(panel.bottom));
+      expect(panel.height, lessThanOrEqualTo(560 * 0.75 + 0.5));
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

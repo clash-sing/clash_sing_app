@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/new_day.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -19,17 +21,21 @@ import 'package:clash_sing_app/src/ui/widgets/mobile/tiles.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
+import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
 import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/background_and_back.dart';
 import '../../helpers/tv_grow_helper.dart';
 import '../../helpers/tv_min_font.dart';
 import '../../helpers/tv_mode_helper.dart';
@@ -181,6 +187,17 @@ void main() {
 
   String location(GoRouter router) => router.routerDelegate.currentConfiguration.uri.toString();
 
+  testWidgets('电视待机过了一夜再打开：到期天数跟着少一天', (tester) async {
+    var now = DateTime(2030, 12, 29, 22);
+    NewDayBuilder.clock = () => now;
+    addTearDown(() => NewDayBuilder.clock = DateTime.now);
+    await pumpHome(tester, proxyState: const ProxyStopped(), withSubscriptionData: true);
+    int days() => tester.widget<SubscriptionReadout>(find.byType(SubscriptionReadout)).summary!.days;
+    expect(days(), 3);
+    await backgroundAndBack(tester, () => now = DateTime(2030, 12, 30, 8));
+    expect(days(), 2);
+  });
+
   testWidgets('未启动状态：电源键加「按确认键连接」，焦点默认在电源键上', (tester) async {
     await pumpHome(tester, proxyState: const ProxyStopped());
 
@@ -310,13 +327,13 @@ void main() {
     await pumpHome(tester, proxyState: const ProxyStopped());
 
     expect(find.byKey(const ValueKey('tv-home-node')), findsOneWidget);
-    expect(find.text('Connect to switch nodes'), findsOneWidget);
+    expect(find.text('Connect to switch proxies'), findsOneWidget);
   });
 
   testWidgets('已连接、分组还没到：节点行写「请稍候」，不写「连接后才能换节点」', (tester) async {
     await pumpHome(tester, proxyState: const ProxyStarted());
 
-    expect(find.text('Connect to switch nodes'), findsNothing);
+    expect(find.text('Connect to switch proxies'), findsNothing);
     final row = find.byKey(const ValueKey('tv-home-node'));
     expect(find.descendant(of: row, matching: find.text('Please wait...')), findsOneWidget);
   });
@@ -565,11 +582,100 @@ void main() {
     expect((disc.decoration as BoxDecoration).boxShadow ?? const [], isEmpty);
   });
 
+  testWidgets('直连时写「直连中」，电源键的读屏名称也是；换回规则写「已连接」', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStarted());
+    final l10n = S.of(tester.element(find.byType(HomePage)));
+    for (final (mode, text) in [(ClashMode.direct, l10n.connectedDirect), ('Rule', l10n.connected)]) {
+      vpn.push(
+        vpn.state.copyWith(
+          clashMode: ClientClashMode(modes: const ['Rule', 'direct', 'global'], currentMode: mode),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(text), findsOneWidget);
+      expect(tester.getSemantics(find.bySemanticsLabel(text)), isSemantics(label: text, isToggled: true));
+    }
+  });
+
+  testWidgets('直连时节点那一行写不经过节点，不写节点名；换回规则写节点名', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStarted());
+    final l10n = S.of(tester.element(find.byType(HomePage)));
+    final row = find.byKey(const ValueKey('tv-home-node'));
+    Finder inRow(String text) => find.descendant(of: row, matching: find.text(text));
+    Future<void> mode(String mode) async {
+      vpn.push(vpn.state.copyWith(clashMode: ClientClashMode(modes: const ['Rule', 'direct', 'global'], currentMode: mode)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await mode(ClashMode.direct);
+    expect(inRow(l10n.directNoProxy), findsOneWidget);
+    await mode('Rule');
+    expect(inRow(l10n.directNoProxy), findsNothing);
+  });
+
   testWidgets('运行中状态显示「已连接」且开关可停止', (tester) async {
     await pumpHome(tester, proxyState: const ProxyStarted());
 
     expect(find.byKey(const ValueKey('tv-power-button')), findsOneWidget);
     expect(find.text('Connected'), findsOneWidget);
+  });
+
+  testWidgets('按下电源键、连接前的检查还在走：马上写连接中；紧接着再按不重走，也不算取消', (tester) async {
+    final gate = Completer<void>();
+    var checks = 0;
+    freshGate = () {
+      checks++;
+      return gate.future;
+    };
+    addTearDown(() => freshGate = ensureSubscriptionFresh);
+    final calls = <String>[];
+    await pumpHome(tester, proxyState: const ProxyStopped(), singBox: _RecordingSingBox(calls));
+    await pressOk(tester);
+    expect(find.text('Connecting'), findsOneWidget);
+    expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue, reason: '焦点留在电源键上');
+    await pressOk(tester);
+    expect(checks, 1);
+    gate.complete();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 16));
+    expect(calls, ['startVpn']);
+  });
+
+  testWidgets('连接前的检查还在走，过一会儿再按：取消，回到未连接，检查走完也不启动；焦点留在电源键上', (tester) async {
+    var now = DateTime(2000);
+    connectClock = () => now;
+    addTearDown(() => connectClock = DateTime.now);
+    final gate = Completer<void>();
+    freshGate = () => gate.future;
+    addTearDown(() => freshGate = ensureSubscriptionFresh);
+    final calls = <String>[];
+    await pumpHome(tester, proxyState: const ProxyStopped(), singBox: _RecordingSingBox(calls));
+    await pressOk(tester);
+    expect(find.text('Connecting'), findsOneWidget);
+    now = now.add(const Duration(seconds: 1));
+    await pressOk(tester);
+    expect(find.text('Connecting'), findsNothing);
+    expect(hasFocus(tester, const ValueKey('tv-power-button')), isTrue);
+    gate.complete();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(calls, isEmpty);
+  });
+
+  testWidgets('内核在启动时按确认键：发出停止请求；读屏名称是「取消连接」，能按', (tester) async {
+    // 离前面几条发出的启动请求够远，不当成双击的第二下
+    connectClock = () => DateTime(2100);
+    addTearDown(() => connectClock = DateTime.now);
+    final calls = <String>[];
+    await pumpHome(tester, proxyState: const ProxyStarting(), singBox: _RecordingSingBox(calls));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Cancel connection')),
+      isSemantics(label: 'Cancel connection', isEnabled: true, isToggled: true),
+    );
+    await pressOk(tester);
+    expect(calls, ['stopVpn']);
   });
 
   testWidgets('停止态激活开关：先请求通知权限，再启动内核', (tester) async {
@@ -589,6 +695,8 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     expect(calls, ['check', 'startVpn']);
+    // 假内核不会有反应：等「连接中」的上限过去，不把它留给下一条
+    await tester.pump(const Duration(seconds: 16));
   });
 
   testWidgets('权限被拒不阻断启动：检查返回 false 仍要 startVpn', (tester) async {
@@ -608,6 +716,8 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     expect(calls, ['check', 'startVpn']);
+    // 假内核不会有反应：等「连接中」的上限过去，不把它留给下一条
+    await tester.pump(const Duration(seconds: 16));
   });
 
   testWidgets('先请求通知权限、再请求本地网络权限，拒绝也启动内核', (tester) async {
@@ -631,6 +741,8 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     expect(calls, ['notification', 'localNetwork', 'startVpn']);
+    // 假内核不会有反应：等「连接中」的上限过去，不把它留给下一条
+    await tester.pump(const Duration(seconds: 16));
   });
 
   testWidgets('右边各行末尾不放「›」：电视上它像「按右键」，按右键却不动；拿到焦点的样子已经说明能按', (tester) async {
@@ -766,6 +878,8 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pumpAndSettle(const Duration(milliseconds: 50));
       expect(calls, contains('startVpn'));
+      // 假内核不会有反应：等「连接中」的上限过去，不把它留给下一条
+      await tester.pump(const Duration(seconds: 16));
     });
 
     testWidgets('系统关了动画：不放开场，主屏直接出来', (tester) async {
@@ -787,6 +901,33 @@ void main() {
     });
   });
 
+
+  for (final (state, failure, label, on, enabled) in const [
+    (ProxyStopped(), null, 'Not connected', Tristate.isFalse, Tristate.isTrue),
+    (ProxyStarting(), null, 'Cancel connection', Tristate.isTrue, Tristate.isTrue),
+    (ProxyStarted(), null, 'Connected', Tristate.isTrue, Tristate.isTrue),
+    (ProxyStopping(), null, 'Disconnecting', Tristate.isFalse, Tristate.isFalse),
+    (ProxyStopped(), VpnErrorKind.configMissing, 'Connection failed', Tristate.isFalse, Tristate.isTrue),
+  ]) {
+    testWidgets('读屏：电源键是一颗开关，名称是现在的状态（连接中是点了做什么）（$label），和手机一样', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpHome(tester, proxyState: state, failure: failure);
+      final data = tester.getSemantics(find.byKey(const ValueKey('tv-power-button'))).getSemanticsData();
+      expect(data.label, label);
+      expect(data.flagsCollection.isButton, isTrue);
+      expect(data.flagsCollection.isToggled, on);
+      expect(data.flagsCollection.isEnabled, enabled);
+      // 遥控器的焦点还在它上面
+      expect(data.flagsCollection.isFocused, Tristate.isTrue);
+      expect(data.hasAction(SemanticsAction.tap), enabled == Tristate.isTrue);
+      handle.dispose();
+    });
+  }
+
+  testWidgets('没有订阅：两句说明各占一行，不在一句的中间折行', (tester) async {
+    await pumpHome(tester, proxyState: const ProxyStopped(), profileId: 0);
+    expect(find.text('Add a subscription to connect.\nYour provider gives you the subscription link.'), findsOneWidget);
+  });
 }
 
 /// 不触碰平台通道的空插件替身：4 条流返回空流。

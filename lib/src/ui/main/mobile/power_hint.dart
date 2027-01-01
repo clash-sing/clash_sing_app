@@ -37,11 +37,11 @@ bool powerHintShown({
 /// 露半截比不露更糟，电源键鼓一下和读屏播报都还在；连接失败时提示条照旧弹（见下一个变量）。
 final ValueNotifier<double> homeContentBottom = ValueNotifier<double>(0);
 
-/// 连接失败的原因现在能不能写在电源键上方：在主页、有订阅、没被内容盖住。
+/// 连接失败的原因现在能不能写在电源键上方：在主页、有订阅、没被内容盖住，上面也没有压着整页或对话框。
 ///
-/// [VpnErrorListener] 靠它决定「没有 VPN 权限」时弹不弹提示条：这一行写得出来就不弹
-/// （提示条正好盖住它，同一件事说两遍）；写不出来（在别的页、被盖住、不是手机形态）就照旧弹，
-/// 不能什么都不说。
+/// [VpnErrorListener] 靠它决定没有 VPN 权限、或者认得出原因的连接失败时弹不弹提示条：
+/// 这一行写得出来就不弹（提示条正好盖住它，同一件事说两遍）；写不出来（在别的页、被盖住、不是手机形态）就照旧弹，
+/// 不能什么都不说。规则集下载失败、读不到配置文件时照旧弹。
 final ValueNotifier<bool> powerHintCanShowFailure = ValueNotifier<bool>(false);
 
 /// 管 [PowerHint] 什么时候出现：记下「连上过没有」，听电源键被提示的信号，
@@ -51,6 +51,7 @@ class PowerHintHost extends StatefulWidget {
     super.key,
     required this.phase,
     this.failure,
+    this.failureDetail,
     required this.hasSubscription,
     required this.onHome,
     required this.textRight,
@@ -61,6 +62,9 @@ class PowerHintHost extends StatefulWidget {
 
   /// 上一次连接为什么失败（[phase] 是连接失败时才用）。
   final VpnErrorKind? failure;
+
+  /// 失败的原文（见 `VpnState.failureDetail`）。
+  final String? failureDetail;
   final bool hasSubscription;
   final bool onHome;
   final double textRight;
@@ -82,6 +86,7 @@ class _PowerHintHostState extends State<PowerHintHost> {
 
   /// 现在（或者淡出前最后）写的是哪一句：失败的原因，或者引导句（空）。
   VpnErrorKind? _content;
+  String? _detail;
 
   @override
   void initState() {
@@ -139,7 +144,9 @@ class _PowerHintHostState extends State<PowerHintHost> {
   Widget build(BuildContext context) {
     // 自己的位置变了（转屏、字号变了）也要重新看一次；重建很少，不是每帧
     WidgetsBinding.instance.addPostFrameCallback((_) => _recheck());
-    powerHintCanShowFailure.value = _fits && widget.onHome && widget.hasSubscription;
+    // 上面压着整页或对话框时看不到这一行。读一下当前路由，被盖住、重新露出来时会重建
+    final bool uncovered = ModalRoute.isCurrentOf(context) ?? true;
+    powerHintCanShowFailure.value = _fits && widget.onHome && widget.hasSubscription && uncovered;
     final visible =
         _fits &&
         powerHintShown(
@@ -149,13 +156,15 @@ class _PowerHintHostState extends State<PowerHintHost> {
           everConnected: SettingsStorage.instance.everConnected,
           nudged: _nudged,
         );
-    // 淡出的那 200ms 里写的还是刚才那一句：不在消失的途中换成另一句话
+    // 淡出的那一段（Motion.fade）里写的还是刚才那一句：不在消失的途中换成另一句话
     if (visible) {
       _content = widget.phase == ConnectionPhase.failed ? (widget.failure ?? VpnErrorKind.other) : null;
+      _detail = widget.failureDetail;
     }
     return PowerHint(
       visible: visible,
       failure: _content,
+      failureDetail: _detail,
       textRight: widget.textRight,
       arrowCenterFromRight: widget.arrowCenterFromRight,
     );
@@ -180,15 +189,19 @@ class PowerHint extends StatelessWidget {
     super.key,
     required this.visible,
     this.failure,
+    this.failureDetail,
     required this.textRight,
     required this.arrowCenterFromRight,
   });
 
   final bool visible;
 
-  /// 不为空：写失败的那一句（[VpnErrorKind.other] 没有可写的原因，只写「再点一次重试」）。
-  /// 为空：写引导句。
+  /// 不为空：写失败的那一句（[VpnErrorKind.other] 看 [failureDetail]：说得明白的写那一句，
+  /// 认不出的只写「再点一次重试」）。为空：写引导句。
   final VpnErrorKind? failure;
+
+  /// 失败的原文。
+  final String? failureDetail;
 
   /// 文字的右边离屏幕右边多远（和页面内容的右边对齐）。
   final double textRight;
@@ -208,6 +221,10 @@ class PowerHint extends StatelessWidget {
     final String? reason = switch (failure) {
       VpnErrorKind.permissionDenied => l10n.connectFailNoPermission,
       VpnErrorKind.ruleSetDownload => l10n.connectFailRuleSet,
+      VpnErrorKind.configMissing => l10n.connectFailNoConfig,
+      VpnErrorKind.serviceNotRunning => l10n.connectFailNoService,
+      VpnErrorKind.kernelFiles => l10n.connectFailKernelFiles,
+      VpnErrorKind.other => VpnErrorText.sentenceOf(l10n, failureDetail ?? ''),
       _ => null,
     };
     Text text(String data, {Key? key, int maxLines = 1}) => Text(
@@ -224,6 +241,14 @@ class PowerHint extends StatelessWidget {
       words = Text(l10n.tapPowerHint, textAlign: TextAlign.right, style: style);
     } else if (reason == null) {
       words = text(l10n.retryHint, key: lineKey, maxLines: 2);
+    } else if (failure == VpnErrorKind.configMissing ||
+        failure == VpnErrorKind.serviceNotRunning ||
+        failure == VpnErrorKind.kernelFiles) {
+      // 这几句自己写了怎么办，不再接「再点一次重试」（和没给权限一样留 4 行，后半句是怎么办）
+      words = text(reason, key: lineKey, maxLines: 4);
+    } else if (failure == VpnErrorKind.other) {
+      // 同上。英文、2 倍字号时更长，写全：怎么办在最后
+      words = text(reason, key: lineKey, maxLines: 12);
     } else {
       // 没给 VPN 权限：说清楚再点一次以后要在系统提示里点「确定」（手机上这一句是唯一的提示，
       // 不再另弹提示条，见 VpnErrorListener）

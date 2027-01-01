@@ -1,17 +1,18 @@
-import 'package:flutter_sing_box/flutter_sing_box.dart' show ProfileService;
+import 'package:flutter_sing_box/flutter_sing_box.dart' show ConfigRejectedException, SelectedNodeRejectedException, ProfileService;
 import 'dart:async';
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 
 /// 订阅更新为什么失败，归成几类。
 ///
 /// 界面上写的是类别（「更新失败：超时」），不是抓到的原文：原文多半是英文的
 /// `SocketException: Failed host lookup …`，普通用户读不懂，也来不及读。原文进日志。
 enum SyncFailure {
-  /// 连不上服务器（域名解析不了、连接被拒、没有网络、握手被中断）。
+  /// 连不上服务器（域名解析不了、连接被拒、没有网络、握手被中断、下载到一半断了）。
   unreachable,
 
   /// 超时。
@@ -20,8 +21,11 @@ enum SyncFailure {
   /// 链接失效：服务器明确拒绝了（4xx）。
   linkInvalid,
 
-  /// 服务器出错（5xx），或者请求太频繁被暂时拒绝（429）。
+  /// 服务器出错（5xx）。
   serverError,
+
+  /// 请求太频繁，服务器暂时不给（429）。
+  tooManyRequests,
 
   /// 证书问题（证书校验没过：证书链不完整、过期、不受信任）。
   certificate,
@@ -38,6 +42,16 @@ enum SyncFailure {
   /// 订阅里有内核用不了的节点，而配置别处（分流规则、默认出站、转发等）离不开它们，
   /// 不能只跳过这些节点。节点名见 [rejectedNodesOf]。
   nodesRejected,
+
+  /// 内核检查订阅的配置时拒收，又不是跳过某个节点能解决的。
+  configRejected,
+
+  /// 用户选着的节点配置有错，跳过它以后，这个代理组的流量会改走直连。换一个节点以后就能更新。
+  selectedNodeRejected,
+
+  /// 填的是单个节点的分享链接（ss://、vmess:// 等），不是订阅链接。只在添加订阅时认，
+  /// 不去下载。
+  nodeLink,
 
   /// 别的原因。
   other,
@@ -56,8 +70,9 @@ SyncFailure classifySyncFailure(Object error) {
         return SyncFailure.certificate;
       case DioExceptionType.badResponse:
         final status = error.response?.statusCode ?? 0;
-        // 429 是请求太频繁：链接没有失效，是服务器那边暂时不给，过一会儿再试就行
-        if (status == 429 || status >= 500) return SyncFailure.serverError;
+        // 链接没有失效，过一会儿再试就行
+        if (status == 429) return SyncFailure.tooManyRequests;
+        if (status >= 500) return SyncFailure.serverError;
         if (status >= 400) return SyncFailure.linkInvalid;
         return SyncFailure.other;
       case DioExceptionType.cancel:
@@ -81,12 +96,14 @@ SyncFailure classifySyncFailure(Object error) {
     // HandshakeException，那是连不上：写成「证书问题」，人会去开「允许不安全连接」，没有用
     return isCertificateVerifyFailure(error) ? SyncFailure.certificate : SyncFailure.unreachable;
   }
-  if (error is SocketException) return SyncFailure.unreachable;
+  if (isConnectionLost(error)) return SyncFailure.unreachable;
   // 本地文件订阅：文件不在了、没有权限。插件对不存在的文件抛的是普通的
   // `Exception('File not exists')`，只能认它的文案（插件改了这一句，这里要跟着改）
   if (error is FileSystemException) return SyncFailure.fileUnreadable;
   if (error is Exception && error.toString().contains('File not exists')) return SyncFailure.fileUnreadable;
   if (error is TimeoutException) return SyncFailure.timeout;
+  if (error is SelectedNodeRejectedException) return SyncFailure.selectedNodeRejected;
+  if (error is ConfigRejectedException) return SyncFailure.configRejected;
   // 坏节点：要在「内容不是订阅」之前认，插件把这两种也包成普通的 Exception
   if (_isNoUsableNodes(error)) return SyncFailure.noUsableNodes;
   if (_isNodesRejected(error)) return SyncFailure.nodesRejected;
@@ -95,6 +112,10 @@ SyncFailure classifySyncFailure(Object error) {
   if (_isParseFailureFromPlugin(error)) return SyncFailure.notSubscription;
   return SyncFailure.other;
 }
+
+/// 连不上，或下载到一半断了（HttpException）。一直在重定向也是 HttpException，那是连上了的，不算。
+bool isConnectionLost(Object? error) =>
+    error is SocketException || (error is HttpException && error is! RedirectException);
 
 /// 是不是「证书校验没过」（证书链不完整、过期、不受信任）。
 bool isCertificateVerifyFailure(Object error) {
@@ -138,7 +159,10 @@ bool _isNodesRejected(Object error) => error is Exception && error.toString().co
 /// 每一项是 `<节点名> (<类型>): <原因>`，项之间用 `; ` 隔开。有一项认不出时整个返回空列表：
 /// 只写认出的几个，个数会写少。节点名本身带 ` (` 或 `; ` 时可能拆错，拆出的项认不出时返回空列表，
 /// 认得出时只影响提示里写的名字。
+///
+/// 选着的节点有错时（[SelectedNodeRejectedException]）是选着它的那个代理组的名字：用户要去那里换。
 List<String> rejectedNodesOf(Object error) {
+  if (error is SelectedNodeRejectedException) return [error.group];
   if (!_isNodesRejected(error)) return const [];
   final text = error.toString();
   final start = text.lastIndexOf('(skipped: ');
@@ -163,17 +187,17 @@ enum SyncFailureAction {
   /// 打开这个订阅的编辑页（去改链接）。
   edit,
 
-  /// 打开这个订阅的编辑页，去它自己的「跳过证书校验」那里。
+  /// 打开这个订阅的编辑页，去它自己的「允许不安全连接」那里。
   certificate,
 }
 
 /// 这一类失败的下一步是什么。重试有用的才给「重试」：
-/// - 连不上、超时、服务器出错、文件读不了、原因不明：多半是一时的，再试一次
+/// - 连不上、超时、服务器出错、请求太频繁、文件读不了、原因不明：多半是一时的，再试一次
 ///   （本地文件订阅不能改链接，文件放回去以后再试就行）。
-/// - 节点用不了（没有能用的节点、配置离不开用不了的节点）：链接没错，改链接没用；
+/// - 节点用不了（没有能用的节点、配置离不开用不了的节点）、配置有错：链接没错，改链接没用；
 ///   要等订阅那边改好，再试一次。
 /// - 链接失效、内容不是订阅：链接本身不对，重试多少次都一样，去改链接。
-/// - 证书校验没过：去这个订阅自己的「跳过证书校验」。不指向设置里的全局开关：全局开关会
+/// - 证书校验没过：去这个订阅自己的「允许不安全连接」。不指向设置里的全局开关：全局开关会
 ///   影响所有订阅，而且订阅自己设成「关」时全局开关不起作用。
 ///
 /// [localFile]：本地文件订阅。它的链接改不了，编辑页帮不上忙；把文件改好以后再读一次就行，
@@ -193,17 +217,24 @@ String syncFailureActionLabel(S l10n, SyncFailureAction action) => switch (actio
 };
 
 /// 类别的叫法。[nodes]：用不了的节点名（见 [rejectedNodesOf]），只用于
-/// [SyncFailure.nodesRejected]；按界面上节点名的样子写（[displayNodeName]），认不出名字时写不带名字的一句。
+/// [SyncFailure.nodesRejected] 和 [SyncFailure.selectedNodeRejected]（代理组的名字）；按界面上节点名的
+/// 样子写（[displayNodeName]），认不出名字时写不带名字的一句。
 String syncFailureLabel(S l10n, SyncFailure failure, {List<String> nodes = const []}) => switch (failure) {
   SyncFailure.unreachable => l10n.syncFailureUnreachable,
   SyncFailure.timeout => l10n.syncFailureTimeout,
   SyncFailure.linkInvalid => l10n.syncFailureLinkInvalid,
   SyncFailure.serverError => l10n.syncFailureServerError,
+  SyncFailure.tooManyRequests => l10n.syncFailureTooManyRequests,
   SyncFailure.certificate => l10n.syncFailureCertificate,
   SyncFailure.notSubscription => l10n.syncFailureNotSubscription,
   SyncFailure.fileUnreadable => l10n.syncFailureFileUnreadable,
   SyncFailure.noUsableNodes => l10n.syncFailureNoUsableNodes,
   SyncFailure.nodesRejected => _nodesRejectedLabel(l10n, nodes.map(displayNodeName).toList()),
+  SyncFailure.configRejected => l10n.syncFailureConfigRejected,
+  SyncFailure.selectedNodeRejected when nodes.isNotEmpty =>
+    l10n.syncFailureSelectedNodeRejectedIn(displayNodeName(nodes.first)),
+  SyncFailure.selectedNodeRejected => l10n.syncFailureSelectedNodeRejected,
+  SyncFailure.nodeLink => l10n.syncFailureNodeLink,
   SyncFailure.other => l10n.syncFailureOther,
 };
 
@@ -217,22 +248,70 @@ String _nodesRejectedLabel(S l10n, List<String> names) => switch (names.length) 
   _ => l10n.syncFailureNodesRejectedMore(names.take(2).join(l10n.nodeNameSeparator), names.length),
 };
 
+/// 订阅自己有错的几类：用户改不了，要找服务商。
+bool syncFailureNeedsProvider(SyncFailure? failure) =>
+    failure == SyncFailure.noUsableNodes ||
+    failure == SyncFailure.nodesRejected ||
+    failure == SyncFailure.configRejected;
+
+/// 这一类的提示要写全，放不下时换行，不截断：要紧的在后半句（节点名后面的原因，或下一步怎么做）。
+bool syncFailureWraps(SyncFailure? failure) =>
+    failure == SyncFailure.nodesRejected || failure == SyncFailure.selectedNodeRejected;
+
 /// 「更新失败：超时」。类别不明时只写「更新失败」。
 String syncFailedText(S l10n, SyncFailure? failure, {List<String> nodes = const []}) =>
     failure == null || failure == SyncFailure.other
     ? l10n.syncFailed
     : l10n.syncFailedBecause(syncFailureLabel(l10n, failure, nodes: nodes));
 
-/// 保存订阅失败时写在链接输入框下面的那一句：「保存失败：超时」。
+/// 保存订阅失败时写在链接输入框下面的那一句：「服务器没有回应，检查网络后再试」。
 ///
-/// - 证书校验没过：一句完整的话，带上下一步（把下面这个订阅自己的「跳过证书校验」打开）
-///   ——这一页上没有别的地方说。
+/// 它把下面的按钮往下推，所以写得短：常见的几类在 360 宽的手机上是一行，只写发生了什么和下一步，
+/// 不带「保存失败」（框是红的）；安卓上更细的在帮助页里。
+/// - 证书校验没过：先核对这台设备的日期和时间；服务商说可以不验证书，才打开
+///   下面这个订阅自己的「允许不安全连接」——这一页上没有别的地方说。
+/// - 连不上、超时：下一步是检查网络。
+/// - 内容不是订阅：插件对网页（例如登录页）、没有节点的订阅、节点字段类型不对的订阅报同一类错，
+///   分不出来，写事实「返回的内容里读不出节点」加下一步。本地文件（[localFile]）没有服务商可找，
+///   仍写类别。
+/// - 服务器明确拒绝（[statusCode] 是 4xx）：写出状态码，下一步是重新复制订阅链接；429 是请求
+///   太频繁，链接没错，下一步是等一会儿。
+/// - 服务器出错（5xx）：写出状态码，下一步是过几分钟再试。
+/// - 单个节点链接：说清楚它是什么，要填的是服务商给的订阅链接。
+/// - 订阅里没有能用的节点，有不能用的节点，或配置有错：类别后面加「请联系服务商」；本地文件没有服务商可找，不加。
+/// - 没有单独一句的类别：「保存失败：文件读不了」。
 /// - 原因不明：这一页上没有别的线索，带上原文 [detail] 的第一行（最多 80 个字符）；
 ///   连原文也没有才只写「保存失败」。订阅条目的更新失败不这样做（见 [syncFailedText]）。
-String saveFailedText(S l10n, SyncFailure? failure, {String? detail, List<String> nodes = const []}) {
-  if (failure == SyncFailure.certificate) return l10n.saveFailedCertificate;
+String saveFailedText(
+  S l10n,
+  SyncFailure? failure, {
+  String? detail,
+  List<String> nodes = const [],
+  int? statusCode,
+  bool localFile = false,
+}) {
+  if (failure == SyncFailure.certificate) {
+    final phone = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+    return l10n.saveFailedCertificate(phone ? 'phone' : 'other');
+  }
+  if (failure == SyncFailure.nodeLink) return l10n.saveFailedNodeLink;
+  if (failure == SyncFailure.timeout) return l10n.saveFailedTimeout;
+  if (failure == SyncFailure.unreachable) return l10n.saveFailedUnreachable;
+  if (failure == SyncFailure.notSubscription && !localFile) return l10n.saveFailedNoNodes;
+  final code = statusCode;
+  if (code != null && code >= 400 && code < 500) {
+    return switch (code) {
+      404 => l10n.saveFailedNotFound,
+      410 => l10n.saveFailedGone,
+      401 || 403 => l10n.saveFailedAccessDenied(code),
+      429 => l10n.saveFailedTooManyRequests,
+      _ => l10n.saveFailedHttpStatus(code),
+    };
+  }
+  if (code != null && code >= 500 && code < 600) return l10n.saveFailedServerError(code);
   if (failure != null && failure != SyncFailure.other) {
-    return l10n.saveFailedBecause(syncFailureLabel(l10n, failure, nodes: nodes));
+    final label = syncFailureLabel(l10n, failure, nodes: nodes);
+    return syncFailureNeedsProvider(failure) && !localFile ? l10n.saveFailedBecauseAskProvider(label) : l10n.saveFailedBecause(label);
   }
   final line = firstLineOf(detail);
   return line.isEmpty ? l10n.saveFailed : l10n.saveFailedBecause(line);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/rendering.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
@@ -169,6 +170,40 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('列表滚下去以后换方式：回到最上面，那一种方式已选的应用看得见；勾选时停在原处', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    addTearDown(tester.view.reset);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'getLauncherApps'
+          ? [
+              for (var i = 10; i < 60; i++)
+                {'appName': '应用$i', 'packageName': 'com.example.a$i', 'firstInstallTime': 1, 'isSystemApp': false},
+            ]
+          : null,
+    );
+    // 写名单时会连方式一起写：打开时要的方式最后写
+    CsSettingsStorage().setAppList(['com.example.a55'], SplitTunnelingMode.blacklist.value);
+    CsSettingsStorage().setAppList(['com.example.a50'], SplitTunnelingMode.whitelist.value);
+    await open(tester);
+    expect(find.text('应用50').hitTestable(), findsOneWidget);
+
+    await tester.drag(find.text('应用12'), const Offset(0, -900));
+    await tester.pumpAndSettle();
+    expect(find.text('应用50'), findsNothing);
+    // 记下名字再按名字找：按序号找，每次取到的是当时排在那里的应用，换了一个也看不出来
+    final name = tester.widget<Text>(find.textContaining(RegExp(r'^应用\d\d$')).hitTestable().at(2)).data!;
+    final app = find.text(name);
+    final before = tester.getTopLeft(app);
+    await tester.tap(app);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(app), before);
+
+    await pickMode(tester, '黑名单');
+    expect(find.text('应用55').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('勾了又取消、只在搜索框里输入：都不算有修改，返回不问', (tester) async {
     CsSettingsStorage().setPerAppProxyMode(SplitTunnelingMode.blacklist.value);
     await open(tester);
@@ -290,5 +325,64 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
     });
+  });
+
+  testWidgets('应用列表读不到：写一句中文加「重试」，不写异常原文；重试读到了就列出来；转圈时读屏有名字', (tester) async {
+    final semantics = tester.ensureSemantics();
+    Completer<Object?>? reply;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'getLauncherApps') return null;
+      if (reply == null) throw PlatformException(code: 'unavailable', message: 'boom');
+      return reply.future;
+    });
+    CsSettingsStorage().setPerAppProxyMode(SplitTunnelingMode.whitelist.value);
+    await open(tester);
+    expect(find.text('读不到应用列表'), findsOneWidget);
+    expect(find.textContaining('boom'), findsNothing);
+    expect(find.textContaining('PlatformException'), findsNothing);
+
+    reply = Completer();
+    await tester.tap(find.text('重试'));
+    await tester.pump();
+    expect(find.bySemanticsLabel('正在读取应用列表'), findsOneWidget);
+    expect(find.text('读不到应用列表'), findsNothing);
+    reply.complete([
+      {'appName': '应用A', 'packageName': 'com.example.a', 'firstInstallTime': 1, 'isSystemApp': false},
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('应用A'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('搜索框里的字离左边 18，和别的拼块一样', (tester) async {
+    await open(tester);
+    await pickMode(tester, '白名单');
+    final box = find.byType(TextField);
+    expect(tester.getRect(find.descendant(of: box, matching: find.byType(EditableText))).left - tester.getRect(box).left, 18);
+  });
+
+  testWidgets('应用列表下面还有时下沿渐隐，滚到底就不渐隐；搜索框的提示字是常规字重', (tester) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method != 'getLauncherApps'
+          ? null
+          : [
+              for (var i = 0; i < 40; i++)
+                {'appName': '应用$i', 'packageName': 'com.example.a$i', 'firstInstallTime': i, 'isSystemApp': false},
+            ],
+    );
+    await open(tester);
+    await pickMode(tester, '白名单');
+    final fade = find.descendant(of: page, matching: find.byType(ShaderMask));
+    expect(fade, findsOneWidget);
+    expect(tester.widget<Text>(find.text('搜索应用')).style?.fontWeight, FontWeight.w400);
+    final list = tester.state<ScrollableState>(
+      find.descendant(of: find.descendant(of: page, matching: find.byType(CustomScrollView)), matching: find.byType(Scrollable)).first,
+    );
+    list.position.jumpTo(list.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    list.position.jumpTo(list.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(fade, findsNothing);
   });
 }

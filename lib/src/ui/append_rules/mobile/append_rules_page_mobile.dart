@@ -48,12 +48,15 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
   ValueChanged<int?>? get onScopeChanged => widget.onScopeChanged;
 
   /// 「添加规则」的表单是不是展开着。展开时它自己收了尾（去向三格下边是大圆角，后面隔着
-  /// 「取消」「添加」），下面自己加的规则是另一组：第一条按一组的开头取圆角。
+  /// 「添加」），下面自己加的规则是另一组：第一条按一组的开头取圆角。
   bool _formOpen = false;
 
   /// 多选删除：是不是在多选，选中了哪几条。
   bool _selecting = false;
   final Set<int> _picked = {};
+
+  /// 换范围时整个列表换成新的一个，正在填的那一条靠这个 key 搬过去。
+  final _form = GlobalKey();
 
   void _setSelecting(bool on) => setState(() {
     _selecting = on;
@@ -63,9 +66,8 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
   @override
   void didUpdateWidget(AppendRulesPageMobile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 换了范围：表单换成新的一个（key 带着数据域），是收着的；多选也退出
+    // 换了范围：退出多选。正在填的那一条留着
     if (oldWidget.profileId != widget.profileId) {
-      _formOpen = false;
       _selecting = false;
       _picked.clear();
     }
@@ -100,11 +102,14 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
         if (_picked.contains(e.id)) e.id,
     };
     final allPicked = entries.isNotEmpty && picked.length == entries.length;
-    // 配置自带的规则可能有几千个值：按列表对象缓存，别的原因重建时不重算
-    final originalRows = _rowsCache[rulesState.originalRules] ??= [
-      for (final rule in rulesState.originalRules) ...originalRuleRows(rule),
-    ];
-    return Scaffold(
+    final originalRows = originalRowsOf(rulesState.originalRules);
+    // 正在多选时按返回：先退出多选。平板上打开了日志、这一页盖在下面时不归它管
+    return PopScope(
+      canPop: !_selecting || !TickerMode.valuesOf(context).enabled,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selecting) _setSelecting(false);
+      },
+      child: Scaffold(
       backgroundColor: inShell ? Colors.transparent : tone.page,
       body: MobileContent(child: SafeArea(
         bottom: false,
@@ -117,6 +122,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                 // 标题按数据域切换：全局规则页 / 本订阅规则页
                 // 能切范围的那一页叫「附加规则」，范围由下面的切换表示；
                 // 单独打开的页按数据域写标题
+                // 在侧栏的框架里（平板）和侧栏那一项同一个词
                 title: inShell || onScopeChanged != null
                     ? l10n.appendRules
                     : (profileId == null
@@ -152,11 +158,6 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
             if (canSwitch)
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-                // 鼠标操作的平台：两项的切换不用拉满整行，靠左、够宽就行
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: isDesktopPlatform ? 280 : double.infinity),
                 child: SlideGrid(
                   key: const ValueKey('rule-scope'),
                   count: 2,
@@ -173,11 +174,9 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                   ),
                 ),
-                  ),
-                ),
               ),
             Expanded(
-              // 换范围时，列表 200ms 淡入。加减规则不重建列表，滚动位置不动
+              // 换范围时，列表淡入。加减规则不重建列表，滚动位置不动
               child: AnimatedSwitcher(
                 duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.fade,
                 reverseDuration: Duration.zero,
@@ -268,16 +267,17 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(14, 0, 14, Tiles.gap),
-                      // 换范围时换一个新的（key 带着数据域）
                       child: ValueListenableBuilder<bool>(
                         valueListenable: cubit.pendingReconnect,
                         builder: (context, pending, _) => AddRuleInline(
-                          key: ValueKey('add-rule-$profileId'),
+                          key: _form,
                           profileId: profileId,
                           groups: rulesState.groups,
                           joinBottom: entries.isNotEmpty,
                           // 有改动等着「重新连接」：深蓝让给它
                           quiet: pending,
+                          // 多选时返回先退出多选；平板侧栏里换走再回来，填的内容还在
+                          askOnBack: !inShell && !_selecting,
                           onOpenChanged: (open) => setState(() => _formOpen = open),
                           onAdded: (entry) {
                             cubit.afterAdd(entry);
@@ -315,51 +315,14 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
                       },
                     ),
                   ),
-                  // 配置自带的规则：每条一块，值多的点一下原地展开看全部。不是订阅写的就写明是 App 的
+                  // 配置自带的规则：平时只有一行，点开才列出来。不是订阅写的就写明是 App 的
                   if (originalRows.isNotEmpty)
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            rulesState.appDefault
-                                ? l10n.appDefaultRules
-                                : l10n.builtInRulesCount(originalRows.length),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: tone.mut,
-                            ),
-                          ),
-                        ),
+                        padding: const EdgeInsets.fromLTRB(14, 16, 14, 0),
+                        child: OriginalRules(rows: originalRows, appDefault: rulesState.appDefault),
                       ),
                     ),
-                  if (originalRows.isNotEmpty && rulesState.appDefault)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                        child: Text(
-                          l10n.appDefaultRulesNote,
-                          style: TextStyle(fontSize: 12, height: 1.45, color: tone.mut),
-                        ),
-                      ),
-                    ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    sliver: SliverList.separated(
-                      itemCount: originalRows.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: Tiles.gap),
-                      itemBuilder: (context, index) => OriginalRuleTile(
-                        row: originalRows[index],
-                        radius: tileRadius(
-                          index: index,
-                          count: originalRows.length,
-                        ),
-                      ),
-                    ),
-                  ),
                   // 给悬浮的底部栏留出位置
                   SliverToBoxAdapter(
                     child: SizedBox(
@@ -377,6 +340,7 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
           ],
         ),
       )),
+      ),
     );
   }
 
@@ -408,6 +372,3 @@ class _AppendRulesPageMobileState extends State<AppendRulesPageMobile> {
     await cubit.deleteOne(id);
   }
 }
-
-/// 配置自带规则拆出来的行：按规则列表对象缓存。
-final _rowsCache = Expando<List<OriginalRuleRow>>();

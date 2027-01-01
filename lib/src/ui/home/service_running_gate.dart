@@ -1,16 +1,18 @@
 import 'dart:io' as io;
 
-import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/ui/home/service_install_dialog.dart';
+import 'package:clash_sing_app/src/ui/widgets/admin_prompt_waiting.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 连接前置门：检测 Windows 系统服务是否被手动停止（如经 services.msc），
-/// 命中则弹对话框引导用户经 UAC 重新启动服务。
+/// 命中则弹对话框引导用户经 UAC 重新启动服务；没有检测到服务时问装不装。
 ///
 /// **调用方在返回后继续原连接流程**——无论是否启动、启动成败，都不阻断
 /// 连接：取消 / UAC 拒绝 / 启动失败一律放行，随后的连接请求失败将按现状
@@ -43,21 +45,36 @@ Future<void> ensureServiceRunning({bool Function()? isWindows, Future<void> Func
     AppLogger.w('检测系统服务运行状态失败: $e');
     return;
   }
-  // 仅 stopped 弹恢复引导：notInstalled/unknown 由既有的「服务未安装」
-  // 弹窗流程负责，error 检测不可信——一律放行交由连接结果说话
-  if (status != WindowsServiceStatus.stopped) return;
+  // stopped 弹恢复引导，notInstalled 问装不装（启动时那一次点了「以后再说」或没装上，
+  // 连接前还能装）；unknown/error 检测不可信——放行交由连接结果说话
+  if (status != WindowsServiceStatus.stopped && status != WindowsServiceStatus.notInstalled) return;
 
   // 对话框必须用 root navigator 的 context：调用点 element 可能在检测的
   // 异步间隙中失活。barrier 不可点关——启动进行中误关会让用户失去反馈
   final BuildContext? dialogContext = navigatorKey.currentContext;
   if (dialogContext == null || !dialogContext.mounted) return;
 
+  if (status == WindowsServiceStatus.notInstalled) {
+    await beforePrompt?.call();
+    if (!dialogContext.mounted) return;
+    // 装上以后 install 自己会刷新 WindowsServiceCubit
+    final WindowsServiceCubit cubit;
+    try {
+      cubit = sl<WindowsServiceCubit>();
+    } catch (e) {
+      AppLogger.w('服务运行门获取 WindowsServiceCubit 失败: $e');
+      return;
+    }
+    await showServiceInstallDialog(dialogContext, install: cubit.install);
+    return;
+  }
+
   // true = 走完启动流程（成败都算，服务状态可能已变化）；false/null = 取消
   // 要弹对话框了：窗口收在托盘里的话先叫出来，否则对话框弹在看不见的窗口里
   await beforePrompt?.call();
   if (!dialogContext.mounted) return;
-  final bool? started = await showDialog<bool>(
-    context: dialogContext,
+  final bool? started = await showDesktopDialog<bool>(
+    dialogContext,
     barrierDismissible: false,
     builder: (dialogContext) => _ServiceRestoreDialog(
       onStart: () => singBox.startService(),
@@ -73,7 +90,7 @@ Future<void> ensureServiceRunning({bool Function()? isWindows, Future<void> Func
 }
 
 /// 服务恢复启动对话框：确认态（启动服务 / 取消）→ 点「启动服务」后
-/// **保持打开**切换等待态（按钮消失、文案换为启动中，UAC 与服务启动轮询
+/// **保持打开**切换等待态（按钮消失，标题换为正在启动，说明换为点「是」后稍等，UAC 与服务启动轮询
 /// 窗口期内给用户明确反馈）→ 启动完成（成败都）自动关闭。
 class _ServiceRestoreDialog extends StatefulWidget {
   const _ServiceRestoreDialog({required this.onStart});
@@ -103,34 +120,28 @@ class _ServiceRestoreDialogState extends State<_ServiceRestoreDialog> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    return AlertDialog(
-      title: Text(s.serviceRestoreDialogTitle),
-      content: _starting
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 16),
-                Flexible(child: Text(s.serviceRestoreStarting)),
-              ],
-            )
-          : Text(s.serviceRestoreDialogMessage),
-      actions: dialogActions([
+    return DesktopPanel(
+      name: 'service',
+      maxWidth: 400,
+      title: _starting ? s.serviceRestoreStarting : s.serviceRestoreDialogTitle,
+      message: _starting ? null : s.serviceRestoreDialogMessage,
+      content: _starting ? AdminPromptWaiting(s.adminPromptWaiting, title: s.serviceRestoreStarting) : null,
+      actions: [
         if (!_starting) ...[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(s.serviceRestoreCancel),
+          DesktopPanelButton(
+            key: const ValueKey('panel-cancel'),
+            label: s.serviceRestoreCancel,
+            onTap: () => Navigator.of(context).pop(false),
           ),
-          FilledButton(
-            onPressed: _start,
-            child: Text(s.serviceRestoreStartNow),
+          DesktopPanelButton(
+            key: const ValueKey('panel-ok'),
+            label: s.serviceRestoreStartNow,
+            primary: true,
+            autofocus: true,
+            onTap: _start,
           ),
         ],
-      ]),
+      ],
     );
   }
 }

@@ -1,5 +1,4 @@
 import 'package:clash_sing_app/generated/app_localizations.dart';
-import 'package:clash_sing_app/src/ui/widgets/mobile/subscription_item.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +15,7 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
         await pumpSubscriptionRow(tester, webPageUrl: 'https://$host/user', locale: locale);
-        final l10n = S.of(tester.element(find.byType(SubscriptionItem)));
+        final l10n = S.of(tester.element(subscriptionRowFinder));
         final gesture = await tester.startGesture(
           tester.getCenter(find.text(kRowName).first),
           kind: PointerDeviceKind.mouse,
@@ -33,7 +32,8 @@ void main() {
         expect(text.right, lessThanOrEqualTo(item.right), reason: '文字伸到了菜单项的外面');
         expect(tester.getSize(label).height, lessThan(30), reason: '文字折成了两行');
         // 画面上省略了，读屏仍读完整的一句
-        expect(find.bySemanticsLabel('${l10n.a11yOpenSubscriptionSite}（$host）'), findsOneWidget);
+        final full = locale.languageCode == 'en' ? 'Open subscription website ($host)' : '打开订阅主页（$host）';
+        expect(find.bySemanticsLabel(full), findsOneWidget);
         // 短的几项不受影响
         expect(find.text(l10n.syncSubscription), findsOneWidget);
       } finally {

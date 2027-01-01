@@ -79,8 +79,9 @@ void main() {
         expect(line, findsOneWidget);
         final rect = tester.getRect(find.descendant(of: line, matching: find.byKey(retry)));
         expect(rect.left, greaterThanOrEqualTo(0));
-        // 右边是「断开」和网速那一栏：不压到它
-        expect(rect.right, lessThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('home-speed'))).left));
+        // 右边是「断开」，下面是网速：都不压到
+        expect(rect.right, lessThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('home-disconnect'))).left));
+        expect(rect.bottom, lessThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('home-speed'))).top));
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

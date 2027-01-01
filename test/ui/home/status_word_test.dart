@@ -1,6 +1,7 @@
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/status_word.dart';
+import 'package:clash_sing_app/src/ui/widgets/full_text_tip.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,6 +20,60 @@ void main() {
     ),
   );
   final dot = find.byKey(const ValueKey('status-dot'));
+
+  testWidgets('靠起始边排的那一种（桌面侧栏）：圆点和词的起点不动，旧词淡完新词才出现', (tester) async {
+    Widget side(String word) => MaterialApp(
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: StatusWord(word: word, failed: false, atStart: true),
+        ),
+      ),
+    );
+    double shown(String word) => tester
+        .widget<FadeTransition>(find.ancestor(of: find.text(word), matching: find.byType(FadeTransition)).first)
+        .opacity
+        .value;
+    await tester.pumpWidget(side('已连接'));
+    final dotX = tester.getTopLeft(dot).dx;
+    final wordX = tester.getTopLeft(find.text('已连接')).dx;
+    await tester.pumpWidget(side('正在断开'));
+    await tester.pump();
+    while (find.text('已连接').evaluate().isNotEmpty) {
+      expect(tester.getTopLeft(dot).dx, dotX);
+      expect([for (final w in ['已连接', '正在断开']) tester.getTopLeft(find.text(w)).dx], everyElement(wordX));
+      expect([shown('已连接'), shown('正在断开')], contains(0));
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(shown('正在断开'), 1);
+  });
+
+  testWidgets('靠起始边排的那一种（桌面侧栏）：放不下时不缩小，最多折成两行，再写不全的用省略号，鼠标停上去看全文', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+          child: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: StatusWord(word: 'Connection failed', failed: true, maxWidth: 150, atStart: true),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final text = find.text('Connection failed');
+    final box = tester.renderObject<RenderBox>(text);
+    final painted = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
+    expect(painted.height / box.size.height, closeTo(1, 0.001), reason: '字号调大时侧栏的状态词不应被缩小');
+    expect(tester.widget<Text>(text).maxLines, 2);
+    expect(tester.widget<Text>(text).overflow, TextOverflow.ellipsis);
+    expect(tester.getSize(find.byType(StatusWord)).width, lessThanOrEqualTo(150.5));
+    expect(tester.widget<FullTextTip>(find.ancestor(of: text, matching: find.byType(FullTextTip))).message,
+        'Connection failed');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('状态词是 16 号粗体（主页第一眼要回答连没连上），圆点跟着大一点并和字的中心对齐', (tester) async {
     await tester.pumpWidget(app('已连接'));

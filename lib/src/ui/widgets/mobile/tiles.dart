@@ -1,7 +1,12 @@
+import 'dart:async' show Timer;
+import 'dart:math' as math;
+
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
+import 'package:clash_sing_app/src/theme/design_scale.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
 /// 拼块：一组面板合成一个大圆角矩形。
@@ -62,10 +67,16 @@ class Pressable extends StatefulWidget {
     this.tapHint,
     this.focusRadius = const BorderRadius.all(Radius.circular(Tiles.inner)),
     this.focusColor,
+    this.focusHalo,
     this.autofocus = false,
+    this.focusNode,
     this.link = false,
     this.hoverDim = true,
+    this.customSemanticsActions,
   });
+
+  /// 读屏的自定义操作（右键菜单的那几项，见 contextMenuSemanticsActions）：挂在这一块自己的节点上。
+  final Map<CustomSemanticsAction, VoidCallback>? customSemanticsActions;
 
   /// 这是一处文字链接式的动作（一行字里的「重试」这类）：鼠标操作的平台上用手形光标。
   /// 别的（按钮、列表行、开关）在那里用箭头：手形是给链接的，整屏都是手形是网页的习惯。
@@ -78,9 +89,16 @@ class Pressable extends StatefulWidget {
   /// 这一屏打开时键盘焦点先落在这里（对话框的默认按钮）。
   final bool autofocus;
 
+  /// 外面要知道焦点在不在这一块、或者要把焦点放过来时给（可以用方向键走的列表）。
+  final FocusNode? focusNode;
+
   /// 键盘聚焦时描边的颜色。不给时：选中的用选中底上的文字色（选中是实心深蓝），其余用深蓝。
   /// 选中但底不是深蓝的块（鼠标操作的平台上的行）要自己给。
   final Color? focusColor;
+
+  /// 键盘聚焦时在 [focusColor] 那一圈外面再画一圈这个颜色（画在这一块外侧，不占位置）。
+  /// 实心的块用：里面一圈是底上的字色，底和外面的底色差得远时只靠它看不出焦点。
+  final Color? focusHalo;
 
   /// 点了会怎样，只读给读屏（「点按两次即可……」）。名称说的是内容时，用它说动作。
   final String? tapHint;
@@ -113,6 +131,20 @@ class _PressableState extends State<Pressable> {
   bool _focused = false;
   bool _hovered = false;
 
+  /// 聚焦时在焦点框外面再画一圈 [Pressable.focusHalo]（画在外侧，不改变大小）。
+  Widget _withHalo(Widget child) {
+    final halo = widget.focusHalo;
+    if (halo == null) return child;
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: widget.focusRadius,
+        border: _focused ? Border.all(color: halo, width: 2, strokeAlign: BorderSide.strokeAlignOutside) : null,
+      ),
+      child: child,
+    );
+  }
+
   void _set(bool v) {
     if (_down != v && mounted) setState(() => _down = v);
   }
@@ -121,6 +153,9 @@ class _PressableState extends State<Pressable> {
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
     final still = MediaQuery.disableAnimationsOf(context);
+    final named = widget.semanticLabel != null;
+    // 给了读屏名称时，里面的文字不再重复读一遍。只排除内容：键盘焦点的标志由外面那一层给出，要留着
+    final content = ExcludeSemantics(excluding: named, child: widget.child);
     return Semantics(
       container: true,
       button: true,
@@ -130,12 +165,15 @@ class _PressableState extends State<Pressable> {
       label: widget.semanticLabel,
       onTap: widget.onTap,
       onTapHint: enabled ? widget.tapHint : null,
-      // 给了读屏名称时，里面的文字不再重复读一遍
-      excludeSemantics: widget.semanticLabel != null,
+      customSemanticsActions: widget.customSemanticsActions,
       // 键盘和鼠标也要能用：Tab 能聚焦（有描边），回车或空格触发，鼠标悬停略微变淡
       child: FocusableActionDetector(
         enabled: enabled,
         autofocus: widget.autofocus,
+        focusNode: widget.focusNode,
+        // 桌面的读屏按焦点标志跟着键盘走，没有它就不读新的控件。安卓上有名称的块不报：
+        // 报了以后键盘焦点一动（对话框打开时的默认按钮），TalkBack 的光标就跟着跳过去
+        includeFocusSemantics: !named || isDesktopPlatform,
         mouseCursor: !enabled
             ? MouseCursor.defer
             : isDesktopPlatform && !widget.link
@@ -166,7 +204,7 @@ class _PressableState extends State<Pressable> {
             scale: _down && !still ? widget.scale : 1,
             duration: Motion.press,
             curve: Curves.easeOut,
-            child: DecoratedBox(
+            child: _withHalo(DecoratedBox(
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
                 // 焦点框跟着这一块自己的形状走（拼块的角、圆形按钮、胶囊）
@@ -184,13 +222,13 @@ class _PressableState extends State<Pressable> {
               child: Opacity(
                 opacity: _hovered && !_down && widget.hoverDim ? 0.9 : 1,
                 child: widget.minTouch == null
-                    ? widget.child
+                    ? content
                     : ConstrainedBox(
                         constraints: BoxConstraints(minWidth: widget.minTouch!, minHeight: widget.minTouch!),
-                        child: Center(widthFactor: 1, heightFactor: 1, child: widget.child),
+                        child: Center(widthFactor: 1, heightFactor: 1, child: content),
                       ),
               ),
-            ),
+            )),
           ),
         ),
       ),
@@ -292,7 +330,11 @@ class Tile extends StatelessWidget {
     this.adapt = true,
     this.solid = false,
     this.button = false,
+    this.customSemanticsActions,
   });
+
+  /// 读屏的自定义操作，交给 [Pressable]。
+  final Map<CustomSemanticsAction, VoidCallback>? customSemanticsActions;
 
   /// 这一块是一颗按钮（不是列表里的一行）：鼠标操作的平台上画成胶囊，不用行的小圆角。
   final bool button;
@@ -384,6 +426,7 @@ class Tile extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       semanticLabel: semanticLabel,
+      customSemanticsActions: customSemanticsActions,
       selected: selected,
       expanded: expanded,
       focusRadius: radius,
@@ -545,9 +588,11 @@ class _ShakeState extends State<Shake> with SingleTickerProviderStateMixin {
 /// 在原地展开了一块之后调用：展开动画走完时，如果这一块的下半截在屏幕外面，把它滚进来。
 ///
 /// 比屏幕还高的块不动（顶上那一行是人刚点的地方，不能把它滚走）。
-void revealAfterExpand(BuildContext context) {
+///
+/// 返回等动画走完的那个定时器：页面可能先关掉的，自己留着取消。
+Timer revealAfterExpand(BuildContext context) {
   final still = MediaQuery.disableAnimationsOf(context);
-  Future<void>.delayed(still ? Duration.zero : Motion.open + const Duration(milliseconds: 40), () async {
+  return Timer(still ? Duration.zero : Motion.open + const Duration(milliseconds: 40), () async {
     // 等这一帧排完版再量：动画的最后一步可能还没落到布局上
     await WidgetsBinding.instance.endOfFrame;
     if (!context.mounted) return;
@@ -656,3 +701,10 @@ class CjkLift extends StatelessWidget {
 /// 上下被裁。
 double scaledExtent(BuildContext context, double base) =>
     base * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
+
+/// 桌面尺寸表里的一个高度（[PointerDensity]）在现在的字号下是多少。
+///
+/// 表里的数是默认字号（系统 100%，再乘 [kDesktopTextScale]）下的，默认字号和更小时原样；
+/// 字号再调大时按比例长高，封顶和 [scaledExtent] 一样，取整数。
+double deskExtent(BuildContext context, double base) =>
+    (base * math.max(1.0, scaledExtent(context, 1) / kDesktopTextScale)).roundToDouble();

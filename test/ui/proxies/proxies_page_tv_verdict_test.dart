@@ -77,4 +77,23 @@ void main() {
     expect(timeoutOn('tv-proxy-card-a1'), isTrue);
     latencyVerdicts.useScope(Object());
   });
+
+  testWidgets('分组自己没有测速记录：写它落到的那个节点的延迟；那个节点测不通时写「超时」', (tester) async {
+    final rig = await TvProxiesRig.pump(tester, groups: [
+      tvGroup('group-a', ['group-b', 'a0']),
+      tvGroup('group-b', ['b0', 'b1'], delays: {'b0': 77}),
+    ]);
+    bool shows(String text) => find
+        .descendant(
+          of: find.byKey(const ValueKey('tv-proxy-card-group-b')),
+          matching: find.textContaining(text, findRichText: true),
+        )
+        .evaluate()
+        .isNotEmpty;
+    expect(shows('77'), isTrue);
+    latencyVerdicts.markNodeFailed('b0', recordTime: 1000);
+    await rig.settle();
+    expect(shows('Timeout'), isTrue);
+    latencyVerdicts.useScope(Object());
+  });
 }

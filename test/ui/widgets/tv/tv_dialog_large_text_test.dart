@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/common/app_updater.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:clash_sing_app/src/theme/app_theme_tv.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_card.dart';
@@ -12,6 +14,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/tv_mode_helper.dart';
+
+class _NotAllowedUpdater extends AppUpdater {
+  @override
+  Future<File> download(
+    String tag, {
+    required void Function(int received, int total) onProgress,
+    CancelToken? cancelToken,
+  }) async => File('new.apk');
+
+  @override
+  Future<bool> canInstall() async => false;
+}
 
 /// 字号放大到系统最大的 2 倍：电视的对话框里文字放不下时文字自己滚动，按钮一直露着、按得到。
 void main() {
@@ -77,7 +91,7 @@ void main() {
         final dialog = tester.getRect(
           find.descendant(of: find.byType(AlertDialog), matching: find.byType(Material)).first,
         );
-        final button = tester.getRect(find.byType(TvListItem));
+        final button = tester.getRect(find.byType(TvListItem).last);
         expect(screen.top <= dialog.top && dialog.bottom <= screen.bottom, isTrue, reason: '$dialog');
         expect(button.bottom, lessThanOrEqualTo(dialog.bottom), reason: '$button 不在 $dialog 里');
         expect(buttonFocused(tester), isTrue);
@@ -86,8 +100,14 @@ void main() {
   }
 
   testWidgets('文字放不下：从按钮按 ↑ 到文字上，↑↓ 滚动看完，再按 ↓ 回到按钮', (tester) async {
+    // 字最多的一步：说明为什么要允许安装应用
+    final original = AppUpdater.instance;
+    AppUpdater.instance = _NotAllowedUpdater();
+    addTearDown(() => AppUpdater.instance = original);
     await openUpdate(tester, 2, const Locale('en'));
-    final tip = S.of(tester.element(find.byType(AlertDialog))).tvUpdateScanTip;
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    final tip = S.of(tester.element(find.byType(AlertDialog))).updateAllowInstallMessage;
 
     await tester.sendKeyEvent(up);
     await tester.pumpAndSettle();

@@ -1,11 +1,13 @@
 import 'dart:io' as io;
 
-import 'package:clash_sing_app/src/desktop/desktop_platform.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/main.dart' show navigatorKey;
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/injection.dart';
+import 'package:clash_sing_app/src/ui/widgets/admin_prompt_waiting.dart';
+import 'package:clash_sing_app/src/ui/widgets/desktop_panel.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:clash_sing_app/src/utils/snack_bar_util.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,8 +53,8 @@ Future<void> ensureHelperUpdated({bool Function()? isWindows, Future<void> Funct
   // 要弹对话框了：窗口收在托盘里的话先叫出来，否则对话框弹在看不见的窗口里
   await beforePrompt?.call();
   if (!dialogContext.mounted) return;
-  final bool? restarted = await showDialog<bool>(
-    context: dialogContext,
+  final bool? restarted = await showDesktopDialog<bool>(
+    dialogContext,
     barrierDismissible: false,
     builder: (dialogContext) => _HelperUpdateDialog(
       onRestart: () => singBox.restartService(),
@@ -68,7 +70,7 @@ Future<void> ensureHelperUpdated({bool Function()? isWindows, Future<void> Funct
 }
 
 /// helper 更新重启对话框：确认态（立即重启 / 本次跳过）→ 点「立即重启」后
-/// **保持打开**切换等待态（按钮消失、文案换为重启中，UAC 与服务重启窗口期
+/// **保持打开**切换等待态（按钮消失，标题换为正在更新，说明换为点「是」后稍等，UAC 与服务重启窗口期
 /// 内给用户明确反馈）→ 重启完成（成败都）自动关闭。
 class _HelperUpdateDialog extends StatefulWidget {
   const _HelperUpdateDialog({required this.onRestart});
@@ -92,40 +94,37 @@ class _HelperUpdateDialogState extends State<_HelperUpdateDialog> {
       AppLogger.w('helper 服务重启异常，本次连接降级用旧版: $e');
     }
     AppLogger.i('helper 服务重启${ok ? '成功，新版已生效' : '失败，本次连接降级用旧版'}');
-    if (mounted) Navigator.of(context).pop(true);
+    if (!mounted) return;
+    // 没有更新成（在 Windows 的提示里点了「否」也是）：接着用旧版连接，说一声
+    if (!ok) SnackBarUtil.show(S.of(context).helperUpdateNotDone);
+    Navigator.of(context).pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    return AlertDialog(
-      title: Text(s.helperUpdateDialogTitle),
-      content: _restarting
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 16),
-                Flexible(child: Text(s.helperUpdateRestarting)),
-              ],
-            )
-          : Text(s.helperUpdateDialogMessage),
-      actions: dialogActions([
+    return DesktopPanel(
+      name: 'helper',
+      maxWidth: 400,
+      title: _restarting ? s.helperUpdateRestarting : s.helperUpdateDialogTitle,
+      message: _restarting ? null : s.helperUpdateDialogMessage,
+      content: _restarting ? AdminPromptWaiting(s.adminPromptWaiting, title: s.helperUpdateRestarting) : null,
+      actions: [
         if (!_restarting) ...[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(s.helperUpdateSkip),
+          DesktopPanelButton(
+            key: const ValueKey('panel-cancel'),
+            label: s.helperUpdateSkip,
+            onTap: () => Navigator.of(context).pop(false),
           ),
-          FilledButton(
-            onPressed: _restart,
-            child: Text(s.helperUpdateRestartNow),
+          DesktopPanelButton(
+            key: const ValueKey('panel-ok'),
+            label: s.helperUpdateRestartNow,
+            primary: true,
+            autofocus: true,
+            onTap: _restart,
           ),
         ],
-      ]),
+      ],
     );
   }
 }

@@ -70,19 +70,19 @@ void main() {
       expect(filledAt, greaterThan(0));
       final outline = declared(source.substring(0, filledAt)), filled = declared(source.substring(filledAt));
       expect(outline.length, greaterThanOrEqualTo(35));
-      expect(filled.length, 5);
+      expect(filled.length, 7);
       final inOutline = codepointsOf('assets/fonts/CsSymbols-Outline.ttf').where((c) => c >= 0xe000).toSet();
       final inFilled = codepointsOf('assets/fonts/CsSymbols-Filled.ttf').where((c) => c >= 0xe000).toSet();
       expect(inOutline.containsAll(outline), isTrue, reason: '线框字体里缺 ${outline.difference(inOutline)}');
       expect(inFilled.containsAll(filled), isTrue, reason: '实心字体里缺 ${filled.difference(inFilled)}');
-      // 两份字体是同一份清单裁出来的：一共 40 个码位
-      expect(inOutline.length, 40);
+      // 两份字体是同一份清单裁出来的：一共 41 个码位
+      expect(inOutline.length, 41);
       expect(inFilled, inOutline);
       // 其中这 5 个裁剪时带了进来，Dart 里没有引用（说明文字里也是这么写的）
       final unused = inOutline.difference({...outline, ...filled});
       expect(unused, {0xe162, 0xe164, 0xe8e9, 0xe9b0, 0xebb6});
       for (final doc in ['pubspec.yaml', 'assets/fonts/README.md']) {
-        expect(File(doc).readAsStringSync(), contains('40 个码位'), reason: doc);
+        expect(File(doc).readAsStringSync(), contains('41 个码位'), reason: doc);
       }
       final readme = File('assets/fonts/README.md').readAsStringSync();
       for (final c in unused) {
@@ -104,6 +104,13 @@ void main() {
       }
     });
 
+    test('带账号密码的链接敲到一半时不提示（密码这时会被当成端口，解析不了）', () {
+      const whole = 'https://user:pass@example.com/sub';
+      for (var i = 1; i <= whole.length; i++) {
+        expect(looksLikeSubscriptionLink(whole.substring(0, i)), isTrue, reason: whole.substring(0, i));
+      }
+    });
+
     test('Windows 盘符路径和 UNC 路径算（保存时按本地文件处理）；正在敲盘符时不提示', () {
       for (final ok in [r'C:\Users\a\sub.yaml', 'd:/subs/a.yaml', r'\\nas\share\a.yaml', 'C', 'C:', r'\']) {
         expect(looksLikeSubscriptionLink(ok), isTrue, reason: ok);
@@ -122,7 +129,7 @@ void main() {
   group('订阅更新失败的下一步', () {
     final zh = lookupS(const Locale('zh'));
 
-    test('证书问题：去这个订阅的证书设置（它自己的「跳过证书校验」），不是去全局设置', () {
+    test('证书问题：去这个订阅的证书设置（它自己的「允许不安全连接」），不是去全局设置', () {
       expect(syncFailureActionFor(SyncFailure.certificate), SyncFailureAction.certificate);
       expect(syncFailureActionLabel(zh, SyncFailureAction.certificate), zh.syncActionCertificate);
       // 和链接失效的「编辑」不是同一个词：去的是同一页，要做的事不同

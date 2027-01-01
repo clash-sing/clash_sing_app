@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/desktop_window.dart';
 import 'package:clash_sing_app/src/desktop/exit_proxy_service.dart';
+import 'package:clash_sing_app/src/desktop/mac_desktop_channel.dart';
 import 'package:clash_sing_app/src/desktop/tray_menu_model.dart';
 import 'package:clash_sing_app/src/utils/app_logger.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:tray_manager/tray_manager.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:win32/win32.dart' show GetSystemMetrics, SM_CXSMICON;
 
 /// 桌面端系统托盘服务:封装托盘生命周期、窗口显隐与退出。
 ///
@@ -22,9 +25,45 @@ class TrayService {
   static TrayService get instance => _instance;
   factory TrayService() => _instance;
 
-  static const String _iconAsset = 'assets/desktop/logo.ico';
+  /// 测试用的隔离实例：当作已经初始化，没有原生图标和菜单。
+  @visibleForTesting
+  factory TrayService.forTest() => TrayService._().._initialized = true;
+
+  static const String _linuxIconAsset = 'assets/desktop/logo.ico';
+  static const String _macosIconAsset = 'assets/desktop/tray_icon_macos.png';
+
+  /// Windows 托盘图标：[size] 是系统要的边长（像素）。
+  ///
+  /// 16、20、24、32 对应 100%、125%、150%、200% 缩放，是按那个大小单独画的，取同样大小的一张就不会被
+  /// 缩放。没有同样大小的取大一号的，由托盘库缩小。
+  @visibleForTesting
+  static String windowsIconFor({required bool connected, required int size}) {
+    const sizes = [16, 20, 24, 32, 64];
+    final file = sizes.firstWhere((s) => s >= size, orElse: () => sizes.last);
+    return 'assets/desktop/tray/cat-${connected ? 'connected' : 'disconnected'}-$file.png';
+  }
+
+  /// Windows：托盘库会不会按任务栏的深浅正确上色。它读系统的「浅色任务栏」设置，读不到就当成浅色、
+  /// 涂成黑色；这个设置从 18362 版才有，更早的系统任务栏只有深色。[osVersion] 是
+  /// [Platform.operatingSystemVersion]。
+  @visibleForTesting
+  static bool windowsTintsIcon(String osVersion) {
+    final build = int.tryParse(RegExp(r'Build (\d+)').firstMatch(osVersion)?.group(1) ?? '');
+    return build == null || build >= 18362;
+  }
+
+  /// 按平台返回托盘图标资产路径：macOS 使用 18×18pt (@2x) 单色 Template PNG，Linux 使用多尺寸 ICO。
+  /// Windows 见 [windowsIconFor]。
+  @visibleForTesting
+  static String iconAssetFor({required bool isMacOS}) =>
+      isMacOS ? _macosIconAsset : _linuxIconAsset;
 
   bool _initialized = false;
+  bool _quitting = false;
+  Future<void>? _quitFuture;
+
+  /// 是否已进入退出流程（避免 ⌘Q / Dock Quit 与托盘退出重复触发停代理）。
+  bool get isQuitting => _quitting;
 
   /// 托盘是否已成功初始化。未就绪时,关闭窗口应直接退出而非隐藏
   /// (否则窗口隐藏后无托盘图标可恢复,用户被锁在运行中的应用之外)。
@@ -32,6 +71,9 @@ class TrayService {
 
   TrayIcon? _trayIcon;
   Image? _icon;
+
+  /// 现在的图标是不是已连接的那一张。
+  bool _iconConnected = false;
   Menu? _menu;
   MenuItem? _showWindowItem;
   MenuItem? _exitItem;
@@ -42,8 +84,16 @@ class TrayService {
 
   /// 已经成功装进托盘的那一份。
   TrayMenuModel? _synced;
+
+  @visibleForTesting
+  TrayMenuModel? get syncedModel => _synced;
+
   Future<void> Function(TrayPowerAction action)? _onPower;
   Future<void> Function(String mode)? _onMode;
+  Future<void> Function()? _onNode;
+
+  /// 菜单正开着（听得到的平台见 [tracksMenuOpen]）。
+  bool _menuOpen = false;
   String _showWindowLabel = 'Show Window';
   String _exitLabel = 'Exit';
 
@@ -63,15 +113,20 @@ class TrayService {
       _trayIcon = trayIcon;
 
       // 直接从 flutter_assets 目录加载,无需再释放到应用支持目录
-      final icon = ImageAsset.fromAsset(_iconAsset);
+      final iconAsset = _iconAsset(connected: false);
+      final icon = ImageAsset.fromAsset(iconAsset);
       if (icon == null) {
-        throw StateError('加载托盘图标失败: $_iconAsset');
+        throw StateError('加载托盘图标失败: $iconAsset');
       }
       _icon = icon;
 
       _trayIconListenerId = trayIcon.addListener(_onTrayIconEvent);
+      trayIcon.icon = icon;
+      // 单色图标由系统或托盘库按菜单栏、任务栏的深浅上色
+      if (Platform.isMacOS || (Platform.isWindows && windowsTintsIcon(Platform.operatingSystemVersion))) {
+        trayIcon.isIconTemplate = true;
+      }
       trayIcon
-        ..icon = icon
         ..setTooltip('Clash Sing') // localize() 会用当前语言覆盖
         ..setContextMenu(_buildMenu())
         ..setVisible(true);
@@ -81,6 +136,22 @@ class TrayService {
       _teardown();
       AppLogger.e('托盘初始化失败,降级不启用托盘', error: error, stackTrace: stackTrace);
     }
+  }
+
+  static String _iconAsset({required bool connected}) => Platform.isWindows
+      ? windowsIconFor(connected: connected, size: GetSystemMetrics(SM_CXSMICON))
+      : iconAssetFor(isMacOS: Platform.isMacOS);
+
+  /// Windows：换成 [connected] 的那张图标。别的平台只有一张。
+  void _setConnectedIcon(bool connected) {
+    final trayIcon = _trayIcon;
+    if (trayIcon == null || !Platform.isWindows || connected == _iconConnected) return;
+    final icon = ImageAsset.fromAsset(_iconAsset(connected: connected));
+    if (icon == null) return;
+    trayIcon.icon = icon;
+    _icon?.dispose();
+    _icon = icon;
+    _iconConnected = connected;
   }
 
   /// 用当前 locale 刷新 tooltip 与菜单文案。需在 MaterialApp 就绪后调用。
@@ -100,23 +171,43 @@ class TrayService {
     }
   }
 
-  /// 把菜单里的「连接 / 断开」和出站模式换成 [model] 的样子。
+  /// 把菜单里的「连接 / 断开」、换节点和出站模式换成 [model] 的样子。
   ///
-  /// 窗口收进托盘以后，这两件最常做的事不用先把窗口叫出来。内容没变时什么都不做；
-  /// 变了就整份菜单重建（项数会变：出站模式只在连着时有）。失败只记日志，不影响应用。
+  /// 窗口收进托盘以后，这几件最常做的事不用先把窗口叫出来。内容没变时只重试上次没换成的图标；
+  /// 变了就整份菜单重建（项数会变：出站模式只在连着时有），只有提示文字或图标变时不动菜单。
+  /// 失败只记日志，不影响应用。
   void sync(
     TrayMenuModel model, {
     required Future<void> Function(TrayPowerAction action) onPower,
     required Future<void> Function(String mode) onMode,
+    required Future<void> Function() onNode,
   }) {
     _onPower = onPower;
     _onMode = onMode;
-    if (!_initialized || model == _synced) return;
+    _onNode = onNode;
+    if (!_initialized) return;
+    // 和已经装上的一样也要记下：菜单开着时变了又变回来，关上以后不能装中途那一份
     _model = model;
+    _applyModel();
+  }
+
+  void _applyModel() {
+    final model = _model;
+    if (!_initialized || model == null) return;
     try {
+      // 图标不等菜单关：菜单开着时连上或断开，图标马上换。也在「内容没变就返回」之前：图标没加载
+      // 成功时不抛异常，下面照常记下这一份，下一次同样的状态要能走到这里再试。图标已经是对的时它什么都不做
+      _setConnectedIcon(model.connected);
+      // 菜单开着时不能换掉它：macOS 上窗口库收不到「菜单关了」，图标从此只弹旧菜单；Windows 上
+      // 菜单还画着，但点哪一项都没有反应。等它关了，提示文字和菜单一起换
+      if (_menuOpen) return;
+      if (model == _synced) return;
       _trayIcon?.setTooltip(model.tooltip);
-      _disposeMenu();
-      _trayIcon?.setContextMenu(_buildMenu());
+      final synced = _synced;
+      if (synced == null || !model.sameMenu(synced)) {
+        _disposeMenu();
+        _trayIcon?.setContextMenu(_buildMenu());
+      }
       // 成功了才记下：失败的话下一次同样的状态还会再试
       _synced = model;
     } catch (error, stackTrace) {
@@ -127,22 +218,30 @@ class TrayService {
 
   /// 隐藏窗口到系统托盘(应用不退出)。
   Future<void> hideWindow() async {
-    await windowManager.hide();
+    DesktopWindow.instance.hide();
   }
 
   /// 恢复并聚焦窗口。失败只记日志：调它的地方（从托盘发起连接）不该因为窗口没叫出来就中断。
   Future<void> showWindow() async {
     try {
-      await windowManager.show();
-      await windowManager.focus();
+      DesktopWindow.instance.show();
+      DesktopWindow.instance.focus();
     } catch (error, stackTrace) {
       AppLogger.w('恢复窗口失败', error: error, stackTrace: stackTrace);
     }
   }
 
-  /// 真正退出:先按设置停止代理(默认停止,见 ExitProxyService),
-  /// 再销毁托盘(避免图标残留),最后销毁窗口。
-  Future<void> quit() async {
+  /// 执行退出前清理（按代理状态与设置停代理 + 销毁托盘图标），并发调用共享同一 Future 保证幂等。
+  Future<void> prepareQuit() {
+    final existing = _quitFuture;
+    if (existing != null) return existing;
+    _quitting = true;
+    final future = _runPrepareQuit();
+    _quitFuture = future;
+    return future;
+  }
+
+  Future<void> _runPrepareQuit() async {
     await ExitProxyService.instance.stopIfConfigured();
     if (_initialized) {
       try {
@@ -153,24 +252,49 @@ class TrayService {
         _initialized = false;
       }
     }
-    await windowManager.destroy();
   }
 
-  /// 构造托盘右键菜单：连接 / 断开、出站模式（连着时）、显示窗口、退出。
+  /// 真正退出:先按代理状态与设置停止代理(默认停止,见 ExitProxyService),
+  /// 再销毁托盘(避免图标残留),最后退出进程。
+  Future<void> quit() async {
+    await prepareQuit();
+    if (Platform.isMacOS) {
+      final terminated = await MacDesktopChannel.instance.terminateNow();
+      if (terminated) return;
+    }
+    DesktopWindow.instance.destroy();
+  }
+
+  /// 要不要听菜单的打开和关上：这两个平台要等菜单关了再换（见 [_applyModel]）。
+  @visibleForTesting
+  static bool tracksMenuOpen({required bool isWindows, required bool isMacOS}) => isWindows || isMacOS;
+
+  /// 构造托盘右键菜单：上次没连上（见 [TrayMenuModel.failed]）、连接 / 断开、
+  /// 换节点（连着时，见 [TrayMenuModel.nodeLabel]）、出站模式（连着时）、显示窗口、退出。
   /// 固定两项的初始文案为英文兜底(localize 会随语言覆盖)。
   Menu _buildMenu() {
     final menu = Menu.create();
     if (menu == null) {
       throw StateError('创建托盘菜单失败');
     }
+    if (tracksMenuOpen(isWindows: Platform.isWindows, isMacOS: Platform.isMacOS)) menu.addListener(_onMenuEvent);
     final model = _model;
     if (model != null) {
+      final failed = model.failed;
+      if (failed != null) _addItem(menu, failed, enabled: false, onClick: () async {});
       _addItem(
         menu,
         model.powerLabel,
         enabled: model.powerEnabled,
         onClick: () async => _onPower?.call(model.powerAction),
       );
+      final nodeLabel = model.nodeLabel;
+      if (nodeLabel != null) {
+        menu.addSeparator();
+        final currentNode = model.currentNode;
+        if (currentNode != null) _addItem(menu, currentNode, enabled: false, onClick: () async {});
+        _addItem(menu, nodeLabel, onClick: () async => _onNode?.call());
+      }
       if (model.modes.isNotEmpty) {
         menu.addSeparator();
         for (final mode in model.modes) {
@@ -219,6 +343,24 @@ class TrayService {
     return item;
   }
 
+  @visibleForTesting
+  void handleMenuEvent(MenuEvent event) => _onMenuEvent(event);
+
+  @visibleForTesting
+  Menu buildMenu() => _buildMenu();
+
+  void _onMenuEvent(MenuEvent event) {
+    switch (event) {
+      case MenuOpenedEvent():
+        _menuOpen = true;
+      case MenuClosedEvent():
+        _menuOpen = false;
+        _applyModel();
+      default:
+        break;
+    }
+  }
+
   /// 托盘图标事件:左键单击恢复窗口;右键单击弹出菜单
   /// (部分平台不会自动弹出 setContextMenu 设置的菜单)。
   void _onTrayIconEvent(TrayIconEvent event) {
@@ -260,6 +402,7 @@ class TrayService {
     _menuItemListeners.clear();
     _showWindowItem = null;
     _exitItem = null;
+    _menuOpen = false;
     _menu?.dispose();
     _menu = null;
   }

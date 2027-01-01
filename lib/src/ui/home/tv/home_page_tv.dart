@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/new_day.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -9,7 +10,8 @@ import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/common/app_router.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
-import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/home_connect.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/connection_phase.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/wash_background.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
@@ -22,9 +24,7 @@ import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_focus_scope.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_list_edge.dart';
 import 'package:clash_sing_app/src/ui/widgets/tv/tv_style.dart';
-import 'package:clash_sing_app/src/utils/local_network_permission.dart';
 import 'package:clash_sing_app/src/utils/node_name.dart';
-import 'package:clash_sing_app/src/utils/notification_permission.dart';
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
@@ -87,7 +87,19 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
   final GlobalKey _stackKey = GlobalKey();
 
   @override
+  void initState() {
+    super.initState();
+    connectPreparing.addListener(_onPreparing);
+  }
+
+  /// 连接请求被接受或者收掉了：状态词和电源键跟着重画。
+  void _onPreparing() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    connectPreparing.removeListener(_onPreparing);
     tvHomeShowsFailure.value = false;
     _introWait?.cancel();
     _introCurve?.dispose();
@@ -174,7 +186,7 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
         (ModalRoute.isCurrentOf(context) ?? true) &&
         TickerMode.valuesOf(context).enabled &&
         powerOperable(profileId: profileId, state: proxyState);
-    final phase = connectionPhaseOf(proxyState, hasError: hasError);
+    final phase = withPreparing(connectionPhaseOf(proxyState, hasError: hasError));
     final l10n = S.of(context);
     // 系统关了动画：不放开场
     if (_introFrom != null && MediaQuery.disableAnimationsOf(context)) _introFrom = null;
@@ -193,7 +205,7 @@ class _HomePageTvState extends State<HomePageTv> with SingleTickerProviderStateM
                   canRequestFocus: false,
                   skipTraversal: true,
                   onKeyEvent: _onPowerKey,
-                  child: _PowerButton(state: proxyState, focusNode: _power),
+                  child: _PowerButton(phase: phase, focusNode: _power),
                 ),
                 // 连接中停在电源键外面的那一圈不压到状态词：状态词从那一圈的外沿再往下一点开始
                 const SizedBox(height: _HomeWash.halo - _PowerButton.size / 2 + 6),
@@ -476,7 +488,8 @@ class _Entry extends StatelessWidget {
 }
 
 /// 节点行：连接后写当前实际用的节点（默认组一路选下去的最后一个）、它所在的组和延迟；
-/// 没连接时写「连接后才能换节点」，刚连上、分组还没到时写「请稍候」。按确认键打开节点页。
+/// 没连接时写「连接后才能换节点」，刚连上、分组还没到时写「请稍候」，直连时写「直连，不经过节点」。
+/// 按确认键打开节点页。
 class _NodeEntry extends StatelessWidget {
   const _NodeEntry({this.focusNode, this.radius});
 
@@ -489,16 +502,25 @@ class _NodeEntry extends StatelessWidget {
     final group = context.select<GroupCubit, ClientGroup?>((cubit) => cubit.state.groups.lastOrNull);
     final item = group?.items?.firstWhereOrNull((item) => item.tag == group.selected);
     void open() => context.go(AppRouter.proxies);
-    if (group == null || item == null) {
+    final connected = context.select<VpnBloc, bool>((bloc) => bloc.state.proxyState is ProxyStarted);
+    // 直连时流量不经过节点，不写节点名和延迟
+    final direct =
+        connected && isDirectMode(context.select<VpnBloc, String?>((bloc) => bloc.state.clashMode?.currentMode));
+    if (direct || group == null || item == null) {
       // 已经连上、分组还没到（刚连上的那一下）：写「请稍候」，不写「连接后才能换节点」
-      final connected = context.select<VpnBloc, bool>((bloc) => bloc.state.proxyState is ProxyStarted);
       return _Entry(
         key: const ValueKey('tv-home-node'),
         focusNode: focusNode,
         radius: radius,
         icon: CsIcons.public,
         title: l10n.outbounds,
-        subtitle: Text(connected ? l10n.pleaseWait : l10n.tvConnectToSwitchNode),
+        subtitle: Text(
+          direct
+              ? l10n.directNoProxy
+              : connected
+              ? l10n.pleaseWait
+              : l10n.tvConnectToSwitchNode,
+        ),
         onActivate: open,
       );
     }
@@ -547,7 +569,9 @@ class _SubEntry extends StatelessWidget {
   final BorderRadius? radius;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => NewDayBuilder(builder: _build);
+
+  Widget _build(BuildContext context, DateTime now) {
     final l10n = S.of(context);
     final entry = context.select<SubscriptionItemCubit, SubscriptionItemEntry?>(
       (cubit) => cubit.state.items[profileId],
@@ -583,6 +607,7 @@ class _SubEntry extends StatelessWidget {
             usedBytes: entry.usedData,
             totalBytes: entry.totalData,
             expireAt: expiryDate(profile.expireAt),
+            now: now,
           ),
         ),
       ),
@@ -665,7 +690,8 @@ class _Empty extends StatelessWidget {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
           child: Text(
-            l10n.firstRunHint,
+            // 两句话各占一行：在一句的中间折行不好读
+            l10n.firstRunHint.replaceAll(RegExp(r'(?<=[。.])\s*(?=\S)'), '\n'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: TvStyle.body, height: 1.5, color: tone.mut),
           ),
@@ -685,10 +711,11 @@ class _StatusLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final l10n = S.of(context);
+    final direct = isDirectMode(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
     final word = switch (phase) {
       ConnectionPhase.idle => l10n.notConnected,
       ConnectionPhase.connecting => l10n.connecting,
-      ConnectionPhase.connected => l10n.connected,
+      ConnectionPhase.connected => direct ? l10n.connectedDirect : l10n.connected,
       ConnectionPhase.disconnecting => l10n.disconnecting,
       ConnectionPhase.failed => l10n.connectFailed,
     };
@@ -815,16 +842,16 @@ class _Hint extends StatelessWidget {
 
 /// 大开关：直径 [_PowerButton.size] 的圆形按钮。
 ///
-/// stopped → `startVpn()`、started → `stopVpn()`。正在启停（starting/stopping）时
+/// stopped → `startVpn()`、started → `stopVpn()`、starting → 取消这一次连接。正在断开时
 /// 按确认键不做任何事，但焦点留在电源键上——变成不能聚焦的话，焦点会掉出页面，
 /// 连接好之后遥控器要先按方向键才找得回来。还没有订阅时主屏不放电源键（见 [_Empty]）。
 ///
 /// 颜色和手机的电源键一样：未连接是空心圆，已连接是品牌蓝实心。正在启停时不转圈（见下面）。
 /// 聚焦时外面一圈焦点框并放大一点（见 [TvStyle]）。
 class _PowerButton extends StatefulWidget {
-  const _PowerButton({required this.state, required this.focusNode});
+  const _PowerButton({required this.phase, required this.focusNode});
 
-  final ProxyState state;
+  final ConnectionPhase phase;
   final FocusNode focusNode;
 
   static const double size = 152;
@@ -839,39 +866,32 @@ class _PowerButton extends StatefulWidget {
 class _PowerButtonState extends State<_PowerButton> {
   FocusNode get _node => widget.focusNode;
 
-  /// 正在启动/停止：按确认键不响应（焦点仍留在这里）
-  bool get _busy => switch (widget.state) {
-    ProxyStopped() || ProxyStarted() => false,
-    ProxyStarting() || ProxyStopping() => true,
-  };
+  /// 正在断开：按确认键不响应（焦点仍留在这里）
+  bool get _busy => widget.phase == ConnectionPhase.disconnecting;
 
   Future<void> _activate() async {
-    switch (widget.state) {
-      case ProxyStopped():
-        // 与手机端一致：先请求通知权限；返回值不接，权限被拒也照常启动
-        await notificationPermissionChecker(context);
-        if (!mounted) return;
-        // 与手机端一致：Android 17 起本地网络权限也在连接前申请（best-effort）
-        await localNetworkPermissionChecker(context);
-        if (!mounted) return;
-        // 与手机端一致：连接前检查订阅是否过期，超时/失败都放行
-        await ensureSubscriptionFresh();
-        if (!mounted) return;
-        context.read<VpnBloc>().add(const VpnStartRequested());
-      case ProxyStarted():
-        context.read<VpnBloc>().add(const VpnStopRequested());
-      case ProxyStarting() || ProxyStopping():
+    switch (widget.phase) {
+      case ConnectionPhase.idle || ConnectionPhase.failed:
+        // 和手机同一套连接前的检查；检查还在走的时候再按不重走
+        await requestConnect(context);
+      case ConnectionPhase.connected:
+        requestDisconnect(context);
+      case ConnectionPhase.connecting:
+        requestCancelConnect(context);
+      case ConnectionPhase.disconnecting:
         break;
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final direct = isDirectMode(context.select<VpnBloc, String?>((b) => b.state.clashMode?.currentMode));
     final tone = AppTone.of(context);
     final still = MediaQuery.disableAnimationsOf(context);
     final focused = _node.hasFocus;
     final busy = _busy;
     const size = _PowerButton.size;
+    final l10n = S.of(context);
     final button = FocusableActionDetector(
       focusNode: _node,
       // 焦点变化需手动重建子树，刷新放大和外面的焦点框
@@ -923,7 +943,21 @@ class _PowerButtonState extends State<_PowerButton> {
         ),
       ),
     );
-    return button;
+    // 读屏：和手机的电源键一样，是一颗开关，名称是现在的状态
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: !busy,
+      toggled: widget.phase == ConnectionPhase.connected || widget.phase == ConnectionPhase.connecting,
+      label: switch (widget.phase) {
+        ConnectionPhase.idle => l10n.notConnected,
+        ConnectionPhase.connecting => l10n.actionCancelConnect,
+        ConnectionPhase.connected => direct ? l10n.connectedDirect : l10n.connected,
+        ConnectionPhase.disconnecting => l10n.a11yDisconnecting,
+        ConnectionPhase.failed => l10n.connectFailed,
+      },
+      child: button,
+    );
   }
 }
 

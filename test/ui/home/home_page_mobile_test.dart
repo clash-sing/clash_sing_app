@@ -1,8 +1,13 @@
 import 'dart:async';
 
+import 'package:clash_sing_app/src/ui/widgets/mobile/selection.dart';
+import 'package:clash_sing_app/src/ui/widgets/mobile/readouts.dart';
+import 'package:clash_sing_app/src/desktop/initial_window.dart';
+import 'package:clash_sing_app/src/ui/main/destop/desktop_sidebar.dart';
 import 'package:clash_sing_app/src/desktop/desktop_look.dart';
 import 'package:clash_sing_app/src/theme/app_tone.dart';
 import 'package:clash_sing_app/generated/app_localizations.dart';
+import 'package:clash_sing_app/src/desktop/speed_history.dart';
 import 'package:clash_sing_app/src/ui/proxies/mobile/proxies_page_mobile.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
@@ -11,11 +16,13 @@ import 'package:clash_sing_app/src/blocs/home/home_proxies_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc_provider.dart';
 import 'package:clash_sing_app/src/blocs/windows_service/windows_service_cubit.dart';
 import 'package:clash_sing_app/src/data/models/ip_model.dart';
 import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/theme/app_theme.dart';
 import 'package:clash_sing_app/src/theme/cs_icons.dart';
+import 'package:clash_sing_app/src/ui/home/mobile/status_word.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/clash_mode_switch.dart';
 import 'package:clash_sing_app/src/ui/home/mobile/home_group_picker.dart';
 import 'package:clash_sing_app/src/ui/home/subscription_fresh_gate.dart';
@@ -36,10 +43,12 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:clash_sing_app/src/ui/main/mobile/power_button.dart';
+import 'package:clash_sing_app/src/ui/widgets/flag_badge.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/noop_flutter_sing_box.dart';
+import '../../helpers/menu_semantics.dart';
 
 /// 主页整页的测试：代理组开合时页面怎么跟着走、出口 IP 胶囊、刷新键。
 ///
@@ -99,10 +108,17 @@ class _FakeSubscriptionItemCubit extends SubscriptionItemCubit {
 class _FakeGroupCubit extends GroupCubit {
   _FakeGroupCubit(this._state, {required super.vpnBloc, required super.profileCubit, required super.subscriptionItemCubit});
 
-  final GroupState _state;
+  GroupState _state;
 
   @override
   GroupState get state => _state;
+
+  /// 换一个状态推给界面（测速的结果回来了）。
+  void push(GroupState next) {
+    _state = next;
+    // ignore: invalid_use_of_visible_for_testing_member
+    emit(next);
+  }
 
   @override
   void refresh() {}
@@ -229,7 +245,7 @@ class _Rig {
 
   Widget page() => MultiBlocProvider(
     providers: [
-      BlocProvider<VpnBloc>.value(value: vpn),
+      VpnBlocProvider.value(value: vpn),
       BlocProvider<ProfileCubit>.value(value: profile),
       BlocProvider<SubscriptionItemCubit>.value(value: subscription),
       BlocProvider<GroupCubit>.value(value: group),
@@ -238,7 +254,7 @@ class _Rig {
       BlocProvider<WindowsServiceCubit>.value(value: windowsService),
     ],
     child: MaterialApp(
-      theme: dark ? darkTheme : lightTheme,
+      theme: appTheme(dark ? Brightness.dark : Brightness.light, connected: vpn.state.proxyState is ProxyStarted),
       locale: locale,
       localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
       supportedLocales: S.supportedLocales,
@@ -307,6 +323,26 @@ void main() {
     return pixels;
   }
 
+  testWidgets('系统关了动画：断开时出口那一行右边的网速直接撤掉，不淡出', (tester) async {
+    phone(tester);
+    final rig = _Rig();
+    addTearDown(rig.dispose);
+    rig.vpn.push(_connected());
+    await tester.pump();
+    await tester.pumpWidget(
+      MediaQuery(data: const MediaQueryData(size: Size(390, 600), disableAnimations: true), child: rig.page()),
+    );
+    await tester.pumpAndSettle();
+    final speed = find.byKey(const ValueKey('strip-speed'));
+    expect(speed, findsOneWidget);
+    rig.vpn.push(const VpnState());
+    // 状态送到页面、页面重建各一帧
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(speed, findsNothing);
+  });
+
   testWidgets('在桌面主框架里：主页不画自己的页头和电源键（都在侧栏），换成和别的页一样的标题', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(640, 500);
@@ -346,7 +382,87 @@ void main() {
 
     Rect rectOf(WidgetTester tester, String key) => tester.getRect(find.byKey(ValueKey(key)));
 
-    testWidgets('窗口够宽：最上面一条左边是连接状态（这一页最大的字）和节点，右边是断开和网速；下面一排是出站模式和出口；再下面是整宽的节点', (tester) async {
+    for (final width in [700.0, 1400.0]) {
+      testWidgets('内容宽 $width：网速曲线左右都画到内容区的边上；「断开」和出站模式那一排也靠到右边（节点宽了排成多列）', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          await open(tester, width);
+          final wave = rectOf(tester, 'home-wave');
+          expect(wave.left, 0);
+          expect(wave.width, width);
+          // 按钮的边离内容区右边 14，文字的边离 24
+          expect(rectOf(tester, 'home-disconnect').right, width - 14);
+          expect(tester.getRect(find.byKey(status)).right, width - 14);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
+
+    testWidgets('看到了这一次连接的开始：读数那一行的右边写「本次」连了多久、用了多少，靠内容区右边 24（文字的边）', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      LiveTraffic.since.value = DateTime.now().subtract(const Duration(minutes: 3));
+      addTearDown(() => LiveTraffic.since.value = null);
+      try {
+        // 窗口窄时（内容区 540）也写得全
+        await open(tester, 540);
+        final usage = find.descendant(of: find.byKey(const ValueKey('home-band')), matching: find.byType(SessionUsage));
+        expect(usage, findsOneWidget);
+        final speed = rectOf(tester, 'home-speed');
+        for (final line in tester.widgetList<Text>(find.descendant(of: usage, matching: find.byType(Text)))) {
+          final rect = tester.getRect(find.byWidget(line));
+          expect(rect.right, closeTo(540 - 24, 4), reason: line.data);
+          expect(rect.top, greaterThanOrEqualTo(speed.top), reason: line.data);
+          expect(rect.bottom, lessThanOrEqualTo(speed.bottom), reason: line.data);
+        }
+        expect(find.text('本次 3 分钟'), findsOneWidget);
+        // 两行都写得全，不截断
+        for (final line in tester.renderObjectList<RenderParagraph>(find.descendant(of: usage, matching: find.byType(RichText)))) {
+          expect(line.didExceedMaxLines, isFalse);
+        }
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('App 打开时已经连着（没看到这一次连接的开始）：没有「本次」，两个网速占满那一行', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await open(tester, 540);
+        expect(LiveTraffic.since.value, isNull);
+        expect(find.descendant(of: find.byKey(const ValueKey('home-band')), matching: find.byType(SessionUsage)), findsNothing);
+        final speed = rectOf(tester, 'home-speed');
+        // 左右都留 24：文字的边
+        expect(speed.left, 24);
+        expect(speed.right, closeTo(540 - 24, 0.5));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('页面开着时看到连接开始、又清掉：「本次」跟着出现和消失，两个网速的右边跟着让出和收回', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => LiveTraffic.since.value = null);
+      try {
+        await open(tester, 1400);
+        final usage = find.descendant(of: find.byKey(const ValueKey('home-band')), matching: find.byType(SessionUsage));
+        const edge = 1400.0 - 24;
+        expect(usage, findsNothing, reason: '前提：没看到连接开始时没有「本次」');
+        expect(rectOf(tester, 'home-speed').right, closeTo(edge, 0.5));
+        LiveTraffic.since.value = DateTime.now().subtract(const Duration(minutes: 3));
+        await tester.pump();
+        expect(usage, findsOneWidget, reason: '页面开着时看到连接开始，没有画「本次」');
+        expect(rectOf(tester, 'home-speed').right, lessThan(edge - 100), reason: '有「本次」时网速没有让出右边');
+        LiveTraffic.since.value = null;
+        await tester.pump();
+        expect(usage, findsNothing, reason: '清掉连接开始以后「本次」还在');
+        expect(rectOf(tester, 'home-speed').right, closeTo(edge, 0.5), reason: '没有「本次」时网速的右边没有收回');
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('窗口够宽：最上面是节点名（这一页最大的字）和「断开」，下面一行是「已连接」和订阅；再下面是两个网速和整宽的曲线；然后是出站模式和出口、整宽的节点', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
         await open(tester, 900);
@@ -356,55 +472,102 @@ void main() {
         final list = tester.getRect(find.byKey(nodes));
         expect(node.top, lessThan(40));
         expect(find.text('主页'), findsNothing);
-        // 这一条是状态带：不在白面上，底是连接状态的颜色；它的下边是网速的曲线
         final band = rectOf(tester, 'home-band');
         expect(band.top, 0);
         expect(band.width, 900);
-        expect(band.contains(node.center), isTrue);
-        expect(band.contains(speed.center), isTrue);
+        // 这一块没有自己的底色：连没连上由窗口的外框说
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('home-band')),
+            matching: find.byWidgetPredicate(
+              (w) => w is DecoratedBox && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).gradient != null,
+            ),
+          ),
+          findsNothing,
+        );
+        // 曲线在两个读数的下面，左右铺满内容区
         final wave = rectOf(tester, 'home-wave');
-        expect(wave.bottom, band.bottom);
+        expect(wave.left, band.left);
         expect(wave.width, band.width);
-        final tone = AppTone.of(tester.element(find.byKey(const ValueKey('home-band'))));
-        final fill = tester.widget<DecoratedBox>(find.byKey(const ValueKey('home-band'))).decoration as BoxDecoration;
-        // 带最深的地方是填充色（浅色下是面板色：上面的小字、红字在它上面都够 4.5:1）
-        expect((fill.gradient! as LinearGradient).colors.first, DesktopLook.fill(tone));
-        // 带里最大的字是连接状态；节点名在它下面，小一级，可以折两行
+        expect(wave.bottom, band.bottom);
+        expect(wave.top, greaterThanOrEqualTo(speed.bottom));
+        expect(speed.top, greaterThanOrEqualTo(node.bottom));
+        expect(speed.left, node.left, reason: '读数和节点名左边对齐');
+        expect(find.descendant(of: find.byKey(const ValueKey('home-speed')), matching: find.text('下载')), findsOneWidget);
+        expect(find.descendant(of: find.byKey(const ValueKey('home-speed')), matching: find.text('上传')), findsOneWidget);
+        // 节点名是最大的字，可以折两行；「已连接」在它下面，是品牌蓝
+        final name = tester.widget<Text>(find.byKey(const ValueKey('home-node-name')));
+        expect(name.style!.fontSize, 24);
+        expect(name.maxLines, 2);
         final state = tester.widget<Text>(find.byKey(const ValueKey('home-state')));
         expect(state.data, '已连接');
-        expect(state.style!.fontSize, 26);
-        final name = tester.widget<Text>(find.byKey(const ValueKey('home-node-name')));
-        expect(name.style!.fontSize, lessThan(20));
-        expect(name.maxLines, 2);
-        // 状态词和节点名之间留得开：两行粗体不贴在一起
-        expect(rectOf(tester, 'home-node-name').top - rectOf(tester, 'home-state').bottom, greaterThanOrEqualTo(10));
-        // 不再写「当前节点」，也不写协议
+        expect(state.style!.color, AppTone.brand);
+        expect(rectOf(tester, 'home-state').top, greaterThanOrEqualTo(rectOf(tester, 'home-node-name').bottom));
+        // 不写「当前节点」，也不写协议
         expect(find.textContaining('当前节点'), findsNothing);
         expect(find.descendant(of: find.byKey(const ValueKey('home-band')), matching: find.textContaining('socks')), findsNothing);
-        // 带里右上角有「断开」，能点；网速在它下面
+        // 右上角有「断开」，能点；右边和下面模式那一排停在同一条线上（窗口宽时两者都停在表宽处）
         final off = rectOf(tester, 'home-disconnect');
-        expect(band.contains(off.center), isTrue);
-        expect(off.right, greaterThan(band.right - 40));
+        expect((off.right - cells.right).abs(), lessThanOrEqualTo(2));
+        expect(off.left, greaterThanOrEqualTo(node.right));
         expect(off.bottom, lessThanOrEqualTo(speed.top));
         expect(
-          tester.getSemantics(find.byKey(const ValueKey('home-disconnect'))).getSemanticsData().hasAction(SemanticsAction.tap),
+          tester.getSemantics(find.descendant(of: find.byKey(const ValueKey('home-disconnect')), matching: find.text('断开'))).getSemanticsData().hasAction(SemanticsAction.tap),
           isTrue,
         );
-                // 网速和节点名在同一条里，靠右
-        expect(speed.left, greaterThanOrEqualTo(node.right));
-        // 第二层：出站模式在左，出口在右；订阅不在主页另占一格（订阅写在状态带里）
-        expect(cells.top, greaterThanOrEqualTo(node.bottom));
+        // 平时就有底色：这一块右上角只有它一个，没有底看不出是一颗键
+        final offShape = tester
+            .widgetList<Container>(
+              find.descendant(of: find.byKey(const ValueKey('home-disconnect')), matching: find.byType(Container)),
+            )
+            .map((c) => c.decoration)
+            .whereType<ShapeDecoration>()
+            .single;
+        expect(offShape.color!.a, 1);
+        // 下一排：出站模式在左，出口在右
+        expect(cells.top, greaterThanOrEqualTo(band.bottom));
         expect(cells.height, lessThan(70));
         expect(rectOf(tester, 'home-strip').left, greaterThan(rectOf(tester, 'home-mode').right));
         expect(cells.contains(rectOf(tester, 'home-mode').center), isTrue);
         expect(cells.contains(rectOf(tester, 'home-strip').center), isTrue);
         expect(find.byKey(const ValueKey('home-subscription')), findsNothing);
         expect(find.byKey(const ValueKey('home-mode-hint')), findsOneWidget);
-        // 第三层：节点用满宽度，占掉剩下的高度
+        // 节点用满宽度，占掉剩下的高度
         expect(list.top, greaterThanOrEqualTo(cells.bottom));
         expect(list.width, greaterThan(850));
         expect(list.height, greaterThan(300));
         expect(find.byKey(const ValueKey('group-tile')), findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('节点名自己带国旗：国旗单独放大放在最前面，名字里不重复；不带国旗的不画', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        final rig = await open(tester, 900);
+        const flag = ValueKey('home-node-flag');
+        expect(find.byKey(flag), findsNothing);
+        // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+        rig.proxies.emit(
+          rig.proxies.state.copyWith(
+            selectedGroupItem: ClientGroupItem(tag: '🇯🇵 示例 01 | 专线', type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final badge = tester.widget<FlagBadge>(find.byKey(flag));
+        expect(badge.flag, '🇯🇵');
+        expect(badge.fontSize, 44);
+        // 是一张图，不跟着系统文字放大
+        expect(badge.textScaler, TextScaler.noScaling);
+        // Windows 上画随包的图
+        final image = tester.widget<Image>(find.descendant(of: find.byKey(flag), matching: find.byType(Image)));
+        expect((image.image as AssetImage).assetName, 'assets/flags/jp.png');
+        final name = tester.widget<Text>(find.byKey(const ValueKey('home-node-name')));
+        expect(name.textSpan!.toPlainText(), startsWith('示例 01'));
+        expect(name.textSpan!.toPlainText(), contains('专线'));
+        expect(tester.getRect(find.byKey(flag)).right, lessThan(rectOf(tester, 'home-node-name').left));
+        expect(find.bySemanticsLabel(RegExp('已连接.*示例 01')), findsOneWidget);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
@@ -506,14 +669,10 @@ void main() {
         expect(rectOf(tester, 'home-band').contains(tester.getCenter(line)), isTrue);
         expect(find.descendant(of: line, matching: find.textContaining('示例订阅', findRichText: true)), findsOneWidget);
         expect(find.descendant(of: line, matching: find.text('剩余 80 GB')), findsOneWidget);
-        // 订阅那一行和上面的节点隔开一段，是另一组；订阅名前面写明「订阅」，不用粗体深蓝（这一带只有状态词和节点名是重的）
-        expect(tester.getRect(line).top - rectOf(tester, 'home-node-name').bottom, greaterThanOrEqualTo(14));
-        final subName = tester.widget<Text>(find.byKey(const ValueKey('home-sub-name')));
-        final span = subName.textSpan! as TextSpan;
-        expect(span.text, startsWith('订阅'));
-        final nameSpan = span.children!.single as TextSpan;
-        expect(nameSpan.style!.color, isNot(AppTone.of(tester.element(line)).sel));
-        expect(nameSpan.style!.fontWeight, isNot(FontWeight.w700));
+        // 订阅跟在「已连接」的后面，同一行；是小字
+        expect(tester.getCenter(line).dy, closeTo(rectOf(tester, 'home-state').center.dy, 2));
+        expect(rectOf(tester, 'home-sub-name').left, greaterThan(rectOf(tester, 'home-state').right));
+        expect(tester.widget<Text>(find.byKey(const ValueKey('home-sub-name'))).data, '示例订阅');
         // 窗口够宽：订阅名、流量、到期都写得全，没有被截断
         for (final t in tester.widgetList<Text>(find.descendant(of: line, matching: find.byType(Text)))) {
           final box = tester.renderObject<RenderParagraph>(find.descendant(of: find.byWidget(t), matching: find.byType(RichText)));
@@ -523,6 +682,40 @@ void main() {
         expect(find.descendant(of: line, matching: find.textContaining(RegExp(r'^2[34] 天后到期$'))), findsOneWidget);
         // 读屏读得到
         expect(find.bySemanticsLabel(RegExp('已连接.*示例订阅.*剩余 80 GB.*天后到期')), findsOneWidget);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('最窄的窗口：订阅名跟着「已连接」，流量和到期在下面一行，都写得全', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await open(
+          tester,
+          minimumWindowSize.width - DesktopSidebar.railWidth,
+          entry: SubscriptionItemEntry(
+            profile: ProfileEntry(
+              id: 1,
+              userOrder: 0,
+              name: 'sub-a',
+              url: 'https://example.com/sub',
+              expireAt: DateTime.now().add(const Duration(days: 23, hours: 2)).millisecondsSinceEpoch ~/ 1000,
+              uploadBytes: 0,
+              downloadBytes: 20 * 1024 * 1024 * 1024,
+              totalBytes: 100 * 1024 * 1024 * 1024,
+            ),
+            singBox: _fixture(),
+            syncStatus: SyncStatus.success,
+          ),
+        );
+        final name = find.byKey(const ValueKey('home-sub-name'));
+        expect(
+          tester.renderObject<RenderParagraph>(find.descendant(of: name, matching: find.byType(RichText))).didExceedMaxLines,
+          isFalse,
+        );
+        final left = tester.getRect(find.text('剩余 80 GB'));
+        expect(left.top, greaterThanOrEqualTo(tester.getRect(name).bottom));
+        expect(left.left, rectOf(tester, 'home-state').left);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
@@ -911,17 +1104,51 @@ void main() {
         await tester.pumpAndSettle();
         // 出口还在（没连接时它是本机的出口），在这一页的底下
         expect(rectOf(tester, 'home-strip').top, greaterThan(button.bottom));
-        // 连接失败：原因写在中间（有固定说法的类别写固定说法）
+        // 连接失败：原因写在中间（有固定说法的类别写固定说法：规则集下载失败写下一步）
         rig.vpn.push(const VpnState().copyWith(failure: VpnErrorKind.ruleSetDownload));
         await tester.pumpAndSettle();
         expect(find.text('连接失败'), findsOneWidget);
-        expect(find.descendant(of: find.byKey(const ValueKey('home-idle')), matching: find.text('规则集下载失败')), findsOneWidget);
+        expect(find.descendant(of: find.byKey(const ValueKey('home-idle')), matching: find.text('首次连接要下载分流规则，没有下载下来：检查网络后重试。')), findsOneWidget);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
     });
 
-    for (final width in [494.0, 520.0, 560.0]) {
+    testWidgets('最窄的窗口（内容区是窗口减去图标侧栏）：已连接写得全，出站模式每一格写得下一行', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await open(tester, minimumWindowSize.width - DesktopSidebar.railWidth);
+        expect(tester.takeException(), isNull);
+        expect(tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('home-state'))).didExceedMaxLines, isFalse);
+        // 说明写在下面一行时，这一排空着的地方都给开关，不留给说明
+        expect(rectOf(tester, 'home-mode').width, greaterThan(110));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('窄窗口没连接：「连接后使用」和节点名放得下时都写全，不先截断前半句', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        final rig = await open(tester, 400);
+        // 换一次模式，让页面记下当前节点
+        rig.vpn.push(
+          rig.vpn.state.copyWith(
+            clashMode: ClientClashMode(modes: const ['Rule', 'direct', 'global'], currentMode: ClashMode.global),
+          ),
+        );
+        await tester.pumpAndSettle();
+        rig.vpn.push(rig.vpn.state.copyWith(proxyState: const ProxyStopped()));
+        await tester.pumpAndSettle();
+        final line = find.byKey(const ValueKey('home-idle-node'));
+        expect(tester.widget<Text>(line).textSpan!.toPlainText(), contains('连接后使用'));
+        expect(tester.renderObject<RenderParagraph>(find.descendant(of: line, matching: find.byType(RichText))).didExceedMaxLines, isFalse);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    for (final width in [448.0, 494.0, 520.0, 560.0]) {
       testWidgets('桌面框架最窄的一段（内容区 $width 宽）：第二排不溢出，出口在出站模式右边', (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.windows;
         try {
@@ -957,6 +1184,43 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       }
     });
+
+    // 醒着的猫（logo.svg）是「已连接」，和 Windows 的托盘图标一样；侧栏里的是品牌标志，不跟状态。没连着的几种情形都画睡着的那一只，
+    // 一样大、一样淡，换状态时不跳
+    for (final (name, profileId, state) in [
+      ('未连接', 7, const VpnState()),
+      ('连接中', 7, const VpnState(proxyState: ProxyStarting())),
+      ('连接失败', 7, const VpnState().copyWith(failure: VpnErrorKind.ruleSetDownload)),
+      ('还没有订阅', 0, const VpnState()),
+    ]) {
+      testWidgets('$name：中间画睡着的猫，比文字淡', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = const Size(900, 700);
+          addTearDown(tester.view.reset);
+          final rig = _Rig(profileId: profileId)
+            ..desktop = true
+            ..nodesPane = const SizedBox.expand(key: ValueKey('nodes-stub'));
+          addTearDown(rig.dispose);
+          rig.vpn.push(state);
+          await tester.pumpWidget(rig.page());
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          final cat = find.byWidgetPredicate((w) =>
+              w is SvgPicture && w.bytesLoader is SvgAssetLoader && (w.bytesLoader as SvgAssetLoader).assetName.contains('/logo'));
+          expect(cat, findsOneWidget);
+          final picture = tester.widget<SvgPicture>(cat);
+          expect((picture.bytesLoader as SvgAssetLoader).assetName, 'assets/images/logo-asleep.svg');
+          expect(tester.getSize(cat), const Size(72, 72));
+          final tone = AppTone.of(tester.element(cat));
+          expect(picture.colorFilter, ColorFilter.mode(tone.sel.withValues(alpha: .5), BlendMode.srcIn));
+          expect(tester.takeException(), isNull);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
 
     testWidgets('没有订阅：和没连接是同一个版式——标志、「还没有订阅」、一句说明、一颗「添加订阅」；没有状态带和列表', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -1019,6 +1283,212 @@ void main() {
       await open(tester, 800);
       expect(find.byKey(status), findsNothing);
       expect(find.byKey(nodes), findsNothing);
+    });
+  });
+
+  group('展开的节点列表写延迟', () {
+    setUp(() => latencyVerdicts.useScope(Object()));
+
+    /// [tested]：测过的节点和它的延迟（0 是没有测通）。
+    GroupState groups(Map<int, int> tested) => GroupState(
+      groups: [
+        ClientGroup(
+          tag: 'proxy',
+          type: OutboundType.selector,
+          selectable: true,
+          selected: 'node-0',
+          isExpand: false,
+          items: [
+            for (var i = 0; i < 4; i++)
+              ClientGroupItem(
+                tag: 'node-$i',
+                type: OutboundType.socks,
+                urlTestTime: tested.containsKey(i) ? 1 : 0,
+                urlTestDelay: tested[i] ?? 0,
+              ),
+          ],
+        ),
+      ],
+      defaultGroup: 'proxy',
+    );
+    Finder inList(String text) => find.descendant(
+      of: find.byType(HomeGroupPicker),
+      matching: find.byWidgetPredicate((w) => w is Text && (w.data ?? w.textSpan?.toPlainText()) == text),
+    );
+
+    testWidgets('每一项写自己的延迟，没测过的写「--」；测速结果回来就更新；一项的高度不变', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final rig = await open(tester, nodes: 4, groupState: groups({0: 48, 1: 230}));
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      expect(inList('48 ms'), findsWidgets);
+      expect(inList('230 ms'), findsWidgets);
+      expect(inList('--'), findsNWidgets(2));
+      expect(find.bySemanticsLabel(RegExp(r'^node-1，延迟 230 毫秒')), findsOneWidget);
+      expect(
+        tester.getSize(find.descendant(of: find.byType(HomeGroupPicker), matching: find.byType(SlideGrid))).height,
+        2 * HomeGroupPicker.itemHeight + Tiles.gap,
+      );
+
+      rig.group.push(groups({0: 48, 1: 90, 2: 510}));
+      await tester.pumpAndSettle();
+      expect(inList('90 ms'), findsWidgets);
+      expect(inList('510 ms'), findsWidgets);
+      expect(inList('230 ms'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('没选中的分组自己没有测速记录：写它落到的那个节点的延迟，和节点页一样', (tester) async {
+      final inner = ClientGroup(
+        tag: 'node-2',
+        type: OutboundType.urltest,
+        selectable: false,
+        selected: 'inner',
+        isExpand: false,
+        items: [ClientGroupItem(tag: 'inner', type: OutboundType.socks, urlTestTime: 1, urlTestDelay: 77)],
+      );
+      // 派生状态里只有正在用的那条链上的组，没选中的分组要到内核给的全部组里找
+      final state = groups({0: 48});
+      final rig = await open(tester, nodes: 4, groupState: state);
+      rig.vpn.push(rig.vpn.state.copyWith(groups: [...state.groups, inner]));
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      expect(inList('77 ms'), findsOneWidget);
+      expect(inList('--'), findsNWidgets(2));
+    });
+
+    testWidgets('收着的时候测速结果才回来：点开就是新的数字', (tester) async {
+      final rig = await open(tester, nodes: 4, groupState: groups({}));
+      await tester.pumpAndSettle();
+      rig.group.push(groups({0: 48, 1: 230}));
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      expect(inList('230 ms'), findsWidgets);
+      expect(inList('--'), findsNWidgets(2));
+    });
+
+    testWidgets('测速测不通的写「超时」，内核留着的上一次的延迟不用', (tester) async {
+      await open(tester, nodes: 4, groupState: groups({0: 48, 1: 230}));
+      await tester.pumpAndSettle();
+      latencyVerdicts.markNodeFailed('node-1', recordTime: 1);
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+      await tester.pump();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      expect(inList('超时'), findsOneWidget);
+      expect(inList('230 ms'), findsNothing);
+    });
+
+    /// 主页测速退回整组测速、没有结果：[measured] 是测的那一组。
+    void groupTestExpired(String measured) {
+      latencyVerdicts.markTested(homeLatencyKey(measured), now: DateTime.now().subtract(const Duration(minutes: 1)));
+      addTearDown(() => latencyVerdicts.useScope(Object()));
+    }
+
+    testWidgets('主页整组测速没有结果，默认组选中的是节点：测的就是这一组，没有记录的每一项都写「超时」', (tester) async {
+      await open(tester, nodes: 4, groupState: groups({1: 230}));
+      await tester.pumpAndSettle();
+      groupTestExpired('proxy');
+      await tester.pump();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      expect(inList('超时'), findsNWidgets(3), reason: '选中的 node-0 和没选中的 node-2、node-3 都在测的那一组里');
+      expect(inList('230 ms'), findsWidgets, reason: 'node-1 有这次的延迟');
+      expect(inList('--'), findsNothing);
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('主页整组测速没有结果，默认组选中的是嵌套分组：只有选中的那一项写「超时」，没测到的仍写「--」', (tester) async {
+      final semantics = tester.ensureSemantics();
+      // proxy 选中 inner，inner 选中 auto，auto 落到 node-0；other 没选中，落到 node-1
+      const members = {
+        'proxy': ['inner', 'other', 'node-2'],
+        'inner': ['auto'],
+        'auto': ['node-0'],
+        'other': ['node-1'],
+      };
+      final all = [
+        for (final MapEntry(key: tag, value: items) in members.entries)
+          ClientGroup(
+            tag: tag,
+            type: OutboundType.selector,
+            selectable: true,
+            selected: items.first,
+            isExpand: false,
+            items: [
+              for (final item in items)
+                ClientGroupItem(
+                  tag: item,
+                  type: members.containsKey(item) ? OutboundType.selector : OutboundType.socks,
+                  urlTestTime: 0,
+                  urlTestDelay: 0,
+                ),
+            ],
+          ),
+      ];
+      final singBox = SingBox.fromJson({
+        'dns': <String, dynamic>{},
+        'inbounds': <dynamic>[],
+        'route': <String, dynamic>{},
+        'outbounds': [
+          for (final MapEntry(key: tag, value: items) in members.entries)
+            {'type': 'selector', 'tag': tag, 'outbounds': items},
+          for (var i = 0; i < 3; i++) {'type': 'socks', 'tag': 'node-$i', 'server': '127.0.0.1', 'server_port': 1},
+        ],
+      });
+      final rig = await open(
+        tester,
+        entry: SubscriptionItemEntry(singBox: singBox, syncStatus: SyncStatus.success),
+        groupState: GroupState(groups: all.take(3).toList(), defaultGroup: 'proxy'),
+      );
+      rig.vpn.push(rig.vpn.state.copyWith(groups: all));
+      await tester.pumpAndSettle();
+      expect(rig.proxies.getSelectedGroup(), 'auto', reason: '前提：主页测速测的是最里面的那一组');
+      groupTestExpired('auto');
+      await tester.pump();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+
+      String spoken(String tag) =>
+          tester.getSemantics(find.descendant(of: find.byType(HomeGroupPicker), matching: find.bySemanticsLabel(RegExp('^$tag')))).label;
+      expect(spoken('inner'), contains('超时'), reason: '选中的嵌套分组没有写主页整组测速的「超时」');
+      expect(spoken('other'), isNot(contains('超时')), reason: '没选中的分组没有测到');
+      expect(spoken('node-2'), isNot(contains('超时')), reason: '没选中的节点没有测到');
+      expect(inList('超时'), findsOneWidget);
+      expect(inList('--'), findsNWidgets(2));
+      semantics.dispose();
+      latencyVerdicts.useScope(Object());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('断开、收起的那一小段时间里：数字留着，不先变成「--」', (tester) async {
+      final rig = await open(tester, nodes: 4, groupState: groups({0: 48, 1: 230}));
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      rig.group.push(const GroupState());
+      rig.vpn.push(rig.vpn.state.copyWith(proxyState: const ProxyStopped()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(inList('230 ms'), findsWidgets, reason: '前提：还在收起');
+      expect(inList('--'), findsNWidgets(2));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeGroupPicker), findsNothing);
+    });
+
+    testWidgets('2 倍字号、360 宽：放得下', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, nodes: 4, groupState: groups({0: 48, 1: 1230}));
+      await tester.pumpAndSettle();
+      await tester.tap(groupTile);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(inList('1230 ms'), findsWidgets);
     });
   });
 
@@ -1357,6 +1827,19 @@ void main() {
     // 地址的任何一段、国旗，都不该出现
     final leaks = RegExp('203|113|🇹🇭');
 
+    testWidgets('电脑上：读屏的「复制地址」挂在胶囊自己身上', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        final handle = tester.ensureSemantics();
+        await open(tester, connected: false);
+        await tester.pumpAndSettle();
+        expectMenuActionOnRow(tester, chip, '复制地址');
+        handle.dispose();
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('点一下遮蔽：屏幕上和读屏里都没有地址和国旗，选择记下来，播报一次；再点恢复', (tester) async {
       final handle = tester.ensureSemantics();
       final said = captureAnnouncements(tester);
@@ -1418,26 +1901,27 @@ void main() {
     await open(tester);
     await tester.pumpAndSettle();
     final l10n = S.of(tester.element(find.byType(HomePageMobile)));
-    // 订阅里这个选择器叫 proxy，里面 14 项
-    expect(l10n.proxyGroupNamed('proxy', 14), 'proxy · 14 项');
-    // 画面上是名字和「 · 14 项」两段挨着（名字太长时只截名字）；读屏读成一句
+    // 订阅里这个选择器叫 proxy，里面 14 个节点
+    expect(groupNameWithCount(l10n, 'proxy', nodes: 14, total: 15), 'proxy · 14 个节点');
+    expect(groupNameWithCount(l10n, 'proxy', nodes: 0, total: 3), 'proxy · 3 项', reason: '里面全是代理组');
+    // 画面上是名字和「 · 14 个节点」两段挨着（名字太长时只截名字）；读屏读成一句
     final name = find.descendant(of: groupTile, matching: find.byKey(const ValueKey('proxy-group-name')));
     final count = find.descendant(of: groupTile, matching: find.byKey(const ValueKey('proxy-group-count')));
-    expect(tester.widget<Text>(name).data! + tester.widget<Text>(count).data!, 'proxy · 14 项');
+    expect(tester.widget<Text>(name).data! + tester.widget<Text>(count).data!, 'proxy · 14 个节点');
     expect(tester.getTopLeft(count).dx, closeTo(tester.getTopRight(name).dx, 0.01));
-    expect(find.bySemanticsLabel(RegExp('proxy · 14 项')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('proxy · 14 个节点')), findsOneWidget);
     expect(find.textContaining('代理组'), findsNothing);
   });
 
-  testWidgets('代理组的名字很长：截断的是名字，「· N 项」留在后面看得见', (tester) async {
+  testWidgets('代理组的名字很长：截断的是名字，「· N 个节点」留在后面看得见', (tester) async {
     final long = '🇭🇰 香港 IEPL 专线 · 流媒体解锁 · 自动选择最快的节点 · 备用线路 ${'很长' * 20}';
     await open(tester, groupTag: long);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     final name = find.descendant(of: groupTile, matching: find.byKey(const ValueKey('proxy-group-name')));
     final count = find.descendant(of: groupTile, matching: find.byKey(const ValueKey('proxy-group-count')));
-    expect(tester.widget<Text>(count).data, ' · 14 项');
-    // 「· 14 项」完整地在这一块里面，没有被名字挤出去
+    expect(tester.widget<Text>(count).data, ' · 14 个节点');
+    // 「· 14 个节点」完整地在这一块里面，没有被名字挤出去
     final tile = tester.getRect(groupTile);
     final countRect = tester.getRect(count);
     expect(countRect.width, greaterThan(30));
@@ -1654,6 +2138,7 @@ void main() {
       selectedGroupItem: node,
       outboundGroups: s.outboundGroups,
       allOutbounds: s.allOutbounds,
+      groupMembers: s.groupMembers,
     );
     ClientGroupItem node(String tag) => ClientGroupItem(tag: tag, type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0);
 
@@ -1702,6 +2187,52 @@ void main() {
       expect(rig.proxies.state.selectedGroupItem?.tag, 'node-0', reason: '前提：连上后当前节点是 node-0');
       await settle(tester);
       expect(rig.ipCalls, calls + 2);
+    });
+  });
+
+  group('连接中切换出站模式：出口 IP', () {
+    ClientClashMode mode(String current) =>
+        ClientClashMode(modes: const ['Rule', 'Direct', 'Global'], currentMode: current);
+
+    testWidgets('切到直连、再切回规则：各重新获取一次', (tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      expect(rig.proxies.state.selectedGroupItem?.tag, 'node-0', reason: '前提：当前节点是 node-0');
+      final calls = rig.ipCalls;
+      rig.vpn.push(rig.vpn.state.copyWith(clashMode: mode('Direct')));
+      await settle(tester);
+      expect(rig.proxies.state.selectedGroupItem, isNull, reason: '前提：直连时没有当前节点');
+      expect(rig.ipCalls, calls + 1, reason: '切到直连以后没有重新获取出口 IP');
+      rig.vpn.push(rig.vpn.state.copyWith(clashMode: mode('Rule')));
+      await settle(tester);
+      expect(rig.proxies.state.selectedGroupItem?.tag, 'node-0', reason: '前提：切回来还是原来的节点');
+      expect(rig.ipCalls, calls + 2, reason: '从直连切回规则以后没有重新获取出口 IP');
+    });
+
+    testWidgets('刚连上，第一次收到模式：不取，只由连上那一下取', (tester) async {
+      final rig = await open(tester, connected: false);
+      await tester.pumpAndSettle();
+      final calls = rig.ipCalls;
+      rig.vpn.push(const VpnState(proxyState: ProxyStarted()));
+      await settle(tester);
+      expect(rig.vpn.state.clashMode, isNull, reason: '前提：还没收到模式');
+      expect(rig.ipCalls, calls + 1, reason: '前提：连上时取一次');
+      rig.vpn.push(rig.vpn.state.copyWith(clashMode: mode('Rule')));
+      await settle(tester);
+      expect(rig.ipCalls, calls + 1, reason: '第一次收到模式时又取了一次出口 IP');
+    });
+
+    testWidgets('模式和节点一起换：只取一次', (tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      final calls = rig.ipCalls;
+      rig.vpn.push(rig.vpn.state.copyWith(clashMode: mode(ClashMode.global)));
+      await tester.pump();
+      final node = ClientGroupItem(tag: 'node-1', type: OutboundType.socks, urlTestTime: 0, urlTestDelay: 0);
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+      rig.proxies.emit(rig.proxies.state.copyWith(selectedGroupItem: node));
+      await settle(tester);
+      expect(rig.ipCalls, calls + 1);
     });
   });
 
@@ -1939,6 +2470,23 @@ void main() {
 
     /// 节点块的读屏名称。
     String spoken(WidgetTester tester) => tester.getSemantics(find.byKey(const ValueKey('node-tile'))).label;
+
+    testWidgets('代理组列表只列默认组的成员，选中的是默认组自己的那个成员', (tester) async {
+      final c = nested(OutboundType.selector, inner: true);
+      await openWith(tester, c);
+      await tester.tap(find.byKey(const ValueKey('group-tile')));
+      await tester.pumpAndSettle();
+
+      final picker = tester.widget<HomeGroupPicker>(find.byType(HomeGroupPicker));
+      expect(picker.options.map((o) => o.tag), ['inner', 'node-0', 'node-1'], reason: 'auto 是 inner 的成员，在默认组里选不了');
+      expect(picker.options[picker.selected].tag, 'inner');
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('group-tile')), matching: find.text('inner (3)')),
+        findsOneWidget,
+      );
+      // 三个成员里一个是代理组：和节点页一样只数节点
+      expect(tester.widget<Text>(find.byKey(const ValueKey('proxy-group-count'))).data, ' · 2 个节点');
+    });
 
     testWidgets('读屏名称和看得见的小字一致：能换节点时读提示、节点名和「超时」', (tester) async {
       await openWith(tester, nested(OutboundType.selector));
@@ -2236,27 +2784,31 @@ void main() {
     expect(find.descendant(of: tile, matching: find.textContaining('node-0')), findsNothing);
   });
 
-  group('页头左右对齐（光学对齐：汉字的墨迹比字母高）', () {
-    Future<(double, double)> gaps(WidgetTester tester, Locale locale) async {
+  testWidgets('页头的状态词：直连时写「直连中」，换回规则写「已连接」', (tester) async {
+    final rig = await open(tester, connected: true);
+    await tester.pumpAndSettle();
+    final word = find.byType(StatusWord);
+    Finder said(String text) => find.descendant(of: word, matching: find.text(text));
+    expect(said('已连接'), findsOneWidget);
+    for (final (mode, text) in [(ClashMode.direct, '直连中'), ('Rule', '已连接')]) {
+      rig.vpn.push(
+        rig.vpn.state.copyWith(
+          clashMode: ClientClashMode(modes: const ['Rule', 'direct', 'global'], currentMode: mode),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(said(text), findsOneWidget);
+    }
+  });
+
+  testWidgets('页头：图标、应用名和状态圆点在同一条中线上（中文、英文）', (tester) async {
+    for (final locale in const [Locale('zh'), Locale('en')]) {
       await open(tester, connected: true, locale: locale);
       await tester.pumpAndSettle();
       final dot = tester.getCenter(find.byKey(const ValueKey('status-dot'))).dy;
-      final logo = tester.getCenter(find.byType(SvgPicture)).dy;
-      final title = tester.getCenter(find.text('Clash Sing')).dy;
-      return (dot - logo, dot - title);
+      expect(tester.getCenter(find.byType(SvgPicture)).dy, moreOrLessEquals(dot, epsilon: 0.01), reason: '$locale');
+      expect(tester.getCenter(find.text('Clash Sing')).dy, moreOrLessEquals(dot, epsilon: 0.01), reason: '$locale');
     }
-
-    testWidgets('状态词是汉字：左边的图标和应用名比状态圆点高 1 个逻辑像素', (tester) async {
-      final (logo, title) = await gaps(tester, const Locale('zh'));
-      expect(logo, moreOrLessEquals(1, epsilon: 0.01));
-      expect(title, moreOrLessEquals(1, epsilon: 0.01));
-    });
-
-    testWidgets('状态词是英文：两边都是字母，不提', (tester) async {
-      final (logo, title) = await gaps(tester, const Locale('en'));
-      expect(logo, moreOrLessEquals(0, epsilon: 0.01));
-      expect(title, moreOrLessEquals(0, epsilon: 0.01));
-    });
   });
 
   testWidgets('刷新键在加载中也能点：重新取；上一次晚回来的结果不算', (tester) async {
@@ -2309,5 +2861,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('连接失败'), findsNothing);
     });
+  });
+
+  testWidgets('英文界面的出口那一行写「Exit IP」', (tester) async {
+    await open(tester, locale: const Locale('en'));
+    await tester.pumpAndSettle();
+    expect(find.text('Exit IP '), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('上行、下行网速用同一个单位写，一眼比得出大小', (tester) async {
+    final rig = await open(tester);
+    rig.vpn.push(
+      _connected().copyWith(
+        clientStatus: ClientStatus(
+          memory: 1,
+          goroutines: 1,
+          connectionsIn: 1,
+          connectionsOut: 1,
+          trafficAvailable: true,
+          uplink: 234906,
+          downlink: 3355443,
+          uplinkTotal: 1,
+          downlinkTotal: 1,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('↑ 0.2 MB/s', findRichText: true), findsOneWidget);
+    expect(find.text('↓ 3.2 MB/s', findRichText: true), findsOneWidget);
   });
 }

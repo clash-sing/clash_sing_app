@@ -91,7 +91,7 @@ class RuleApplier {
   /// 正在跑的这一轮里有没有「重新连接」。
   bool _reloadWanted = false;
 
-  /// 内核已经由别处重载过（换订阅、订阅更新、改设置都会合并配置并重载）：配置里的规则
+  /// 内核已经由别处重载过（换订阅、订阅更新到的内容变了、改设置都会合并配置并重载）：配置里的规则
   /// 已经在用，「待生效」撤掉，不再让人多断一次全部连接。
   void reloadedElsewhere() => pending.value = false;
 

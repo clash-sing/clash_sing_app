@@ -40,6 +40,10 @@ class FlutterWindow : public Win32Window {
   // 收到一键导入链接：Dart 还没来取（takeImportLink）时排着，取过以后直接推过去（importLink）。
   void OnImportLink(std::string link);
 
+  // 告诉引擎窗口现在看不看得见：收进托盘后它停止出帧，应用的生命周期变成 hidden。
+  // 引擎把外层窗口和子窗口分开记，隐藏外层窗口时子窗口收不到消息，所以两个都告诉。
+  void SyncVisibility();
+
   // The project to run.
   flutter::DartProject project_;
 
@@ -50,6 +54,16 @@ class FlutterWindow : public Win32Window {
   std::vector<std::string> pending_import_links_;
   // Dart 已经来取过：之后收到的直接推过去。
   bool import_link_taken_ = false;
+
+  // 「代理已断开」通知的通道（lib/src/desktop/stopped_notice.dart）
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      stopped_notice_channel_;
+
+  // 第一帧已经画出来
+  bool first_frame_shown_ = false;
+
+  // 系统换桌面的通知
+  HWINEVENTHOOK desktop_hook_ = nullptr;
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;

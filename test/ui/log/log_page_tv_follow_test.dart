@@ -129,6 +129,33 @@ void main() {
     }
   });
 
+  for (final focused in [true, false]) {
+    final how = focused ? '拿着焦点停在最底下' : '没拿着焦点';
+    testWidgets('日志已经收满、来一行丢一行，条数不再变：$how，照样跟到最底下', (tester) async {
+      final log = await pumpLog(tester, count: LogCubit.maxLogs);
+      if (focused) await enterList(tester);
+      for (var i = 0; i < 4; i++) {
+        final name = '满后第 $i 行';
+        log.addLocal(line(name, folds: 6 + i * 3).log);
+        await frames(tester);
+        expect(log.state.logs, hasLength(LogCubit.maxLogs), reason: '前提：条数停在上限');
+        expectAtEnd(tester, name, '日志收满以后，$how，$name没有跟到最底下');
+      }
+    });
+  }
+
+  testWidgets('日志已经收满：拿着焦点往回翻，新日志不拽它', (tester) async {
+    final log = await pumpLog(tester, count: LogCubit.maxLogs);
+    await enterList(tester);
+    await press(tester, LogicalKeyboardKey.arrowUp, 4);
+    final at = position(tester).pixels;
+    expect(at, lessThan(position(tester).maxScrollExtent - 100), reason: '前提：不在最底下');
+    log.addLocal(line('满后来的', folds: 6).log);
+    await frames(tester);
+    expect(log.state.logs, hasLength(LogCubit.maxLogs), reason: '前提：条数停在上限');
+    expect(position(tester).pixels, at, reason: '在往回看，被新日志拽走了');
+  });
+
   testWidgets('拿着焦点往回翻：新日志不拽它；再翻到最底下，又跟随', (tester) async {
     final log = await pumpLog(tester);
     await enterList(tester);

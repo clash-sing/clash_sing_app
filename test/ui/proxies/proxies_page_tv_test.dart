@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:clash_sing_app/generated/app_localizations.dart';
 import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
@@ -564,6 +566,26 @@ void main() {
     expectNotClipped(tester, find.byKey(const ValueKey('tv-group-item-0')));
   });
 
+
+  testWidgets('读屏：正在看的组、正在用的节点读「已选中」，别的不读', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpProxies(tester);
+    final state = _buildState();
+    final at = state.groups.indexWhere((g) => g.tag == '-selector');
+    final group = state.groups[at];
+    for (final (key, selected) in [
+      ('tv-group-item-$at', true),
+      ('tv-group-item-${at == 0 ? 1 : 0}', false),
+      ('tv-proxy-card-${group.selected}', true),
+      ('tv-proxy-card-${group.items!.firstWhere((i) => i.tag != group.selected).tag}', false),
+    ]) {
+      final data = tester.getSemantics(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(TvSurface)).first).getSemanticsData();
+      expect(data.flagsCollection.isSelected == Tristate.isTrue, selected, reason: key);
+      expect(data.flagsCollection.isButton, isTrue, reason: key);
+      expect(data.label, isNotEmpty, reason: key);
+    }
+    handle.dispose();
+  });
 }
 
 /// 固定状态的 VpnBloc 替身

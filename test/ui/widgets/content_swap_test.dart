@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:clash_sing_app/src/ui/widgets/content_swap.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -102,5 +105,68 @@ void main() {
     await tester.pump(const Duration(milliseconds: 60));
     expect(tester.getRect(find.text(long)), before);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('先淡出再淡入：两份字不叠在一起', (tester) async {
+    double shown(String text) => find.text(text).evaluate().isEmpty
+        ? 0
+        : tester
+              .widgetList<FadeTransition>(find.ancestor(of: find.text(text), matching: find.byType(FadeTransition)))
+              .first
+              .opacity
+              .value;
+    await tester.pumpWidget(host('a', 'node-a'));
+    await tester.pumpWidget(host('b', 'node-b'));
+    final seen = <String>{};
+    for (var i = 0; i < 30; i++) {
+      final (a, b) = (shown('node-a'), shown('node-b'));
+      expect(a > 0.01 && b > 0.01, isFalse, reason: '第 $i 帧：旧的 $a，新的 $b');
+      if (a > 0.3 && a < 0.7) seen.add('旧的在淡出');
+      if (b > 0.3 && b < 0.7) seen.add('新的在淡入');
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(seen, {'旧的在淡出', '新的在淡入'});
+    expect(shown('node-b'), 1);
+  });
+
+  testWidgets('短的换成长的：新的一份淡入时左右是完整的，只有高度在变', (tester) async {
+    final shot = GlobalKey();
+    Widget box(Object id, double width, double height) => MaterialApp(
+      home: Align(
+        alignment: Alignment.topLeft,
+        child: RepaintBoundary(
+          key: shot,
+          child: SizedBox(
+            width: 400,
+            height: 100,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: ContentSwap(
+                id: id,
+                child: Container(width: width, height: height, color: const Color(0xFFFF0000)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(box('a', 40, 20));
+    await tester.pumpWidget(box('b', 380, 40));
+    var checked = 0;
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+      final bytes = await tester.runAsync(() async {
+        final image = await (shot.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage();
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
+        image.dispose();
+        return data;
+      });
+      int alpha(int x, int y) => bytes!.getUint8((y * 400 + x) * 4 + 3);
+      if (alpha(10, 5) < 20 || tester.binding.transientCallbackCount == 0) continue;
+      // 左边看得见新的那一份时，右边也看得见
+      if (alpha(100, 5) > 0) checked++;
+      expect(alpha(370, 5), alpha(100, 5), reason: '第 $i 帧：右边被切掉了');
+    }
+    expect(checked, greaterThan(0), reason: '过渡中量到过');
   });
 }

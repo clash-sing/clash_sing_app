@@ -19,6 +19,7 @@ class FloatingBar extends StatelessWidget {
     required this.phase,
     required this.onPower,
     required this.hasSubscription,
+    this.direct = false,
   });
 
   /// 当前是主框架的第几个分支。
@@ -29,6 +30,9 @@ class FloatingBar extends StatelessWidget {
   final ConnectionPhase phase;
   final VoidCallback onPower;
   final bool hasSubscription;
+
+  /// 连着、出站模式是直连，交给 [PowerButton]。
+  final bool direct;
 
   static const _icons = <(IconData, IconData)>[
     (CsIcons.home, CsIconsFilled.home),
@@ -185,7 +189,7 @@ class FloatingBar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
-            PowerButton(phase: phase, onTap: onPower, enabled: hasSubscription),
+            PowerButton(phase: phase, onTap: onPower, enabled: hasSubscription, direct: direct),
           ],
         ),
       ),

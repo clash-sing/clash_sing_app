@@ -154,6 +154,78 @@ void main() {
     );
   });
 
+  group('可选项是默认组的成员', () {
+    ClientGroup selector(String tag, String selected, List<(String, String)> items) => ClientGroup(
+      tag: tag,
+      type: OutboundType.selector,
+      selectable: true,
+      selected: selected,
+      isExpand: false,
+      items: [
+        for (final (tag, type) in items) ClientGroupItem(tag: tag, type: type, urlTestTime: 0, urlTestDelay: 0),
+      ],
+    );
+
+    /// 默认组 `proxy` 的成员是 [members]；配置里另有它没有收的分组 `video` 和节点 `node-c`。
+    HomeProxiesCubit connected({
+      required List<String> members,
+      required List<ClientGroup> groups,
+    }) {
+      final singBox = SingBox.fromJson({
+        'dns': <String, dynamic>{},
+        'inbounds': <dynamic>[],
+        'route': <String, dynamic>{},
+        'outbounds': [
+          {'type': 'direct', 'tag': 'direct'},
+          {'type': 'selector', 'tag': 'proxy', 'outbounds': members},
+          {'type': 'selector', 'tag': 'video', 'outbounds': ['node-c']},
+          {'type': 'selector', 'tag': 'area', 'outbounds': ['area-auto', 'node-a']},
+          {'type': 'urltest', 'tag': 'area-auto', 'outbounds': ['node-a']},
+          for (final tag in ['node-a', 'node-b', 'node-c'])
+            {'type': 'socks', 'tag': tag, 'server': '192.0.2.1', 'server_port': 1},
+        ],
+      });
+      return create(
+        vpnState: VpnState(
+          proxyState: const ProxyStarted(),
+          clashMode: ClientClashMode(modes: const ['rule', 'global'], currentMode: 'Rule'),
+        ),
+        group: _FakeGroupCubit(GroupState(groups: groups, defaultGroup: 'proxy')),
+        subscriptionItem: _FakeSubscriptionItemCubit(
+          SubscriptionItemsState(
+            items: {1: SubscriptionItemEntry(singBox: singBox, syncStatus: SyncStatus.success)},
+          ),
+        ),
+      );
+    }
+
+    test('不列默认组没有收的分组和节点，顺序跟着默认组，直连不列', () {
+      final cubit = connected(
+        members: ['node-b', 'direct', 'area', 'node-a'],
+        groups: [
+          selector('proxy', 'node-b', [('node-b', OutboundType.socks)]),
+        ],
+      );
+
+      expect(cubit.state.groupMembers.map((o) => o.tag), ['node-b', 'area', 'node-a']);
+    });
+
+    test('选中的分组里又选中了分组：选中项是默认组自己的那个成员', () {
+      final cubit = connected(
+        members: ['area', 'node-b'],
+        groups: [
+          selector('proxy', 'area', [('area', OutboundType.selector)]),
+          selector('area', 'area-auto', [('area-auto', OutboundType.urltest)]),
+          selector('area-auto', 'node-a', [('node-a', OutboundType.socks)]),
+        ],
+      );
+
+      expect(cubit.getSelectedMember(), 'area');
+      expect(cubit.state.groupMembers.map((o) => o.tag), contains(cubit.getSelectedMember()));
+      expect(cubit.getSelectedGroup(), 'area-auto', reason: '测速仍测当前节点所在的那一组');
+    });
+  });
+
   test('changeOutbound 无默认组时不触发选择', () {
     final group = _FakeGroupCubit();
     final cubit = create(group: group);

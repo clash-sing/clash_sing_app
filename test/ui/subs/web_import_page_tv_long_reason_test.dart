@@ -88,9 +88,9 @@ void main() {
     expect(retry.hasPrimaryFocus, isTrue);
   });
 
-  testWidgets('正常长度的原因一字不变，不截断', (tester) async {
+  testWidgets('正常长度的原因不截断，后面说要联系服务商', (tester) async {
     await expectRetryOnScreen(tester, rejected(['示例节点 node-a', '示例节点 node-b', '示例节点 node-c']), const Locale('zh'));
-    final note = find.text('节点 示例节点 node-a、示例节点 node-b 等 3 个不能用，订阅的配置离不开其中的节点');
+    final note = find.text('节点 示例节点 node-a、示例节点 node-b 等 3 个配置有错或不支持，请联系服务商');
     expect(note, findsOneWidget);
     final paragraph = tester.renderObject<RenderParagraph>(find.descendant(of: note, matching: find.byType(RichText)));
     expect(paragraph.didExceedMaxLines, isFalse);

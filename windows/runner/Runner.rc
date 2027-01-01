@@ -90,7 +90,7 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.clashsing" "\0"
-            VALUE "FileDescription", "clash_sing_app" "\0"
+            VALUE "FileDescription", "Clash Sing" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "clash_sing_app" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2025 com.clashsing. All rights reserved." "\0"

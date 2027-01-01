@@ -5,11 +5,13 @@ import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cub
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
 import 'package:clash_sing_app/src/injection.dart';
 import 'package:clash_sing_app/src/storage/settings_resolver.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/utils/node_delay_test.dart';
 import 'package:clash_sing_app/src/utils/sing_box_ext.dart';
+import 'package:clash_sing_app/src/utils/vpn_error_text.dart';
 import 'package:equatable/equatable.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
@@ -34,12 +36,19 @@ class GroupCubit extends Cubit<GroupState> {
   /// 断开后很快又连上（中间的状态没被别处看到）也一样。
   int _connection = 0;
 
+  /// 还没测完的整组测速各自怎么收尾（见 [_holdDuringGroupTest]）：cubit 关掉时都收掉。
+  final Set<void Function()> _endHolds = {};
+
   /// 已经处理过「连上后自己测一次」的那次连接（见 [_testAfterConnect]）。
   int? _autoTested;
 
   /// 离开上一次连接时留下的分组。内核重启可以不经过「已停止」，这时它会留到新的连接里，
-  /// 里面的测速结果是上一次的。
+  /// 里面的测速结果是上一次的。macOS 上连着时换订阅，也把手上的分组记在这里。
   List<ClientGroup>? _previousGroups;
+
+  /// 内核正在用哪个订阅的配置。连着时换订阅，要等内核离开这次连接才换成新的：
+  /// 在那之前读到的分组还是上一个订阅的。macOS 上不离开连接，马上换成新的，靠 [_previousGroups] 分辨。
+  int? _connectedProfile;
 
   /// 还没回来的测速请求。同一个节点同时只测一次，后发起的一轮共用它的结果：同时测两次的话，
   /// 后回来的失败会让内核删掉先回来的延迟。连接和订阅也在键里，上一条连接上的请求不共用。
@@ -70,6 +79,7 @@ class GroupCubit extends Cubit<GroupState> {
             if (s.$1 is! ProxyStarted) {
               _connection++;
               _previousGroups = s.$2;
+              _connectedProfile = _profileCubit.state.profileId;
             }
             refresh();
           }),
@@ -83,18 +93,41 @@ class GroupCubit extends Cubit<GroupState> {
   void refresh() {
     final proxyState = _vpnBloc.state.proxyState;
     final profileId = _profileCubit.state.profileId;
+    if (proxyState is! ProxyStarted) _connectedProfile = profileId;
+    _connectedProfile ??= profileId;
+    // macOS 上换订阅时内核直接换配置，不离开这次连接：手上的分组还是上一个订阅的，等新的到了再记
+    if (_connectedProfile != profileId && defaultTargetPlatform == TargetPlatform.macOS) {
+      _previousGroups = _vpnBloc.state.groups;
+      _connectedProfile = profileId;
+    }
+    // 存着的配置内核起不来，或读不到配置文件：更新是唯一的出路，不能因为选着的节点有错就不更新。
+    // 各个订阅的记录留着：换了订阅以后这个报错还在，清记录会清到新订阅的，它就回到默认成员了
+    if (proxyState case ProxyStopped(:final errMessage?)
+        when profileId > 0 &&
+            (VpnErrorText.hintOf(errMessage) == VpnErrorHint.badConfig ||
+                VpnErrorText.kindOf(errMessage) == VpnErrorKind.configMissing)) {
+      SettingsStorage().releaseSelectedOutbounds();
+    }
     if (proxyState is! ProxyStarted || profileId <= 0) {
       _emitIfChanged(const GroupState());
       return;
     }
     // 缓存未命中时触发加载（加载完成后经 stream 回调再次 refresh）
     _subscriptionItemCubit.ensureLoaded(profileId);
+    final allClientGroups = _vpnBloc.state.groups ?? const <ClientGroup>[];
+    if (allClientGroups.isNotEmpty &&
+        !identical(allClientGroups, _previousGroups) &&
+        _connectedProfile == profileId) {
+      SettingsStorage().rememberSelectedOutbounds(profileId, {
+        for (final group in allClientGroups)
+          if (group.type == OutboundType.selector && group.selected.isNotEmpty) group.tag: group.selected,
+      });
+    }
     final singBox = _subscriptionItemCubit.state.entryOf(profileId)?.singBox;
     if (singBox == null) {
       _emitIfChanged(const GroupState());
       return;
     }
-    final allClientGroups = _vpnBloc.state.groups ?? const <ClientGroup>[];
     final groups = <ClientGroup>[];
     final index = allClientGroups.indexWhere(
       (group) => group.tag == singBox.defaultGroup,
@@ -290,8 +323,46 @@ class GroupCubit extends Cubit<GroupState> {
     }
     if (!tested && current()) {
       onFallback?.call();
+      _holdDuringGroupTest(nodes, current);
       _vpnBloc.add(VpnUrlTest(tag));
     }
+  }
+
+  /// 整组测速的结果也是一个一个回来的：[nodes] 的记录都变过（测通的换成新的，测不通的被内核撤掉）
+  /// 之前算在测，节点列表不在用户手底下重排。原来没有记录、又测不通的节点看不出变化，所以
+  /// 一段时间没有新结果也算测完。
+  void _holdDuringGroupTest(List<String> nodes, bool Function() current) {
+    Map<String, int> records() => {
+      for (final group in _vpnBloc.state.groups ?? const <ClientGroup>[])
+        for (final item in group.items ?? const <ClientGroupItem>[]) item.tag: item.urlTestTime,
+    };
+    final before = records();
+    final waiting = nodes.toSet();
+    Timer? quiet;
+    late final StreamSubscription<dynamic> sub;
+    void end() {
+      _endHolds.remove(end);
+      quiet?.cancel();
+      unawaited(sub.cancel());
+      _verdicts.endRound();
+    }
+
+    void restart() {
+      quiet?.cancel();
+      quiet = Timer(LatencyVerdicts.settleFor(1), end);
+    }
+
+    _verdicts.beginRound();
+    sub = _vpnBloc.stream.map((s) => (s.proxyState, s.groups)).distinct().listen((_) {
+      if (!current()) return end();
+      final now = records();
+      final left = waiting.length;
+      waiting.removeWhere((node) => now[node] != before[node]);
+      if (waiting.isEmpty) return end();
+      if (waiting.length < left) restart();
+    });
+    _endHolds.add(end);
+    restart();
   }
 
   /// 内核现在给 [node] 的测速记录的时间；没有记录、分组里找不到这个节点时为 0。
@@ -321,6 +392,9 @@ class GroupCubit extends Cubit<GroupState> {
 
   @override
   Future<void> close() async {
+    for (final end in [..._endHolds]) {
+      end();
+    }
     for (final sub in _subs) {
       await sub.cancel();
     }

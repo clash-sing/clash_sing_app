@@ -55,7 +55,8 @@ class _TvRootState extends State<TvRoot> {
     return TvScale(
       child: AnimatedTheme(
         data: tvTheme(Theme.of(context).brightness, connected: connected),
-        duration: Motion.tone,
+        // 系统开了「移除动画」时直接换好
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.tone,
         child: Builder(
           builder: (context) => ColoredBox(color: AppTone.of(context).page, child: widget.child),
         ),

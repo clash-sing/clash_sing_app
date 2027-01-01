@@ -75,7 +75,7 @@ if (Test-Path $tvBannerPath) {
   Write-Warning "tv_banner.png 已存在，将被重新生成覆盖（源：$LogoSrc）"
 }
 New-Item -ItemType Directory -Force $tvBannerDir | Out-Null
-& $magick -size 320x180 xc:"#1E6B52" `
+& $magick -size 320x180 xc:"#041A48" `
   (Resolve-Path $LogoSrc) -resize 120x120 -gravity center -composite `
   $tvBannerPath
 Write-Host "已生成 $tvBannerPath"

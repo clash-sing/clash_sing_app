@@ -28,6 +28,7 @@ ThemeData _build(ThemeData base) {
     hoverColor: const Color(0x00000000),
     splashFactory: NoSplash.splashFactory,
     dialogTheme: base.dialogTheme.copyWith(
+      backgroundColor: tone.page,
       // 对话框背后的页面被压暗以后，和对话框的底色很近（深色时几乎一样），看不出对话框的边。
       // 描一道边，不用阴影（模糊阴影在弱的电视盒子上很费）
       shape: RoundedRectangleBorder(

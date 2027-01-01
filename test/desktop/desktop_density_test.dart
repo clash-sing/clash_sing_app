@@ -73,9 +73,9 @@ void main() {
     final item = find.byKey(const ValueKey('slide-grid-item-1'));
     final card = find.byKey(const ValueKey('slide-grid-card-1'));
 
-    testWidgets('鼠标的平台：行高 36，没选中的平时没有底色，鼠标移上去才有', (tester) async {
+    testWidgets('鼠标的平台：行高 46（比表格的行高），没选中的平时没有底色，鼠标移上去才有', (tester) async {
       await pump(tester, sidebar(dense: true));
-      expect(tester.getSize(item).height, 36);
+      expect(tester.getSize(item).height, 46);
       expect(card, findsNothing);
       await hover(tester, item);
       expect(card, findsOneWidget);
@@ -91,7 +91,7 @@ void main() {
           ),
         ),
       );
-      expect(tester.getSize(item).height, 54);
+      expect(tester.getSize(item).height, 63);
     });
 
     testWidgets('触控的平台：行高不小于 46，每一项都有底色', (tester) async {
@@ -126,9 +126,9 @@ void main() {
       return box.color!;
     }
 
-    testWidgets('鼠标的平台：一行高 36，写出类型；平时没有底色，鼠标移上去有', (tester) async {
+    testWidgets('鼠标的平台：一行高 40，写出类型；平时没有底色，鼠标移上去有', (tester) async {
       await pump(tester, tile(dense: true));
-      expect(tester.getSize(find.byType(ProxyTile)).height, 36);
+      expect(tester.getSize(find.byType(ProxyTile)).height, 40);
       expect(find.text('Shadowsocks'), findsOneWidget);
       expect(fillOf(tester).a, 0);
       await hover(tester, find.byType(ProxyTile));
@@ -145,6 +145,31 @@ void main() {
       );
       expect(name.text.style!.color, tone.sel);
       expect(name.text.style!.fontWeight, FontWeight.w700);
+    });
+
+    testWidgets('鼠标的平台：名字开头的国旗单独画在名字前面，放大一点；这一行不变高', (tester) async {
+      await pump(
+        tester,
+        Column(
+          children: [
+            SizedBox(
+              width: 500,
+              child: ProxyTile(
+                name: '🇯🇵 示例 01',
+                delay: 120,
+                tested: true,
+                radius: const BorderRadius.all(Radius.circular(8)),
+                dense: true,
+                onTap: () {},
+              ),
+            ),
+          ],
+        ),
+      );
+      final flag = tester.widget<Text>(find.text('🇯🇵'));
+      expect(flag.style!.fontSize, greaterThan(13));
+      expect(find.text('示例 01'), findsOneWidget);
+      expect(tester.getSize(find.byType(ProxyTile)).height, 40);
     });
 
     testWidgets('鼠标的平台：系统文字放大时，延迟那一格和类型一栏跟着变宽，数字不被缩回去', (tester) async {
@@ -192,7 +217,7 @@ void main() {
       expect(dot.left, greaterThanOrEqualTo(tile.left));
     });
 
-    testWidgets('鼠标的平台：选中的行行首有一条深蓝的竖条（不只靠底色和悬停的行分开），名字的位置不变；没选中的行没有', (tester) async {
+    testWidgets('鼠标的平台：选中的行名字的位置不变', (tester) async {
       Widget row(bool selected) => ProxyTile(
         key: ValueKey('sel-$selected'),
         name: 'node-a',
@@ -205,32 +230,20 @@ void main() {
         onTap: () {},
       );
       await pump(tester, Column(children: [row(false), row(true)]));
-      Rect nameIn(bool selected) {
+      Offset nameIn(bool selected) {
         final tile = find.byKey(ValueKey('sel-$selected'));
-        final name = tester.getRect(find.descendant(of: tile, matching: find.byType(RichText)).first);
-        return name.shift(-tester.getRect(tile).topLeft);
+        final name = find.descendant(of: tile, matching: find.byType(RichText)).first;
+        return tester.getTopLeft(name) - tester.getTopLeft(tile);
       }
 
-      expect(nameIn(true).left, nameIn(false).left);
-      expect(nameIn(true).top, nameIn(false).top);
-      final mark = find.byKey(const ValueKey('proxy-selected-mark'));
-      expect(find.descendant(of: find.byKey(const ValueKey('sel-false')), matching: mark), findsNothing);
-      final bar = tester.getRect(find.descendant(of: find.byKey(const ValueKey('sel-true')), matching: mark));
-      final tile = tester.getRect(find.byKey(const ValueKey('sel-true')));
-      expect(bar.width, 3);
-      expect(bar.height, greaterThanOrEqualTo(14));
-      expect(bar.center.dy, closeTo(tile.center.dy, 0.6));
-      expect(bar.left, greaterThanOrEqualTo(tile.left));
-      expect(bar.right, lessThan(tile.left + nameIn(true).left));
-      final tone = AppTone.of(tester.element(mark));
-      expect((tester.widget<Container>(mark).decoration! as BoxDecoration).color, tone.sel);
+      expect(nameIn(true), nameIn(false));
     });
 
     testWidgets('鼠标的平台：列表行和输入框是 8 的圆角；导航项仍是胶囊', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
         expect(PointerDensity.rowRadius, const BorderRadius.all(Radius.circular(8)));
-        expect(PointerDensity.radius, BorderRadius.all(Radius.circular(PointerDensity.row / 2)));
+        expect(PointerDensity.radius, BorderRadius.all(Radius.circular(PointerDensity.control / 2)));
         // 一般的拼块在这里画成一行：用行的圆角，不用传进来的那个
         await pump(
           tester,
@@ -314,7 +327,8 @@ void main() {
             .widgetList<DecoratedBox>(find.descendant(of: find.byType(Capsule), matching: find.byType(DecoratedBox)))
             .map((b) => b.decoration)
             .whereType<BoxDecoration>()
-            .firstWhere((d) => d.border != null);
+            // 里面那一圈（外面另有一圈深蓝，画在外侧）
+            .firstWhere((d) => d.border is Border && (d.border! as Border).top.strokeAlign == BorderSide.strokeAlignInside);
         expect((box.border! as Border).top.color, tone.onSel);
       } finally {
         debugDefaultTargetPlatformOverride = null;
@@ -458,7 +472,7 @@ void main() {
       ],
     );
 
-    testWidgets('Windows：块高 40，圆形按钮可点 36、看得见 30，标题行高 40', (tester) async {
+    testWidgets('Windows：块高 40，圆形按钮 36，标题行高 40', (tester) async {
       await on(TargetPlatform.windows, () async {
         expect(pointerExtent(48), 36);
         expect(pointerExtent(52), 40);
@@ -467,7 +481,7 @@ void main() {
         expect(tester.getSize(find.byType(RoundIconButton)), const Size(36, 36));
         expect(
           tester.getSize(find.descendant(of: find.byType(RoundIconButton), matching: find.byType(Container)).first),
-          const Size(30, 30),
+          const Size(36, 36),
         );
         expect(tester.getSize(find.byType(PageTitle)).height, 40);
       });
@@ -695,40 +709,25 @@ void main() {
     });
   });
 
-  group('窗口没有独立标题栏时的侧栏', () {
-    Widget bar({required bool inset}) => Row(
-      children: [
-        DesktopSidebar(
-          index: 0,
-          onDestination: (_) {},
-          phase: ConnectionPhase.idle,
-          hasSubscription: true,
-          onPower: () {},
-          dense: true,
-          titleBarInset: inset,
-        ),
-        const Expanded(child: SizedBox()),
-      ],
+  testWidgets('Linux 用系统的标题栏：侧栏顶上写应用名，这一行不拖动窗口', (tester) async {
+    await pump(
+      tester,
+      Row(
+        children: [
+          DesktopSidebar(
+            index: 0,
+            onDestination: (_) {},
+            phase: ConnectionPhase.idle,
+            hasSubscription: true,
+            onPower: () {},
+          ),
+          const Expanded(child: SizedBox()),
+        ],
+      ),
     );
-
-    testWidgets('最上面一条给窗口的三个按钮让位：不写应用名，这一条能拖动窗口；导航项在它下面', (tester) async {
-      await pump(tester, bar(inset: true));
-      expect(find.text('Clash Sing'), findsNothing);
-      final strip = find.byType(DragToMoveArea);
-      expect(strip, findsOneWidget);
-      expect(tester.getRect(strip).height, greaterThanOrEqualTo(28));
-      expect(
-        tester.getRect(find.byKey(const ValueKey('slide-grid-item-0'))).top,
-        greaterThanOrEqualTo(tester.getRect(strip).bottom),
-      );
-    });
-
-    testWidgets('有系统标题栏时：侧栏顶上写应用名，没有拖动条', (tester) async {
-      await pump(tester, bar(inset: false));
-      expect(find.text('Clash Sing'), findsOneWidget);
-      expect(find.byType(DragToMoveArea), findsNothing);
-    });
-  });
+    expect(find.text('Clash Sing'), findsOneWidget);
+    expect(find.byType(DragToMoveArea), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   group('连接开关的各种状态', () {
     Widget lone(ConnectionPhase phase, VoidCallback onTap) => MaterialApp(
@@ -769,9 +768,34 @@ void main() {
       expect(tester.getSemantics(find.byType(ConnectSwitch)).label, '添加订阅');
       // 不靠整体变淡来表示（变淡以后轨道看不清）：滑块上画一个加号
       expect(find.descendant(of: find.byType(ConnectSwitch), matching: find.byType(Opacity)), findsNothing);
-      expect(find.descendant(of: find.byType(ConnectSwitch), matching: find.byIcon(CsIcons.add)), findsOneWidget);
+      final plus = find.descendant(of: find.byType(ConnectSwitch), matching: find.byIcon(CsIcons.add));
+      expect(tester.widget<Icon>(plus).color, AppTone.brand);
       await tester.tap(find.byType(ConnectSwitch));
       expect(taps, 1);
+    });
+
+    testWidgets('连接失败：滑块上画一个报警红的「!」，不只靠轨道颜色和没连接分开；没连接时没有', (tester) async {
+      final mark = find.descendant(of: find.byType(ConnectSwitch), matching: find.byKey(const ValueKey('connect-switch-failed')));
+      // 滑块关着时两种主题都是白的：「!」在白底上要看得清（深色主题的报警红是浅色，不能直接用）
+      double contrastOnWhite(Color c) => 1.05 / (c.computeLuminance() + 0.05);
+      for (final theme in [lightTheme, darkTheme]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            locale: const Locale('zh'),
+            localizationsDelegates: [S.delegate, ...GlobalMaterialLocalizations.delegates],
+            supportedLocales: S.supportedLocales,
+            home: Center(child: ConnectSwitch(phase: ConnectionPhase.failed, onTap: () {})),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(mark, findsOneWidget);
+        final text = tester.widget<Text>(find.descendant(of: mark, matching: find.byType(Text)));
+        expect(text.data, '!');
+        expect(contrastOnWhite(text.style!.color!), greaterThanOrEqualTo(4.5), reason: '${theme.brightness}');
+      }
+      await pump(tester, Center(child: ConnectSwitch(phase: ConnectionPhase.idle, onTap: () {})));
+      expect(mark, findsNothing);
     });
 
     testWidgets('键盘聚焦时有看得见的焦点框；回车触发', (tester) async {
@@ -905,7 +929,7 @@ void main() {
       }
       for (final brightness in Brightness.values) {
         for (final connected in [false, true]) {
-          final tone = AppTone.resolve(brightness, connected: connected);
+          final tone = AppTone.resolve(brightness, connected: connected, desktop: true);
           final fill = Color.alphaBlend(DesktopLook.selectedFill(tone), DesktopLook.sheet(tone, brightness));
           for (final c in [tone.mut, tone.fast, tone.medium, tone.slow]) {
             expect(contrast(c, fill), greaterThanOrEqualTo(4.5), reason: '$brightness 已连接=$connected $c');

@@ -4,8 +4,10 @@ import 'package:clash_sing_app/src/blocs/group/group_cubit.dart';
 import 'package:clash_sing_app/src/blocs/profile/profile_cubit.dart';
 import 'package:clash_sing_app/src/blocs/subscription_item/subscription_item_cubit.dart';
 import 'package:clash_sing_app/src/blocs/vpn/vpn_bloc.dart';
+import 'package:clash_sing_app/src/storage/settings_storage.dart';
 import 'package:clash_sing_app/src/ui/widgets/mobile/latency_verdict.dart';
 import 'package:clash_sing_app/src/utils/node_delay_test.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -43,6 +45,12 @@ class _FakeProfileCubit extends ProfileCubit {
   ProfileState get state => _state;
 }
 
+class _SwitchingProfileCubit extends ProfileCubit {
+  _SwitchingProfileCubit() : super(vpnBloc: _FakeVpnBloc(), initialProfileId: 1);
+
+  void push(int id) => emit(ProfileState(profileId: id));
+}
+
 class _FakeSubscriptionItemCubit extends SubscriptionItemCubit {
   _FakeSubscriptionItemCubit(this._state);
 
@@ -56,6 +64,8 @@ class _FakeSubscriptionItemCubit extends SubscriptionItemCubit {
 }
 
 void main() {
+  setUp(SettingsStorage.mockInit);
+
   test('未启动时为空状态', () {
     final cubit = GroupCubit(
       vpnBloc: _FakeVpnBloc(),
@@ -101,6 +111,191 @@ void main() {
     await pumpEventQueue();
 
     expect(cubit.state.groups, isEmpty);
+  });
+
+  test('连着时记下各个手动选择组选着的节点，只属于当前订阅；断开后留着', () async {
+    final vpn = _FakeVpnBloc();
+    final cubit = GroupCubit(
+      vpnBloc: vpn,
+      profileCubit: _FakeProfileCubit(const ProfileState(profileId: 1)),
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+    );
+    addTearDown(cubit.close);
+    ClientGroup selecting(String tag, String type, String selected) =>
+        ClientGroup(tag: tag, type: type, selectable: true, selected: selected, isExpand: false, items: const []);
+
+    for (final node in ['node-a', 'node-b']) {
+      vpn.push(
+        VpnState(
+          proxyState: const ProxyStarted(),
+          groups: [
+            selecting('proxy', 'selector', node),
+            selecting('video', 'selector', 'proxy'),
+            selecting('auto', 'urltest', 'node-a'),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      expect(SettingsStorage().selectedOutboundsFor(1), {'proxy': node, 'video': 'proxy'});
+    }
+    vpn.push(const VpnState());
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(1), {'proxy': 'node-b', 'video': 'proxy'});
+    expect(SettingsStorage().selectedOutboundsFor(2), isEmpty);
+  });
+
+  test('连着时换了订阅：内核重启、分组换成新的之前，不把上一个订阅选着的节点记到新订阅名下', () async {
+    ClientGroup selecting(String node) => ClientGroup(
+      tag: 'proxy', type: 'selector', selectable: true, selected: node, isExpand: false, items: const [], //
+    );
+    final old = [selecting('node-a')];
+    final vpn = _FakeVpnBloc()..push(VpnState(proxyState: const ProxyStarted(), groups: old));
+    final profile = _SwitchingProfileCubit();
+    final cubit = GroupCubit(
+      vpnBloc: vpn,
+      profileCubit: profile,
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+    );
+    addTearDown(cubit.close);
+    expect(SettingsStorage().selectedOutboundsFor(1), {'proxy': 'node-a'});
+
+    profile.push(2);
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(2), isEmpty);
+    vpn.push(VpnState(proxyState: const ProxyStarting(), groups: old));
+    vpn.push(VpnState(proxyState: const ProxyStarted(), groups: old));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(2), isEmpty, reason: '分组还是上一次连接留下的');
+    vpn.push(VpnState(proxyState: const ProxyStarted(), groups: [selecting('node-b')]));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(2), {'proxy': 'node-b'});
+  });
+
+  test('macOS 上换订阅不断开连接：照样记下新订阅选着的节点', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    ClientGroup selecting(String node) => ClientGroup(
+      tag: 'proxy', type: 'selector', selectable: true, selected: node, isExpand: false, items: const [], //
+    );
+    final vpn = _FakeVpnBloc()..push(VpnState(proxyState: const ProxyStarted(), groups: [selecting('node-c')]));
+    final profile = _SwitchingProfileCubit();
+    final cubit = GroupCubit(
+      vpnBloc: vpn,
+      profileCubit: profile,
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+    );
+    addTearDown(cubit.close);
+    vpn.push(VpnState(proxyState: const ProxyStarted(), groups: [selecting('node-a')]));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(1), {'proxy': 'node-a'}, reason: '同一个订阅内换节点照常记');
+    profile.push(2);
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(2), isEmpty, reason: '分组还是上一个订阅的');
+    vpn.push(VpnState(proxyState: const ProxyStarted(), groups: [selecting('node-b')]));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(2), {'proxy': 'node-b'});
+  });
+
+  test('macOS 上没连着时换订阅：连上后记到新订阅名下', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final vpn = _FakeVpnBloc();
+    final profile = _SwitchingProfileCubit();
+    final cubit = GroupCubit(
+      vpnBloc: vpn,
+      profileCubit: profile,
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+    );
+    addTearDown(cubit.close);
+    profile.push(2);
+    await pumpEventQueue();
+    vpn.push(
+      VpnState(
+        proxyState: const ProxyStarted(),
+        groups: [
+          ClientGroup(tag: 'proxy', type: 'selector', selectable: true, selected: 'node-b', isExpand: false, items: const []),
+        ],
+      ),
+    );
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(1), isEmpty);
+    expect(SettingsStorage().selectedOutboundsFor(2), {'proxy': 'node-b'});
+  });
+
+  test('主页叫人先更新订阅的两种失败（配置起不来、配置文件读不到）：不再记着选的节点，更新不能被它拦住；别的原因没连上时留着', () async {
+    final vpn = _FakeVpnBloc();
+    final cubit = GroupCubit(
+      vpnBloc: vpn,
+      profileCubit: _FakeProfileCubit(const ProfileState(profileId: 1)),
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+    );
+    addTearDown(cubit.close);
+    SettingsStorage().rememberSelectedOutbounds(1, {'proxy': 'node-a'});
+
+    vpn.push(const VpnState(proxyState: ProxyStopped(errMessage: 'start inbound: bind: address already in use')));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(1), {'proxy': 'node-a'});
+
+    for (final message in [
+      'initialize outbound[3]: unknown obfs type: foo',
+      'read config at profile_1.json: open profile_1.json: no such file or directory',
+    ]) {
+      SettingsStorage().rememberSelectedOutbounds(1, {'proxy': 'node-a'});
+      vpn.push(VpnState(proxyState: ProxyStopped(errMessage: message)));
+      await pumpEventQueue();
+      expect(SettingsStorage().selectedOutboundsFor(1), isEmpty, reason: message);
+    }
+  });
+
+  test('配置起不来以后换到别的订阅：更新都不被选着的节点拦住，各个订阅原来选着的节点都留着', () async {
+    final vpn = _FakeVpnBloc();
+    final profile = _SwitchingProfileCubit();
+    final cubit = GroupCubit(
+      vpnBloc: vpn,
+      profileCubit: profile,
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+    );
+    addTearDown(cubit.close);
+    SettingsStorage().rememberSelectedOutbounds(2, {'proxy': 'node-b'});
+    SettingsStorage().rememberSelectedOutbounds(1, {'proxy': 'node-a'});
+
+    vpn.push(const VpnState(proxyState: ProxyStopped(errMessage: 'initialize outbound[3]: unknown obfs type: foo')));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(1), isEmpty);
+
+    // 换订阅时上一次的报错还在状态里
+    profile.push(2);
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(2), isEmpty);
+    expect(SettingsStorage().everSelectedOutboundsFor(2), {'proxy': 'node-b'}, reason: '订阅 2 的记录被清掉了');
+    expect(SettingsStorage().everSelectedOutboundsFor(1), {'proxy': 'node-a'}, reason: '订阅 1 的记录被清掉了');
+
+    vpn.push(
+      VpnState(
+        proxyState: const ProxyStarted(),
+        groups: [
+          ClientGroup(tag: 'proxy', type: 'selector', selectable: true, selected: 'node-c', isExpand: false, items: const []),
+        ],
+      ),
+    );
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(2), {'proxy': 'node-c'}, reason: '连上后照常记下');
+    expect(SettingsStorage().everSelectedOutboundsFor(1), {'proxy': 'node-a'});
+  });
+
+  test('没有记过选着的节点时配置起不来：不出错，仍然算没有记过', () async {
+    final vpn = _FakeVpnBloc();
+    final cubit = GroupCubit(
+      vpnBloc: vpn,
+      profileCubit: _FakeProfileCubit(const ProfileState(profileId: 1)),
+      subscriptionItemCubit: _FakeSubscriptionItemCubit(const SubscriptionItemsState()),
+    );
+    addTearDown(cubit.close);
+
+    vpn.push(const VpnState(proxyState: ProxyStopped(errMessage: 'initialize outbound[3]: unknown obfs type: foo')));
+    await pumpEventQueue();
+    expect(SettingsStorage().selectedOutboundsFor(1), isEmpty);
+    expect(SettingsStorage().everSelectedOutboundsFor(1), isNull);
   });
 
   group('testGroup：逐个节点测速', () {

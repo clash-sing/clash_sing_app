@@ -9,13 +9,19 @@ import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.provider.Settings
 import android.util.DisplayMetrics
+import androidx.core.content.FileProvider
 import androidx.core.graphics.createBitmap
+import androidx.core.net.toUri
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.nekohasekai.sfa.bg.ServiceNotification
 import java.io.ByteArrayOutputStream
+import java.io.File
 import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
@@ -23,6 +29,8 @@ class MainActivity : FlutterActivity() {
         private const val METHOD_CHANNEL = "com.cs.clash_sing_app_channel"
         // 一键导入链接的通道，Dart 侧是 lib/src/common/import_link_service.dart
         private const val IMPORT_LINK_CHANNEL = "com.cs.clash_sing_app/import_link"
+        // 点了通知上的「选节点」或「VPN 已断开」、App 已经在运行时用的通道，Dart 侧是 lib/src/common/open_proxies_request.dart
+        private const val OPEN_PROXIES_CHANNEL = "com.cs.clash_sing_app/open_proxies"
         private const val STATE_PENDING_IMPORT_LINKS = "pendingImportLinks"
 
         // ImportLinkActivity 转来一键导入链接用的 extra（转来的 intent 和桌面图标的一样，见 ImportLinkActivity）
@@ -35,8 +43,15 @@ class MainActivity : FlutterActivity() {
     private val pendingImportLinks = ArrayList<String>()
     private var importLinksTaken = false
     private var importLinkChannel: MethodChannel? = null
+    private var openProxiesChannel: MethodChannel? = null
+
+    // 这个界面是点通知上的「选节点」打开的：第一页是节点页
+    private var startOnProxies = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 从最近任务里重新打开时，系统会再交一次原来的 intent：里面的事已经处理过，不再处理
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        startOnProxies = savedInstanceState == null && !fromHistory && isChooseNode(intent)
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) {
             // 界面重建（含进程被回收后从最近任务恢复）：Dart 是新起的，还没交出去的链接接着排着。
@@ -46,11 +61,16 @@ class MainActivity : FlutterActivity() {
             }
             return
         }
-        // 从最近任务里重新打开时，系统会再交一次原来的 intent：那个链接已经处理过，不再导入
-        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (!fromHistory) {
             importLinkOf(intent)?.let { pendingImportLinks.add(it) }
         }
+    }
+
+    override fun getInitialRoute(): String? = if (startOnProxies) "/proxies" else super.getInitialRoute()
+
+    override fun onStart() {
+        SubscriptionUpdateJob.yieldToUi(this)
+        super.onStart()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -62,6 +82,11 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (isChooseNode(intent)) openProxiesChannel?.invokeMethod("openProxies", null)
+        // 没连上的原因写在主页
+        if (intent.getBooleanExtra(ServiceNotification.EXTRA_SHOW_HOME, false)) {
+            openProxiesChannel?.invokeMethod("openHome", null)
+        }
         val link = importLinkOf(intent) ?: return
         if (importLinksTaken) {
             importLinkChannel?.invokeMethod("importLink", link)
@@ -73,8 +98,12 @@ class MainActivity : FlutterActivity() {
     // ImportLinkActivity 转来的链接；具体格式由 Dart 校验
     private fun importLinkOf(intent: Intent?): String? = intent?.getStringExtra(EXTRA_IMPORT_LINK)
 
+    private fun isChooseNode(intent: Intent?): Boolean =
+        intent?.getBooleanExtra(ServiceNotification.EXTRA_CHOOSE_NODE, false) == true
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        openProxiesChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, OPEN_PROXIES_CHANNEL)
         importLinkChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             IMPORT_LINK_CHANNEL
@@ -87,6 +116,19 @@ class MainActivity : FlutterActivity() {
                 } else {
                     result.notImplemented()
                 }
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            SubscriptionUpdateJob.CHANNEL
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "schedule" -> {
+                    SubscriptionUpdateJob.schedule(this, (call.arguments as Number?)?.toLong())
+                    result.success(null)
+                }
+                "waitForUpdateToStop" -> waitForUpdateToStop(result)
+                else -> result.notImplemented()
             }
         }
         MethodChannel(
@@ -114,10 +156,51 @@ class MainActivity : FlutterActivity() {
                     // 这台设备出厂时的屏幕密度（不随「显示大小」设置变），换算成像素比
                     result.success(DisplayMetrics.DENSITY_DEVICE_STABLE / 160.0)
                 }
+                "canInstallApk" -> {
+                    result.success(packageManager.canRequestPackageInstalls())
+                }
+                // 下面两个打不开时（有的电视盒子没有对应的系统界面）会抛异常，通道把它转成 Dart 的错误，
+                // 由 Dart 引导去下载页
+                "openInstallSettings" -> {
+                    startActivity(
+                        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:$packageName".toUri())
+                    )
+                    result.success(null)
+                }
+                "installApk" -> {
+                    installApk(call.argument<String>("path")!!)
+                    result.success(null)
+                }
                 else -> {
                     result.notImplemented()
                 }
             }
+        }
+    }
+
+    // 打开系统的安装界面。在新任务里打开、不要求返回结果：装完停在系统的「已安装」，上面有「打开」；
+    // 要求返回结果时，装完直接回到桌面
+    private fun installApk(path: String) {
+        // 系统只对包名相同的应用比对签名：包名不同会当成另一个应用装上，所以先核对包名
+        check(packageManager.getPackageArchiveInfo(path, 0)?.packageName == packageName) {
+            "not a package of $packageName"
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.update", File(path))
+        startActivity(
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+
+    // 更新进程只要写完手上的内容，通常很快；最多等 10 秒，不让界面一直等
+    private fun waitForUpdateToStop(result: MethodChannel.Result) {
+        thread {
+            val deadline = SystemClock.elapsedRealtime() + 10_000
+            while (SubscriptionUpdateJob.isUpdating(this) && SystemClock.elapsedRealtime() < deadline) {
+                Thread.sleep(50)
+            }
+            runOnUiThread { result.success(null) }
         }
     }
 

@@ -26,29 +26,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/recording_vpn_bloc.dart';
 import 'subs_page_tv_harness.dart' show FakeItemCubit, FakeSubsCubit;
 
-/// 记下更新了哪几个订阅，不去下载。
-class _Items extends FakeItemCubit {
-  final synced = <int>[];
-
-  @override
-  Future<bool> sync(int profileId, {bool silent = false, bool rerunIfInFlight = false, bool toast = true}) async {
-    synced.add(profileId);
-    return true;
-  }
-}
-
-/// 记下换到了哪几个订阅。
-class _Subs extends FakeSubsCubit {
-  _Subs(super.ids);
-
-  final selected = <int>[];
-
-  @override
-  void select(int profileId) => selected.add(profileId);
-}
-
 /// [router] 给了就用它排页面，不用 [home]。
-Future<({RecordingVpnBloc vpn, _Items items, _Subs subs})> pumpSubsTablet(
+Future<({RecordingVpnBloc vpn, FakeItemCubit items, FakeSubsCubit subs})> pumpSubsTablet(
   WidgetTester tester,
   Size size, {
   required List<int> ids,
@@ -74,12 +53,12 @@ Future<({RecordingVpnBloc vpn, _Items items, _Subs subs})> pumpSubsTablet(
   addTearDown(vpn.close);
   final profile = ProfileCubit(vpnBloc: vpn, initialProfileId: 1);
   addTearDown(profile.close);
-  final items = _Items();
+  final items = FakeItemCubit();
   addTearDown(items.close);
   for (final id in ids) {
     items.putName(id, '示例订阅 $id');
   }
-  final subs = _Subs(ids);
+  final subs = FakeSubsCubit(ids);
   addTearDown(subs.close);
   const localizationsDelegates = [S.delegate, ...GlobalMaterialLocalizations.delegates];
   await tester.pumpWidget(
@@ -302,6 +281,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: '换栏以后点「删除」抛了异常');
     expect(confirm, findsOneWidget);
+    expect(find.textContaining('删除「'), findsOneWidget, reason: '标题写着删哪一个');
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(rig.subs.deleted, [2]);

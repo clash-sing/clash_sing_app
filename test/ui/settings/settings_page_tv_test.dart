@@ -303,7 +303,7 @@ void main() {
     // 列表按需构建：最后一项滚到附近才有
     await tester.scrollUntilVisible(find.byKey(const ValueKey('tv-setting-insecure')), 200);
     expect(radiusOf('tv-setting-insecure'), const BorderRadius.all(big));
-    // 和手机一样归在「进阶配置」组名下：证书校验失败的提示写的是「设置 → 进阶配置」
+    // 和手机一样归在「进阶配置」组名下
     final header = find.text(S.of(tester.element(find.byType(SettingsPage))).advancedConfiguration);
     expect(header, findsOneWidget);
     expect(tester.getTopLeft(header).dy, lessThan(tester.getTopLeft(find.byKey(const ValueKey('tv-setting-insecure'))).dy));
@@ -430,6 +430,12 @@ void main() {
     expect(insecure, findsOneWidget, reason: '最后一项要已经建好');
     final node = Focus.of(tester.element(find.descendant(of: insecure, matching: find.byType(TvSurface), skipOffstage: false)));
     expect(node.hasPrimaryFocus, isTrue);
+  });
+
+  testWidgets('组名和下面拼块里的字左对齐', (tester) async {
+    await pumpSettings(tester);
+    final l10n = S.of(tester.element(find.byType(SettingsPage)));
+    expect(tester.getRect(find.text(l10n.appearanceAndLanguage)).left, tester.getRect(find.text(l10n.appTheme)).left);
   });
 }
 
